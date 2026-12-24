@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-atlas-night data-atlas-subject="calculus">
+<html lang="ru" data-atlas-night data-atlas-subject="calculus" data-atlas-layout="reader" data-apple-reader="calculus">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -1908,11 +1908,8 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../assets/atlas.css">
-  <link rel="stylesheet" href="../assets/calculus.css">
-<link rel="stylesheet" href="../assets/folio.css">
-<link rel="stylesheet" href="../assets/night-worksheets.css">
-<script defer src="../assets/course-chrome.js"></script>
+  <link rel="stylesheet" href="../assets/apple-calculus.css">
+  <script defer src="../assets/apple-calculus.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Перейти к содержанию</a>
@@ -1922,7 +1919,7 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">∫</span>
         <div class="brand-copy">
-          <span class="brand-title">Матанализ · Билеты 1–76</span>
+          <span class="brand-title">Матанализ <span class="course-range">· Билеты 1–76</span></span>
           <span class="brand-sub">МИФИ · 1 семестр 2024/2025 · Горячев А. П.</span>
         </div>
       </div>
@@ -1940,13 +1937,6 @@
       </nav>
 
       <div class="header-actions">
-        <div class="progress-summary tabular" aria-label="Прогресс изучения курса">
-          <span id="progressText">0 / 76</span>
-          <div class="progress-track-mini" aria-hidden="true">
-            <div class="progress-fill-mini" id="progressFill"></div>
-          </div>
-        </div>
-
         <div class="btn-group" role="group" aria-label="Настройки чтения и прогресса">
           <button type="button" class="icon-btn tabular" id="fontSizeBtn" aria-label="Изменить размер текста формул" title="Размер текста">Aa</button>
           <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="Переключить светлую и тёмную тему" title="Светлая / тёмная тема">
@@ -1966,6 +1956,12 @@
     <section class="view-panel" id="viewTheory" role="tabpanel" aria-labelledby="tabTheory">
       <div class="theory-layout" id="theoryLayout" data-mobile-view="list">
         <aside class="theory-sidebar" aria-label="Индекс билетов">
+          <div class="index-heading"><div><p class="rail-caption">Теория</p><h2>Билеты</h2></div><div class="progress-summary tabular" aria-label="Прогресс изучения курса">
+          <span id="progressText">0 / 76</span>
+          <div class="progress-track-mini" aria-hidden="true">
+            <div class="progress-fill-mini" id="progressFill"></div>
+          </div>
+        </div></div>
           <div class="sidebar-controls">
             <div class="search-box">
               <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -2012,22 +2008,23 @@
     <section class="view-panel" id="viewTrainers" role="tabpanel" aria-labelledby="tabTrainers" hidden>
       <div class="trainers-scroll" id="trainersScroll">
         <div class="trainers-shell">
-          <div class="trainer-toolbar">
+          <aside class="trainer-toolbar" aria-label="Настройки тренировки">
+            <div class="practice-heading"><p class="rail-caption">Самопроверка</p><h2>Тренажёры</h2></div>
             <div class="seg-tabs" id="trainerTabs" role="tablist" aria-label="Режимы тренажёра">
               <div class="seg-tabs-indicator" aria-hidden="true"></div>
-              <button type="button" class="seg-tab-btn" role="tab" aria-selected="true" data-mode="cards">Карточки</button>
-              <button type="button" class="seg-tab-btn" role="tab" aria-selected="false" data-mode="cloze">Пропуски</button>
-              <button type="button" class="seg-tab-btn" role="tab" aria-selected="false" data-mode="proofs">Доказательства</button>
-              <button type="button" class="seg-tab-btn" role="tab" aria-selected="false" data-mode="exam">Экзамен</button>
+              <button type="button" class="seg-tab-btn" role="tab" aria-selected="true" data-mode="cards"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="15" height="13" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/></svg><span>Карточки</span></button>
+              <button type="button" class="seg-tab-btn" role="tab" aria-selected="false" data-mode="cloze"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h17M3 12h5m8 0h5M3 18h14"/><rect x="9.5" y="9" width="5" height="6" stroke-dasharray="2 2" rx="1"/></svg><span>Пропуски</span></button>
+              <button type="button" class="seg-tab-btn" role="tab" aria-selected="false" data-mode="proofs"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 1.5 1.5L7 3m-4 9 1.5 1.5L7 10m-4 9 1.5 1.5L7 17M10 5h11m-11 7h11m-11 7h11"/></svg><span>Доказательства</span></button>
+              <button type="button" class="seg-tab-btn" role="tab" aria-selected="false" data-mode="exam"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="7.5"/><path d="M9 2h6m-3 0v4m0 8 3-3"/></svg><span>Экзамен</span></button>
             </div>
 
             <div class="scope-wrap">
-              <label for="trainerScopeSelect" class="sr-only">Охват билетов для тренажёра</label>
+              <label for="trainerScopeSelect">Какие билеты тренировать</label>
               <select id="trainerScopeSelect" class="scope-select"></select>
             </div>
-          </div>
+          </aside>
 
-          <div id="trainerStage"></div>
+          <div class="practice-sheet"><div id="trainerStage"></div></div>
         </div>
       </div>
     </section>
