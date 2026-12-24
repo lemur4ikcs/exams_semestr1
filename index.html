@@ -3,46 +3,42 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141619">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#16191f" media="(prefers-color-scheme:dark)">
 <title>Сайт для подготовки к экзамену</title>
-<link rel="stylesheet" href="assets/cover.css">
 <link rel="stylesheet" href="assets/glass/atlas-tabs.css">
+<link rel="stylesheet" href="assets/cover.css">
 <script defer src="assets/glass/atlas-tabs.js"></script>
 <script defer src="assets/shell.js"></script>
 </head>
 <body>
+<svg class="symbolbank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol><symbol id="open-new" viewBox="0 0 24 24"><path d="M14 4h6v6m-.5-5.5-9 9M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></symbol><symbol id="shelf" viewBox="0 0 24 24"><path d="M3 5.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm7 0a1 1 0 0 1 1-1h1.5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H11a1 1 0 0 1-1-1zm5.4 1.8 3.3-.9 3.2 11.9-3.3.9z"/></symbol></svg>
 <main id="home" class="home">
-  <header class="mast" data-glass-skip>
-    <span class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none"><path d="M5 8h10a4 4 0 0 1 4 4v14H9a4 4 0 0 1-4-4zM19 11h8v11a4 4 0 0 1-4 4h-4M9 13h6m-6 4h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Сайт для подготовки к экзамену</span>
-    <span class="build">Экзаменационная серия <span>v5</span></span>
-  </header>
+  <header class="mast"><div class="mast-inner"><span class="brand"><svg class="brand-icon" aria-hidden="true"><use href="#shelf"/></svg><span>Сайт для подготовки к экзамену</span></span><span class="semester">I семестр</span></div></header>
   <div class="catalog">
-    <div class="cover" data-glass-skip>
-      <div class="cover-index"><span>Читальный зал</span><span>01–03</span></div>
-      <h1>Мои<br>экзамены<span>.</span></h1>
-      <p>Выбери предмет. Теория, билеты и тренажёры уже внутри.</p>
-      <a class="cover-link" href="#course-heading">К списку предметов <span aria-hidden="true">↓</span></a>
-      <svg class="cover-art" aria-hidden="true" viewBox="0 0 480 142" fill="none" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="track" x1="0" x2="480" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#90afdb" stop-opacity=".12"/><stop offset=".48" stop-color="#c1d9ff" stop-opacity=".8"/><stop offset="1" stop-color="#90afdb" stop-opacity=".16"/></linearGradient></defs><path d="M0 104H480M0 71H480M0 38H480M80 0V142m80-142v142m80-142v142m80-142v142m80-142v142" stroke="#a9c5e7" stroke-opacity=".14"/><path d="M0 108c37 0 49 19 80 19 31 0 48-23 80-50 30-25 46-48 80-48 34 0 52 24 80 46 29 22 51 24 80 9 28-14 54-22 80-24M0 81c32 1 55 18 80 18 25 0 49-18 80-36 32-19 48-23 80-16 32 7 52 28 80 40 29 12 49 11 80 0 30-10 50-16 80-18M0 64c35 0 50 9 80 10 29 0 50-10 80-24 32-14 48-14 80-5 34 10 49 19 80 24 32 5 49 3 80-5 31-8 46-13 80-14" stroke="url(#track)" stroke-width="1.25"/><circle cx="240" cy="29" r="4" fill="#b5d3ff"/></svg>
+    <div class="intro" data-glass-skip>
+      <p class="eyebrow"><span aria-hidden="true"></span>Экзаменационная сессия</p>
+      <h1>Мои экзамены</h1>
+      <p class="lead">Выберите предмет, чтобы открыть билеты и тренажёры.</p>
     </div>
     <section class="subject-list" aria-labelledby="course-heading">
-      <header class="list-title"><h2 id="course-heading" tabindex="-1">Предметы</h2><span>208 билетов и вопросов</span></header>
-      <div id="atlas-glass-catalog" data-atlas-tabs-label="Быстрый выбор предмета"></div>
-      <nav class="deck" data-glass-skip aria-label="Выбор предмета">
-        <a class="card" data-id="physics" href="subjects/physics.html"><span class="card-num">01</span><span class="card-label"><strong>Физика</strong><small>58 билетов</small></span><span class="arrow" aria-hidden="true">↗</span></a>
-        <a class="card" data-id="analytic-geometry" href="subjects/analytic-geometry.html"><span class="card-num">02</span><span class="card-label"><strong>Аналитическая геометрия</strong><small>74 вопроса</small></span><span class="arrow" aria-hidden="true">↗</span></a>
-        <a class="card" data-id="calculus" href="subjects/calculus.html"><span class="card-num">03</span><span class="card-label"><strong>Математический анализ</strong><small>76 билетов</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+      <header class="list-title"><div><h2 id="course-heading" tabindex="-1">Предметы</h2><p>3 предмета <span aria-hidden="true">·</span> 208 билетов и вопросов</p></div>
+        <div class="view-options"><div id="atlas-glass-catalog" data-atlas-tabs-label="Вид каталога"></div><div class="view-native" role="group" aria-label="Вид каталога" hidden><button type="button" data-layout="cards" aria-pressed="true">Обложки</button><button type="button" data-layout="list" aria-pressed="false">Список</button></div></div>
+      </header>
+      <nav class="deck" data-view="cards" data-glass-skip aria-label="Выбор предмета">
+        <a class="card physics" data-id="physics" href="subjects/physics.html"><span class="art"><span class="art-id">01 / Ф</span><svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="waveFill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#f8fbff" stop-opacity=".68"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient></defs><g stroke="#c3d6ff" stroke-width=".8" opacity=".62"><path d="M0 74h360M0 103h360M0 132h360M60 32v118m60-118v118m60-118v118m60-118v118m60-118v118" stroke-dasharray="2 5"/></g><g fill="none" stroke="#90b5ff" stroke-width="1.15"><path d="M-20 87C10 27 43 23 72 85S125 146 161 89 219 29 253 88 313 141 379 66"/><path d="M-20 78C28 27 67 33 97 91s63 52 95 4 57-58 94-8 64 34 100-16"/><path d="M-20 70C22 49 73 18 115 80s67 76 100 19 75-63 95-22 48 43 73 16"/></g><path d="M-16 94C27 70 61 24 96 37s53 90 91 89 65-102 103-100 49 87 85 81" fill="none" stroke="#fff" stroke-width="2.8"/><circle cx="96" cy="37" r="4" fill="white"/><circle cx="187" cy="126" r="3" fill="white"/><circle cx="290" cy="26" r="4" fill="white"/></svg></span><span class="card-body"><small>58 билетов</small><strong>Физика</strong><span class="entry">Открыть <svg aria-hidden="true"><use href="#chevron"/></svg></span></span></a>
+        <a class="card analytic-geometry" data-id="analytic-geometry" href="subjects/analytic-geometry.html"><span class="art"><span class="art-id">02 / АГ</span><svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#bdbdff" stroke-width=".9" opacity=".6"><path d="m-20 110 169-79 229 64m-353 39L189 56l175 47M60 148l165-77M121 152l115-54M38 81l187 69M77 63l237 82M115 46l248 86" stroke-dasharray="3 5"/></g><path d="m76 99 128 37 108-52-126-36Z" fill="#b9acff" fill-opacity=".29" stroke="#ddd5ff" stroke-width="1.25"/><path d="m125 106 54-91 74 75-47 42z" fill="#e1dcff" fill-opacity=".33" stroke="#f6f3ff" stroke-width="1.5"/><path d="m125 106 128-16" stroke="white" stroke-width="2"/><path d="m179 15 27 117" stroke="#e8e2ff" stroke-dasharray="4 4"/><g fill="#fff"><circle cx="125" cy="106" r="3.3"/><circle cx="253" cy="90" r="3.3"/><circle cx="179" cy="15" r="3.3"/></g></svg></span><span class="card-body"><small>74 вопроса</small><strong>Аналитическая геометрия</strong><span class="entry">Открыть <svg aria-hidden="true"><use href="#chevron"/></svg></span></span></a>
+        <a class="card calculus" data-id="calculus" href="subjects/calculus.html"><span class="art"><span class="art-id">03 / МА</span><svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#b5f2e9" stroke-width=".8" opacity=".55"><path d="M42 47h290M42 78h290M42 109h290M70 18v122m47-122v122m47-122v122m47-122v122m47-122v122m47-122v122" stroke-dasharray="2 5"/></g><g fill="#c6fff0" stroke="#d4fff6" stroke-width=".8" fill-opacity=".26"><path d="M83 117V87h23v30zm23 0V67h23v50zm23 0V47h23v70zm23 0V37h23v80zm23 0V34h23v83zm23 0V40h23v77zm23 0V55h23v62zm23 0V70h23v47zm23 0V82h23v35z"/></g><path d="M47 125C84 122 95 91 112 67c19-27 44-48 77-46 43 3 55 42 100 60 17 7 34 9 54 12" fill="none" stroke="white" stroke-width="2.6"/><path d="M45 117h285" fill="none" stroke="#ddfff6" stroke-width="1.3"/><circle cx="189" cy="21" r="3.6" fill="white"/></svg></span><span class="card-body"><small>76 билетов</small><strong>Математический анализ</strong><span class="entry">Открыть <svg aria-hidden="true"><use href="#chevron"/></svg></span></span></a>
       </nav>
     </section>
   </div>
 </main>
 <section id="viewer" class="viewer" aria-label="Занятие" hidden>
 <nav class="toolbar" aria-label="Навигация по предметам">
-  <a id="goHome" data-glass-skip class="homeLink" href="#home" aria-label="Все предметы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m10 5-7 7 7 7M4 12h17"/></svg><span>Все предметы</span></a>
-  <div class="subject-switch">
-    <div id="atlas-glass-switch" aria-label="Предметы"></div>
-    <label class="subject-native"><select id="picker" aria-label="Сменить предмет"><option value="physics">Физика</option><option value="analytic-geometry">Аналитическая геометрия</option><option value="calculus">Математический анализ</option></select></label>
-  </div>
-  <a class="external" data-glass-skip id="direct" href="subjects/physics.html" target="_blank" rel="noopener" aria-label="Открыть предмет в новой вкладке" title="Открыть предмет в новой вкладке"><span>В отдельной вкладке</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M13 4h7v7m0-7L10 14m-1-8H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></a>
+  <a id="goHome" class="homeLink" href="#home" aria-label="Все предметы" title="Все предметы"><svg aria-hidden="true"><use href="#back"/></svg><span>Все предметы</span></a>
+  <div class="subject-switch"><div id="atlas-glass-switch" data-atlas-tabs-label="Сменить предмет"></div><label class="subject-native"><select id="picker" aria-label="Сменить предмет"><option value="physics">Физика</option><option value="analytic-geometry">Аналитическая геометрия</option><option value="calculus">Математический анализ</option></select></label></div>
+  <a class="external" id="direct" href="subjects/physics.html" target="_blank" rel="noopener" aria-label="Открыть предмет в новой вкладке" title="Открыть предмет в новой вкладке"><span>В отдельной вкладке</span><svg aria-hidden="true"><use href="#open-new"/></svg></a>
 </nav>
 <div class="stage" id="stage" data-glass-skip></div>
 </section>
