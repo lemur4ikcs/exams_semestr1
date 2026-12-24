@@ -1,4 +1,0 @@
-PASS 320px all three source theme controls, matched folio x/y/width 10/155/300, 10/155/300, 10/155/300; formulas rendered, no page overflow.
-PASS 390px all three source theme controls, matched folio x/y/width 10/155/370, 10/155/370, 10/155/370; formulas rendered, no page overflow.
-PASS 1440px all three source theme controls, matched folio x/y/width 425/99/890, 425/99/890, 425/99/890; formulas rendered, no page overflow.
-PASS ?glass=off native selector remains usable.
