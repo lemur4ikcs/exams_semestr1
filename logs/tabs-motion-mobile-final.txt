@@ -1,3 +1,0 @@
-RUN mgpu 390px Chromium 131.0.6778.0
-MEASURE mgpu 900ms idle vs one warm switch, main JS rAF gaps in ms {"idle":{"samples":16,"p95":133.30000000000018,"max":133.30000000000018,"over50":6,"longTasks":0},"motion":{"samples":22,"p95":83.29999999999927,"max":116.69999999999982,"over50":4,"longTasks":1},"renderer":{"drawCalls":23,"markerMutations":11},"snapshotExcludes":true}
-PASS mgpu one mounted official canvas, real catalogue click, subject click, keyboard switch, and vendor motion during click

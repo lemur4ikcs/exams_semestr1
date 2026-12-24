@@ -1,3 +1,0 @@
-PASS physics: 58 rendered theory pages with identical text; 1575 exact matching KaTeX annotations; no newly broken expressions.
-PASS analytic-geometry: 74 rendered theory pages with identical text; 2657 exact matching KaTeX annotations; no newly broken expressions.
-PASS calculus: 76 rendered theory pages with identical text; 2950 exact matching KaTeX annotations; no newly broken expressions.

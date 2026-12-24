@@ -1,3 +1,0 @@
-PASS analytic-geometry.html exact body, title and original inline script bytes; 901188778522c460becb6751b3588a12a56156ea52882ac22ac945b2383f975a
-PASS calculus.html exact body, title and original inline script bytes; a5bf11c4a883c44e53f281f720be0d135a6b421fd4f56242b8311abc189ee5a2
-PASS physics.html exact body, title and original inline script bytes; d218ad17ea59dadda999e3cd943842a67553ff72b43fe8ace41f60e90b72580c

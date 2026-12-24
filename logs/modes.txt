@@ -1,3 +1,0 @@
-PASS file:// 320px: geometry quiz; calculus gaps, proof reveal, exam timer and answers; iframe fits; no external requests or JS exceptions.
-PASS file:// 390px: geometry quiz; calculus gaps, proof reveal, exam timer and answers; iframe fits; no external requests or JS exceptions.
-PASS file:// 1440px: geometry quiz; calculus gaps, proof reveal, exam timer and answers; iframe fits; no external requests or JS exceptions.

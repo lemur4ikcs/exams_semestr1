@@ -1,6 +1,0 @@
-Bug Hunter tastegate: original skill gate.py; fallback Chromium; no external traffic.
-catalog: 0 fail, 1 warn; 390px / 1440px
-  warn no_cta_in_first_screen desktop: 1
-viewer: 0 fail, 2 warn; 390px / 1440px
-  warn no_cta_in_first_screen desktop: 1
-  warn no_h1 desktop: 1

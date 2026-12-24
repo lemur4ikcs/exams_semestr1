@@ -1,0 +1,52 @@
+/* Adapt only the presentation tokens and reading surfaces of the original calculus application. */
+:root[data-atlas-subject="calculus"] {
+ --bg-canvas:var(--atlas-bg);--bg-surface:var(--atlas-panel);
+ --bg-subtle:var(--atlas-panel-subtle);--bg-elevated:var(--atlas-panel-subtle);
+ --border-subtle:var(--atlas-border);--border-strong:var(--atlas-border-strong);
+ --text-primary:var(--atlas-ink);--text-secondary:var(--atlas-muted);--text-muted:var(--atlas-muted);
+ --accent:var(--atlas-accent);--accent-hover:var(--atlas-accent-hover);--accent-fg:var(--atlas-on-accent);
+ --accent-soft:var(--atlas-tint);--accent-border:var(--atlas-border-strong);
+ --success:var(--atlas-success);--danger:var(--atlas-danger);--amber:var(--atlas-warning);
+ --success-bg:color-mix(in srgb,var(--atlas-success) 13%,var(--atlas-panel));
+ --danger-bg:color-mix(in srgb,var(--atlas-danger) 12%,var(--atlas-panel));
+ --amber-bg:color-mix(in srgb,var(--atlas-warning) 12%,var(--atlas-panel));
+ --success-border:color-mix(in srgb,var(--atlas-success) 38%,var(--atlas-border));
+ --danger-border:color-mix(in srgb,var(--atlas-danger) 38%,var(--atlas-border));
+ --amber-border:color-mix(in srgb,var(--atlas-warning) 38%,var(--atlas-border));
+ --remark-accent:var(--atlas-accent-ink);--remark-bg:var(--atlas-tint);--remark-border:var(--atlas-border);
+ --font-display:var(--atlas-reading);--font-sans:var(--atlas-font);
+ --radius-lg:var(--atlas-radius);--radius-md:var(--atlas-control);
+ --shadow-md:var(--atlas-shadow);
+}
+html[data-atlas-subject="calculus"] :is(.app-header,.bottom-nav,.mobile-ticket-bar,.trainer-toolbar) {
+ background:var(--atlas-glass);
+}
+html[data-atlas-subject="calculus"] :is(.seg-tabs,.filter-row,.ticket-item) {border-radius:var(--atlas-control)}
+html[data-atlas-subject="calculus"] .seg-tabs-indicator {
+ background:var(--atlas-tint);border-radius:calc(var(--atlas-control) - 3px);
+}
+html[data-atlas-subject="calculus"] .seg-tab-btn[aria-selected="true"],
+html[data-atlas-subject="calculus"] .bottom-nav-btn[aria-selected="true"] {color:var(--atlas-accent-ink)}
+html[data-atlas-subject="calculus"] .article-title {
+ font-weight:690;font-size:clamp(1.35rem,1.05rem + 1.15vw,2rem);line-height:1.26;max-width:40ch;
+}
+html[data-atlas-subject="calculus"] :is(.content-block,.trainer-card,.trainer-answer-box) {min-width:0}
+html[data-atlas-subject="calculus"] .content-block {border-radius:var(--atlas-radius)}
+html[data-atlas-subject="calculus"] :is(.math-wrap,.math-scroll,.katex-display) {
+ max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;
+}
+html[data-atlas-subject="calculus"] .katex-display > .katex {min-width:max-content}
+@media(max-width:600px) {
+ html[data-atlas-subject="calculus"] .content-block {padding-inline:13px}
+ html[data-atlas-subject="calculus"] .article-actions {gap:8px}
+ html[data-atlas-subject="calculus"] .trainer-actions-row {flex-wrap:wrap}
+}
+html[data-atlas-subject="calculus"] .brand-mark {
+ background:var(--atlas-tint);color:var(--atlas-accent-ink);border:1px solid var(--atlas-border);
+ border-radius:9px;
+}
+html[data-atlas-subject="calculus"] :is(.ticket-num,.folio-stamp,.page-tag) {font-variant-numeric:tabular-nums}
+html[data-atlas-subject="calculus"] .ticket-num {border-radius:8px}
+html[data-atlas-subject="calculus"] .ticket-item-title {display:block;overflow:visible;overflow-wrap:anywhere}
+html[data-atlas-subject="calculus"] .filter-chip[aria-pressed="true"] {background:var(--atlas-tint);color:var(--atlas-accent-ink)}
+html[data-atlas-subject="calculus"] :is(.seg-tab-btn,.bottom-nav-btn) {border-radius:calc(var(--atlas-control) - 3px)}
