@@ -12,7 +12,7 @@ function render(focus){
  var key=location.hash.slice(1),subject=subjects.get(key);
  if(!subject){
   if(glass){glass.unmount();glass=null;glassTried=false;}
-  viewer.hidden=true;home.hidden=false;frames.forEach(function(f){f.hidden=true});document.title='Экзамены · Учебный атлас';
+  viewer.hidden=true;home.hidden=false;frames.forEach(function(f){f.hidden=true});document.title='Сайт для подготовки к экзамену';
   if(enableGlass && !catalogTried && window.AtlasGlassTabs){
    catalogTried=true;
    try{catalogGlass=window.AtlasGlassTabs.mount(document.getElementById('atlas-glass-catalog'),options,null,function(next){if(subjects.has(next))location.hash=next});}catch(e){console.warn('Atlas: catalog links retained.',e);}
@@ -20,7 +20,7 @@ function render(focus){
   if(focus && last)subjects.get(last).link.focus();return;
  }
  if(catalogGlass){catalogGlass.unmount();catalogGlass=null;catalogTried=false;}
- home.hidden=true;viewer.hidden=false;picker.value=key;direct.href=subject.url;document.title=subject.name+' · Учебный атлас';
+ home.hidden=true;viewer.hidden=false;picker.value=key;direct.href=subject.url;document.title=subject.name+' · Сайт для подготовки к экзамену';
  var frame=frames.get(key);if(!frame){frame=document.createElement('iframe');frame.title=subject.name+' · подготовка к экзамену';frame.src=subject.url;frame.referrerPolicy='no-referrer';stage.appendChild(frame);frames.set(key,frame)}
  frames.forEach(function(f,k){f.hidden=k!==key});
  if(focus && (!last || document.activeElement===document.body))goHome.focus();
