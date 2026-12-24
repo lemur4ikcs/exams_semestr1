@@ -1,88 +1,188 @@
-/* Night library. Honest native light/dark theme, with unchanged study content and events. */
-:root[data-atlas-night][data-atlas-subject] {
- color-scheme:light;
- --atlas-bg:#eeebe3;--atlas-panel:#fbf9f2;--atlas-panel-subtle:#f1eee6;
- --atlas-border:#d3d0c5;--atlas-border-strong:#a5a292;--atlas-ink:#292c2c;--atlas-muted:#535b59;
- --atlas-accent:#265763;--atlas-accent-hover:#1b444f;--atlas-accent-ink:#214d57;--atlas-on-accent:#fff;
- --atlas-tint:#dce7e4;--atlas-success:#285b46;--atlas-warning:#794916;--atlas-danger:#913d47;
- --atlas-header:#f8f6ef;--atlas-glass:rgba(248,246,239,.91);
- --archive-rail:#e7e4dc;--archive-type:"Iowan Old Style","Palatino Linotype",Georgia,serif;
- --atlas-folio-width:890px;--atlas-index-width:300px;--atlas-folio-radius:8px;
- --atlas-folio-shadow:0 12px 30px rgb(75 70 46 / .08);--atlas-shadow:var(--atlas-folio-shadow);
- --atlas-radius:9px;--atlas-control:8px;
+/* Course readers. Same semantics and document controls across all three original lessons.
+   The application's real New Liquid Glass lives in the outer navigation; paper stays opaque.
+   No WebGL engine, backdrop compositor or repeated animation loop in the reading iframes. */
+html[data-atlas-night][data-atlas-subject] {
+  --atlas-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  --atlas-reading:var(--atlas-font);--atlas-bg:#f2f4f8;--atlas-panel:#fff;
+  --atlas-header:#fbfcfe;--atlas-panel-subtle:#f2f5fa;--atlas-glass:var(--atlas-header);
+  --atlas-ink:#17202e;--atlas-muted:#505d70;--atlas-border:#d8dfe8;--atlas-border-strong:#aab7ca;
+  --atlas-accent:#145ad0;--atlas-accent-ink:#154dba;--atlas-accent-hover:#114bad;
+  --atlas-on-accent:#fff;--atlas-tint:#e7effe;--atlas-success:#17623e;
+  --atlas-warning:#88500a;--atlas-danger:#aa313d;--atlas-folio-shadow:0 2px 6px rgb(21 42 71 / .045);
+  --atlas-index-width:clamp(264px,23vw,324px);--atlas-folio-width:900px;
+  --atlas-folio-pad:clamp(24px,3.8vw,52px);--atlas-control:11px;--atlas-radius:18px;--atlas-folio-radius:20px;
+  --course-nav-bg:#e9edf4;--course-sheet:#fff;--course-rail:#fbfcfe;
+  --course-stamp:#e7edfa;--course-stamp-ink:#334c76;--course-read-size:clamp(1rem,.95rem + .16vw,1.08rem);
+  --atlas-shadow:var(--atlas-folio-shadow);color-scheme:light;
 }
-:root[data-atlas-night][data-atlas-subject][data-theme="dark"] {
- color-scheme:dark;
- --atlas-bg:#121416;--atlas-panel:#1b1e20;--atlas-panel-subtle:#232729;
- --atlas-border:#373d3f;--atlas-border-strong:#666f70;--atlas-ink:#eceae3;--atlas-muted:#b8bfbd;
- --atlas-accent:#9ed5de;--atlas-accent-hover:#b4e5e9;--atlas-accent-ink:#b8e4e9;--atlas-on-accent:#17262a;
- --atlas-tint:#253439;--atlas-success:#a0d4b8;--atlas-warning:#eac48b;--atlas-danger:#efa6a7;
- --atlas-header:#17191b;--atlas-glass:rgba(23,25,27,.92);--archive-rail:#16181a;
- --atlas-folio-shadow:0 16px 38px rgb(0 0 0 / .26);
+html[data-atlas-night][data-atlas-subject][data-theme="dark"] {
+  --atlas-bg:#15181e;--atlas-panel:#20252d;--atlas-header:#1c2027;--atlas-panel-subtle:#292f39;
+  --atlas-ink:#edf2fa;--atlas-muted:#b8c2d1;--atlas-border:#394350;--atlas-border-strong:#5a6679;
+  --atlas-accent:#8cb8ff;--atlas-accent-ink:#a8c9ff;--atlas-accent-hover:#aacaff;
+  --atlas-on-accent:#10243e;--atlas-tint:#263b57;--atlas-success:#8cddb2;--atlas-warning:#f5bd74;
+  --atlas-danger:#ffa1aa;--atlas-folio-shadow:0 2px 8px rgb(0 0 0 / .15);
+  --course-nav-bg:#2b303a;--course-sheet:#20252d;--course-rail:#1b2027;
+  --course-stamp:#2c3748;--course-stamp-ink:#c2d3ea;color-scheme:dark;
 }
-html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar,.sidebar-head,.sidebar-controls) {
- background:var(--archive-rail);border-color:var(--atlas-border);
+html[data-atlas-layout] :is(button,input,select,summary,[role="button"]):focus-visible {
+  outline:3px solid var(--atlas-accent);outline-offset:2px;
 }
-html[data-atlas-night] :is(.sidebar-head,.sidebar-controls) .search-input {
- background:var(--atlas-panel);color:var(--atlas-ink);border:1px solid var(--atlas-border-strong);border-radius:8px;min-height:44px;
+html[data-atlas-layout] button {touch-action:manipulation}
+html[data-atlas-layout] :is(button,summary):active:not(:disabled) {filter:brightness(.95)}
+html[data-atlas-layout] :is(input,select) {max-width:100%}
+html[data-atlas-layout] [hidden] {display:none!important}
+/* The chrome stays visually quiet and let the currently active mode carry emphasis. */
+html[data-atlas-layout] .atlas-course-bar {background:var(--atlas-header);border-bottom:1px solid var(--atlas-border)}
+html[data-atlas-layout] .atlas-head-grid {
+ min-height:66px;max-width:none;gap:14px;padding:8px clamp(16px,2.1vw,36px);
+ grid-template-columns:minmax(0,1fr) minmax(0,420px) minmax(0,1fr);
 }
-html[data-atlas-night] :is(.sidebar-list,.question-list,.ticket-list) {padding:8px 12px 14px;gap:0}
-html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item) {
- min-height:48px;margin:0;padding:8px 7px;column-gap:9px;border:0;border-bottom:1px solid var(--atlas-border);
- border-radius:0;background:transparent;box-shadow:none;
+html[data-atlas-layout] .atlas-course-identity .brand-title {font:680 1rem/1.26 var(--atlas-font);color:var(--atlas-ink)}
+html[data-atlas-layout] .atlas-course-identity .brand-sub {font:450 .77rem/1.35 var(--atlas-font);color:var(--atlas-muted);margin-top:3px}
+html[data-atlas-layout] .atlas-mode-nav {
+  align-items:stretch;gap:2px;background:var(--course-nav-bg);border-radius:11px;
+  padding:3px;border:0;min-height:44px;
 }
-html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) {
- background:var(--atlas-tint);border-bottom-color:var(--atlas-border);box-shadow:inset 2px 0 var(--atlas-accent);
+html[data-atlas-layout] .atlas-mode-nav > button {
+ border-radius:8px;min-height:38px;letter-spacing:-.009em;font:620 .86rem/1.2 var(--atlas-font);
+ color:var(--atlas-muted);transition:background-color .12s,color .12s,transform .12s ease-out;
 }
-html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item) :is(.ticket-num,.q-num) {
- display:inline-flex;align-items:center;justify-content:center;min-width:31px;min-height:28px;padding:2px 5px;
- border:1px solid var(--atlas-border);border-radius:4px;background:var(--archive-rail);color:var(--atlas-muted);
- font:650 15px/1 var(--archive-type);font-variant-numeric:lining-nums tabular-nums;
+html[data-atlas-layout] .atlas-mode-nav > button:is(.active,[aria-selected="true"],[aria-pressed="true"]) {
+ background:var(--atlas-panel);color:var(--atlas-accent-ink);
+ box-shadow:0 1px 3px rgb(10 25 50 / .12),inset 0 0 0 1px var(--atlas-border);
 }
-html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) :is(.ticket-num,.q-num) {
- background:var(--atlas-accent);color:var(--atlas-on-accent);border-color:var(--atlas-accent);
+html[data-atlas-layout] :is(.atlas-course-tools .icon-btn,button.atlas-course-tools,.atlas-course-identity .mobile-menu-btn,#btn-close-drawer,.reader-close) {
+ width:44px;height:44px;min-width:44px;border-radius:50%;border:1px solid var(--atlas-border);background:var(--atlas-panel);color:var(--atlas-ink);
 }
-html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar) :is(.sec-label,.coverage-hint) {color:var(--atlas-muted)}
-@media(hover:hover) and (pointer:fine) {
- html[data-atlas-night][data-atlas-subject] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item):hover {background:var(--atlas-tint)}
+html[data-atlas-layout] .atlas-course-tools .btn-group {gap:4px}
+html[data-atlas-layout] .atlas-course-tools :is(svg[hidden]) {display:none!important}
+/* A quiet, scannable list, distinct from the uninterrupted reading column. */
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar,.sidebar-head,.sidebar-controls) {background:var(--course-rail)}
+html[data-atlas-layout] :is(.sidebar-head,.sidebar-controls) {padding:16px;gap:12px}
+html[data-atlas-layout] .reader-rail-heading {display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;gap:8px;
+  color:var(--atlas-ink);font:680 1.18rem/1.25 var(--atlas-font);letter-spacing:-.025em}
+html[data-atlas-layout] .drawer-title {color:var(--atlas-ink);font:680 1.18rem/1.25 var(--atlas-font)}
+html[data-atlas-layout] :is(.sidebar-head,.sidebar-controls) .search-input {border:1px solid var(--atlas-border-strong);border-radius:11px;background:var(--atlas-panel);min-height:44px;color:var(--atlas-ink);font:450 16px/1.35 var(--atlas-font)}
+html[data-atlas-layout] :is(.filter-chips,.filter-pills,#theoryFilters) {display:flex;flex-wrap:wrap;justify-content:flex-start;gap:5px}
+html[data-atlas-layout] :is(.chip,.pill-btn,.filter-chip) {font-size:.77rem;line-height:1.24}
+html[data-atlas-layout] :is(.sidebar-head,.sidebar-controls) :is(.chip,.pill-btn,.filter-chip) {
+  flex:0 1 auto;padding:5px 10px;min-height:32px;height:auto;border-radius:999px;
 }
-html[data-atlas-night][data-atlas-subject] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {
- position:relative;border-radius:var(--atlas-folio-radius);box-shadow:var(--atlas-folio-shadow);
- border-top-color:var(--atlas-border-strong);background:var(--atlas-panel);
+html[data-atlas-layout] :is(.chip.active,.pill-btn[aria-pressed="true"],.filter-chip[aria-pressed="true"]) {
+ background:var(--atlas-tint);color:var(--atlas-accent-ink);border-color:var(--atlas-border-strong);
 }
-html[data-atlas-night][data-atlas-subject] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell)::before {
- content:"";position:absolute;inset-block-start:0;inset-inline-start:var(--atlas-folio-pad,24px);
- width:48px;height:2px;background:var(--atlas-accent);pointer-events:none;
+html[data-atlas-layout] :is(.progress-track,.progress-track-mini,.trainer-progress-track) {height:4px;border-radius:3px;background:var(--course-nav-bg)}
+html[data-atlas-layout] :is(.progress-fill,.progress-fill-mini,.trainer-progress-fill) {background:var(--atlas-accent)}
+html[data-atlas-layout] :is(.coverage-hint,.progress-row){gap:8px;flex-wrap:wrap}
+html[data-atlas-layout] :is(.sidebar-list,.question-list,.ticket-list) {padding:7px;gap:2px;scroll-padding-block:8px}
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item) {
+  column-gap:10px;align-items:flex-start;width:100%;margin:0;padding:10px;
+  border:1px solid transparent;border-radius:11px;min-height:48px;box-shadow:none;background:transparent;
 }
-html[data-atlas-night][data-atlas-subject] :is(.ticket-heading,.q-header-title,.article-title,.trainer-head .page-title) {
- color:var(--atlas-ink);font:650 clamp(25px,2.85vw,39px)/1.12 var(--archive-type);letter-spacing:-.02em;max-width:39ch;
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) {
+  background:var(--atlas-tint);border-color:transparent;box-shadow:none;
 }
-html[data-atlas-night][data-atlas-subject] :is(.section-crumb,.q-header-num,.folio-stamp,.badge-num) {
- color:var(--atlas-accent-ink);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.045em;
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-title,.q-item-title,.ticket-item-title){display:block;overflow:visible;
+  font:530 .88rem/1.38 var(--atlas-font);color:var(--atlas-ink);-webkit-line-clamp:unset;overflow-wrap:break-word}
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-num,.q-num){
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 31px;width:31px;height:25px;border:0;
+  background:var(--course-stamp);color:var(--course-stamp-ink);border-radius:7px;padding:0 2px;
+  font:680 .78rem/1 var(--atlas-font);font-variant-numeric:tabular-nums;
 }
-html[data-atlas-night][data-atlas-subject] :is(.lecture-body,.theory-content,.q-header ~ .card-block,.trainer-answer-box) {
- color:var(--atlas-ink);line-height:1.69;
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) :is(.ticket-num,.q-num){background:var(--atlas-accent);color:var(--atlas-on-accent)}
+html[data-atlas-layout] .reader-close {display:none}
+/* A literary surface, but not a facsimile: less chrome, generous type, steady margins. */
+html[data-atlas-layout] :is(.main-pane,.main-panel,.theory-detail-col,.trainers-scroll){min-width:0;padding:clamp(14px,2.3vw,34px) clamp(14px,3.2vw,52px) 48px;background:var(--atlas-bg)}
+html[data-atlas-layout] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {
+ background:var(--course-sheet);border:1px solid var(--atlas-border);border-radius:var(--atlas-folio-radius);box-shadow:var(--atlas-folio-shadow);padding:var(--atlas-folio-pad);
 }
-html[data-atlas-night][data-atlas-subject] :is(.lecture-body h2,.block-label) {
- color:var(--atlas-ink);font-family:var(--atlas-font);letter-spacing:.025em;
+html[data-atlas-layout] :is(.ticket-heading,.q-header-title,.article-title,.page-title,.flashcard h1) {
+ color:var(--atlas-ink);font:720 clamp(1.48rem,1.15rem + 1.35vw,2.5rem)/1.14 var(--atlas-font);
+ letter-spacing:-.035em;max-width:unset;text-wrap:pretty;overflow-wrap:break-word;
 }
-html[data-atlas-night][data-atlas-subject] :is(.q-header~.card-block.thm,.theory-article .block-theorem,.theory-article .block-lemma) {
- padding-inline-start:14px;box-shadow:inset 2px 0 var(--atlas-accent);
+html[data-atlas-layout] :is(.section-crumb,.q-header-num,.folio-stamp,.badge-num){font:670 .78rem/1.4 var(--atlas-font);font-variant-numeric:tabular-nums;letter-spacing:.015em;color:var(--atlas-accent-ink)}
+html[data-atlas-layout] :is(.article-header,.q-header,.reading-wrap .ticket-header){padding:0 0 16px;margin:0 0 14px}
+html[data-atlas-layout] :is(.lecture-body,.q-header ~ .card-block,.trainer-answer-box,.proof-body) {
+  font-family:var(--atlas-reading);font-size:var(--course-read-size);line-height:1.65;color:var(--atlas-ink);min-width:0;
 }
-html[data-atlas-night][data-atlas-subject] :is(.proof-box,.proof-block,.theory-article .block-proof) {
- background:var(--atlas-panel-subtle);border-radius:8px;border-color:var(--atlas-border);
+/* The calculus font-size setting remains authoritative for its text and equations. */
+html[data-atlas-layout] .lecture-body {max-width:none}
+html[data-atlas-layout] :is(.lecture-body h2,.block-label){font:660 1rem/1.42 var(--atlas-font);letter-spacing:-.016em;text-transform:none;color:var(--atlas-ink)}
+html[data-atlas-layout] .lecture-body h2 {margin-top:1.55em}
+html[data-atlas-layout] :is(.q-header~.card-block,.theory-article .content-block) {border:0;border-bottom:1px solid var(--atlas-border);padding:20px 0}
+html[data-atlas-layout] :is(.proof-box,.proof-block,.card-task-box,.trainer-answer-box){border-radius:12px;border-color:var(--atlas-border);background:var(--atlas-panel-subtle)}
+html[data-atlas-layout] :is(.q-header~.card-block.thm,.theory-article .block-theorem,.theory-article .block-lemma) .block-label {color:var(--atlas-accent-ink)}
+html[data-atlas-layout] :is(.theory-content,.lecture-body,.proof-body,.card-block,.trainer-answer-box,.flashcard-body,.trainer-card) {overflow-wrap:break-word}
+html[data-atlas-layout] :is(.math-scroll,.math-wrap,.katex-display) {
+  max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;
 }
-html[data-atlas-night][data-atlas-subject] .theory-article .block-proof {padding-inline:14px}
-html[data-atlas-night][data-atlas-subject] :is(.flashcard,.quiz-card,.trainer-card) {
- background:var(--atlas-panel);border:1px solid var(--atlas-border-strong);border-radius:10px;box-shadow:none;
+html[data-atlas-layout] .katex-display {padding-block:.18em}
+html[data-atlas-layout] .katex-display > .katex {display:block;text-align:start;width:max-content;min-width:100%;overflow:visible;}
+html[data-atlas-layout] :is(.lecture-body,.proof-body,.card-block,.theory-content,.trainer-answer-box,.flashcard-body,.trainer-card) .katex:not(.katex-display>.katex) {
+ display:inline-block;max-inline-size:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;line-height:normal;padding:.16em 0;scrollbar-width:thin;
 }
-html[data-atlas-night][data-atlas-subject] :is(.card-task-box,.trainer-answer-box) {background:var(--atlas-panel-subtle);border-radius:8px}
-html[data-atlas-night][data-atlas-subject] :is(.search-input,.select-ctrl,.select-control,.scope-select,.status-btn,.btn,.btn-primary,.btn-sec,.quiz-opt) {border-radius:8px}
-html[data-atlas-night][data-atlas-subject] :is(.btn-primary,.btn-sec,.status-btn):active:not(:disabled) {box-shadow:inset 0 0 0 2px var(--atlas-border-strong)}
-html[data-atlas-night][data-atlas-subject] :is(button,input,select,summary,[role="button"]):focus-visible {
- outline:2px solid var(--atlas-accent);outline-offset:2px;
+html[data-atlas-layout] :is(.trainer-toolbar,.toolbar-row,.ticket-toolbar,.article-actions,.action-row) {align-items:center;gap:8px;flex-wrap:wrap}
+html[data-atlas-layout] :is(.flashcard,.trainer-card,.quiz-card,.gap-row,.diagram-card,.stat-card,.log-table-wrap) {background:var(--atlas-panel);border-radius:16px;border:1px solid var(--atlas-border);box-shadow:none}
+html[data-atlas-layout] :is(.btn,.btn-primary,.btn-sec,.status-btn,.scope-select,.select-control,.select-ctrl,.quiz-opt) {border-radius:10px;min-height:44px;height:auto;}
+html[data-atlas-layout] :is(.scope-select,.select-control,.select-ctrl) {min-width:0;color:var(--atlas-ink);background-color:var(--atlas-panel);}
+html[data-atlas-layout] :is(.btn-primary,.btn.btn-primary,.filter-chip[aria-pressed="true"]) {font-weight:620}
+html[data-atlas-layout] .atlas-course-tools svg[hidden] {display:none!important}
+@media (hover:hover) and (pointer:fine){
+ html[data-atlas-layout] :is(.ticket-nav-item,.q-item,.ticket-item):not(.active,[aria-current="true"]):hover {background:var(--atlas-panel-subtle)}
 }
-@media(max-width:900px){
- html[data-atlas-night][data-atlas-subject] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {border-radius:8px}
- html[data-atlas-night][data-atlas-subject] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell)::before {inset-inline-start:14px}
+@media (max-width:959px) {
+ html[data-atlas-layout] :is(.main-pane,.main-panel,.theory-detail-col,.trainers-scroll){padding:12px 10px 32px}
+ html[data-atlas-layout][data-atlas-subject="calculus"] .mobile-ticket-bar {position:relative;inset:auto;height:auto;min-height:52px;margin:0;padding:4px 0;background:none;border:0;border-radius:0}
+ html[data-atlas-layout][data-atlas-subject="calculus"] .theory-article {padding:20px}
+}
+@media (max-width:900px) {
+ html[data-atlas-layout] .atlas-head-grid {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:6px 8px;padding:6px 12px 9px}
+ html[data-atlas-layout] .atlas-course-identity .brand-title {font-size:.86rem}
+ html[data-atlas-layout] .atlas-course-identity .brand-sub {font-size:.72rem}
+ html[data-atlas-layout] .atlas-course-tools.header-actions {max-width:none;flex-wrap:nowrap}
+ html[data-atlas-layout] .atlas-mode-nav>button {min-height:44px;font-size:.81rem}
+ html[data-atlas-layout] .reader-close {display:inline-flex;align-items:center;justify-content:center}
+ html[data-atlas-layout][data-atlas-subject="geometry"] .sidebar {top:0;height:100dvh;}
+ html[data-atlas-layout] .reader-rail-heading {margin-bottom:4px}
+ html[data-atlas-layout] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {padding:20px clamp(13px,3.4vw,25px);border-radius:15px}
+ html[data-atlas-layout] .atlas-course-identity .brand-sub {margin-top:1px;line-height:1.2}
+ html[data-atlas-layout][data-atlas-subject="calculus"] .atlas-course-tools.header-actions {align-self:center;flex-direction:column;align-items:flex-end;gap:1px}
+ html[data-atlas-layout][data-atlas-subject="calculus"] .atlas-course-tools.header-actions .progress-summary {position:static;order:2;font:550 11px/1 var(--atlas-font);width:auto}
+ html[data-atlas-layout] #trainerTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;gap:3px}
+ html[data-atlas-layout] #trainerTabs .seg-tabs-indicator{display:none}
+ html[data-atlas-layout] #trainerTabs .seg-tab-btn {min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.13}
+ html[data-atlas-layout] #trainerTabs .seg-tab-btn[aria-selected="true"] {background:var(--atlas-panel);color:var(--atlas-accent-ink);box-shadow:0 1px 3px rgb(0 0 0 / .13)}
+ html[data-atlas-layout] .trainer-toolbar .scope-wrap,html[data-atlas-layout] .trainer-toolbar .scope-select {width:100%;min-width:0}
+}
+@media (max-width:500px){
+ html[data-atlas-layout] .atlas-head-grid {padding-inline:7px}
+ html[data-atlas-layout] :is(.main-pane,.main-panel,.theory-detail-col,.trainers-scroll){padding:0 0 24px}
+ html[data-atlas-layout] :is(.reading-wrap>.ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {border:0;border-radius:0;padding:20px 16px;box-shadow:none}
+ html[data-atlas-layout][data-atlas-subject="calculus"] .theory-article {padding:20px 16px}
+ html[data-atlas-layout][data-atlas-subject="calculus"] .mobile-ticket-bar {background:var(--atlas-panel);padding-inline:12px;border-bottom:1px solid var(--atlas-border)}
+ html[data-atlas-layout] :is(.cards-wrap,.log-wrap,.main-content:not(:has(>.q-header))) {padding:16px 12px}
+ html[data-atlas-layout] :is(.q-header~.card-block,.theory-article .content-block) {padding:16px 0}
+ html[data-atlas-layout] .atlas-course-identity .brand-sub {font-size:.68rem}
+}
+@media (max-height:550px) and (max-width:959px) {
+ html[data-atlas-layout] .atlas-course-identity .brand-sub {display:none}
+ html[data-atlas-layout] :is(.sidebar,.theory-sidebar){overflow-y:auto}
+ html[data-atlas-layout] :is(.sidebar-list,.question-list,.ticket-list){min-height:10rem;flex-shrink:0}
+}
+@media (prefers-reduced-motion:reduce){
+ html[data-atlas-layout] :is(button,summary):active:not(:disabled) {transform:none;filter:none}
+}
+@media (prefers-contrast:more) {
+ html[data-atlas-night][data-atlas-subject][data-atlas-layout] {--atlas-border:var(--atlas-muted);--atlas-border-strong:var(--atlas-ink)}
+}
+@media (max-width:820px){html[data-atlas-layout] .reader-desktop-heading {display:none}}
+/* Native calculus groups already draw a container: don't add a second outline around circles. */
+html[data-atlas-layout][data-atlas-subject="calculus"] :is(.header-actions,.mobile-ticket-bar,.article-top-row,.trainer-footer) .btn-group {
+  border:0;background:transparent;overflow:visible;gap:4px;
+}
+html[data-atlas-layout][data-atlas-subject="calculus"] :is(.header-actions,.mobile-ticket-bar,.article-top-row,.trainer-footer) .btn-group .icon-btn {
+  border:1px solid var(--atlas-border);border-radius:50%;height:44px;width:44px;min-width:44px;align-items:center;justify-content:center;
+}
+@media(min-width:901px){
+  html[data-atlas-layout][data-atlas-subject="geometry"] .sidebar {top:66px;height:calc(100dvh - 66px)}
 }
