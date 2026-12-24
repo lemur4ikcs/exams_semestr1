@@ -2,9 +2,9 @@
 <html lang="ru" data-atlas-night data-atlas-subject="geometry">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f7" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161618" />
   <title>Аналитическая геометрия — Полный курс к экзамену (Вопросы 1–74)</title>
 
   <!-- KaTeX 0.16.11 -->
@@ -12,325 +12,18 @@
   <script defer src="../assets/katex/katex.min.js"></script>
   <script defer src="../assets/katex/contrib/auto-render.min.js" onload="window.__katexReady && window.__katexReady()"></script>
 
-  <style>
-    :root {
-      --bg: #f5f5f7;
-      --surface: #ffffff;
-      --surface-2: #f0f0f5;
-      --glass: rgba(255, 255, 255, 0.82);
-      --border: rgba(0, 0, 0, 0.09);
-      --border-strong: rgba(0, 0, 0, 0.16);
-      --text: #1d1d1f;
-      --text-secondary: #5e5e66;
-      --accent: #0071e3;
-      --accent-soft: rgba(0, 113, 227, 0.1);
-      --emerald: #108a56;
-      --emerald-soft: rgba(16, 138, 86, 0.11);
-      --amber: #b4690e;
-      --amber-soft: rgba(180, 105, 14, 0.12);
-      --rose: #c92a2a;
-      --rose-soft: rgba(201, 42, 42, 0.1);
-      --violet: #6d28d9;
-      --violet-soft: rgba(109, 40, 217, 0.1);
-      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
-      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.08);
-      --radius-sm: 10px;
-      --radius-md: 14px;
-      --radius-lg: 18px;
-      --header-h: 58px;
-      --tabbar-h: 62px;
-    }
-
-    [data-theme="dark"] {
-      --bg: #09090b;
-      --surface: #141417;
-      --surface-2: #1e1e23;
-      --glass: rgba(20, 20, 23, 0.84);
-      --border: rgba(255, 255, 255, 0.1);
-      --border-strong: rgba(255, 255, 255, 0.18);
-      --text: #f5f5f7;
-      --text-secondary: #a1a1aa;
-      --accent: #3b9eff;
-      --accent-soft: rgba(59, 158, 255, 0.15);
-      --emerald: #34d399;
-      --emerald-soft: rgba(52, 211, 153, 0.14);
-      --amber: #fbbf24;
-      --amber-soft: rgba(251, 191, 36, 0.14);
-      --rose: #f87171;
-      --rose-soft: rgba(248, 113, 113, 0.14);
-      --violet: #a78bfa;
-      --violet-soft: rgba(167, 139, 250, 0.14);
-      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html, body {
-      margin: 0; padding: 0;
-      min-height: 100vh; min-height: 100dvh;
-      background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
-      font-size: 15px; line-height: 1.58;
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
-
-    .tabular-nums { font-variant-numeric: tabular-nums; }
-
-    .topbar {
-      position: sticky; top: 0; z-index: 40;
-      height: var(--header-h);
-      background: var(--glass);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 16px; gap: 12px;
-    }
-
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .brand-sub { font-weight: 500; font-size: 12.5px; color: var(--text-secondary); margin-left: 6px; }
-
-    .icon-btn {
-      min-width: 44px; min-height: 44px; border-radius: var(--radius-sm);
-      border: 1px solid var(--border); background: var(--surface); color: var(--text);
-      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-    .mobile-menu-btn { display: none; }
-
-    .nav-tabs { display: flex; background: var(--surface-2); padding: 4px; border-radius: 12px; gap: 4px; }
-    .nav-tab {
-      min-height: 36px; padding: 6px 14px; border: none; border-radius: 9px;
-      background: transparent; color: var(--text-secondary); font-weight: 600; font-size: 13.5px;
-      cursor: pointer; transition: background 0.15s ease, color 0.15s ease; white-space: nowrap;
-    }
-    .nav-tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
-
-    .workspace {
-      display: grid; grid-template-columns: 336px minmax(0, 1fr);
-      min-height: calc(100vh - var(--header-h)); min-height: calc(100dvh - var(--header-h));
-    }
-
-    .sidebar {
-      border-right: 1px solid var(--border); background: var(--surface);
-      display: flex; flex-direction: column;
-      height: calc(100vh - var(--header-h)); height: calc(100dvh - var(--header-h));
-      position: sticky; top: var(--header-h);
-    }
-
-    .sidebar-head { padding: 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-    .progress-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 6px; }
-    .progress-track { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-    .progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.25s ease; }
-    .coverage-hint { font-size: 11.5px; color: var(--text-secondary); margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; }
-
-    .search-box { margin-top: 10px; position: relative; display: flex; align-items: center; }
-    .search-box svg { position: absolute; left: 12px; color: var(--text-secondary); pointer-events: none; }
-    .search-input {
-      width: 100%; min-height: 42px; padding: 8px 12px 8px 36px; border-radius: var(--radius-sm);
-      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; outline: none;
-    }
-    .search-input:focus { border-color: var(--accent); }
-
-    .filter-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-    .pill-btn {
-      min-height: 30px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text-secondary); font-size: 11.5px; font-weight: 600; cursor: pointer;
-    }
-    .pill-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-
-    .question-list { flex: 1; overflow-y: auto; padding: 8px; }
-    .q-item {
-      width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text);
-      border-radius: var(--radius-sm); padding: 9px 11px; margin-bottom: 4px; cursor: pointer;
-      display: flex; align-items: flex-start; gap: 10px; min-height: 44px;
-    }
-    .q-item.active { background: var(--accent-soft); border-color: rgba(0, 113, 227, 0.28); }
-    .q-num { font-weight: 700; font-size: 12.5px; min-width: 24px; color: var(--text-secondary); padding-top: 2px; }
-    .q-item.active .q-num { color: var(--accent); }
-    .q-title-wrap { flex: 1; min-width: 0; }
-    .q-item-title {
-      font-size: 13.5px; line-height: 1.35;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .q-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-    .badge { font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; line-height: 1.2; }
-    .badge-learned { background: var(--emerald-soft); color: var(--emerald); }
-    .badge-repeat { background: var(--amber-soft); color: var(--amber); }
-    .badge-ai { background: var(--violet-soft); color: var(--violet); }
-
-    .main-panel { padding: 24px 28px 64px; min-width: 0; overflow-x: hidden; }
-    .main-content { max-width: 880px; margin: 0 auto; }
-
-    .q-header { margin-bottom: 16px; }
-    .q-header-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-    .q-header-num { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
-    .q-header-title { margin: 0; font-size: 22.5px; line-height: 1.3; letter-spacing: -0.02em; }
-
-    .toolbar-row {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface);
-      border: 1px solid var(--border); margin-bottom: 18px;
-    }
-    .toggle-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; min-height: 36px; }
-    .toggle-label input { width: 18px; height: 18px; accent-color: var(--accent); }
-    .action-row { display: flex; flex-wrap: wrap; gap: 8px; }
-
-    .btn {
-      min-height: 42px; padding: 8px 14px; border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
-      font-size: 13.5px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-emerald { background: var(--emerald-soft); border-color: var(--emerald); color: var(--emerald); }
-    .btn-amber { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
-
-    .card-block {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
-      padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow-sm);
-    }
-    .card-block.def { border-left: 4px solid var(--accent); }
-    .card-block.thm { border-left: 4px solid var(--emerald); }
-    .card-block.note { border-left: 4px solid var(--text-secondary); }
-
-    .ai-note {
-      margin-top: 14px; padding: 12px 15px; border-radius: var(--radius-md);
-      background: var(--violet-soft); border: 1px solid rgba(109, 40, 217, 0.25);
-      border-left: 4px solid var(--violet); font-size: 13.5px; line-height: 1.5;
-    }
-    .ai-note-title {
-      font-size: 11.5px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.04em; color: var(--violet); margin-bottom: 4px;
-    }
-
-    .block-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; color: var(--text-secondary); }
-    .card-block.def .block-label { color: var(--accent); }
-    .card-block.thm .block-label { color: var(--emerald); }
-
-    .card-block p { margin: 0 0 8px; }
-    .card-block p:last-child { margin-bottom: 0; }
-    .card-block ul, .card-block ol { margin: 6px 0 6px; padding-left: 20px; }
-    .card-block li { margin-bottom: 5px; }
-    .card-block code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
-
-    details.proof-box {
-      margin-top: 12px; padding: 10px 13px; border-radius: var(--radius-sm);
-      background: var(--bg); border: 1px solid var(--border);
-    }
-    details.proof-box summary { font-weight: 600; font-size: 13.5px; cursor: pointer; color: var(--accent); user-select: none; }
-    .proof-body { margin-top: 8px; font-size: 14.5px; }
-
-    .math-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0; }
-    .katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; margin: 0.55em 0 !important; padding: 2px 0; }
-
-    .diagram-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .diagram-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; text-align: center; }
-    .diagram-card svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-    .diagram-caption { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
-
-    .q-footer-nav {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-      gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);
-    }
-
-    /* Trainer */
-    .trainer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .page-title { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
-    .segmented { display: inline-flex; background: var(--surface-2); padding: 4px; border-radius: 12px; gap: 4px; }
-    .segmented-btn {
-      min-height: 36px; padding: 6px 14px; border: none; border-radius: 9px;
-      background: transparent; color: var(--text-secondary); font-weight: 600; font-size: 13.5px; cursor: pointer;
-    }
-    .segmented-btn[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
-
-    .trainer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
-    .select-control {
-      min-height: 42px; padding: 8px 12px; border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px;
-    }
-
-    .flashcard {
-      background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
-      padding: 28px 24px; min-height: 240px;
-      display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
-      box-shadow: var(--shadow-md); cursor: pointer; user-select: none; margin-bottom: 16px;
-    }
-    .flashcard-meta { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; }
-    .flashcard-body { font-size: 17px; max-width: 100%; }
-    .flashcard-hint { margin-top: 18px; font-size: 12.5px; color: var(--text-secondary); }
-
-    .quiz-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow-sm); }
-    .quiz-options { display: grid; gap: 10px; margin-top: 16px; }
-    .quiz-opt {
-      width: 100%; min-height: 48px; text-align: left; padding: 12px 14px; border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font-size: 15px; cursor: pointer;
-    }
-    .quiz-opt.correct { background: var(--emerald-soft); border-color: var(--emerald); }
-    .quiz-opt.wrong { background: var(--rose-soft); border-color: var(--rose); }
-
-    /* Registry list */
-    .gap-list { display: grid; gap: 10px; }
-    .gap-row {
-      background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--violet);
-      border-radius: var(--radius-md); padding: 12px 14px; display: flex; align-items: flex-start; gap: 12px;
-    }
-
-    .bottom-tabs { display: none; }
-    .drawer-backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 45; }
-    .drawer-backdrop.open { display: block; }
-
-    @media (hover: hover) and (pointer: fine) {
-      .q-item:hover { background: var(--surface-2); }
-      .btn:hover:not(:disabled) { border-color: var(--accent); }
-      .icon-btn:hover { background: var(--surface-2); }
-    }
-
-    @media (max-width: 900px) {
-      .nav-tabs { display: none; }
-      .mobile-menu-btn { display: inline-flex; }
-      .brand-sub { display: none; }
-      .workspace { grid-template-columns: 1fr; }
-      .sidebar {
-        position: fixed; top: 0; left: 0; bottom: 0; width: min(88vw, 350px);
-        height: 100vh; height: 100dvh; z-index: 50;
-        transform: translateX(-105%); transition: transform 0.22s ease; box-shadow: var(--shadow-md);
-      }
-      .sidebar.open { transform: translateX(0); }
-      .main-panel { padding: 16px 14px calc(var(--tabbar-h) + 28px); }
-      .q-header-title { font-size: 19.5px; }
-      .bottom-tabs {
-        display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: var(--tabbar-h);
-        background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-        border-top: 1px solid var(--border); z-index: 40; justify-content: space-around; align-items: center; padding: 4px 8px;
-      }
-      .bottom-tab {
-        flex: 1; min-height: 46px; border: none; background: transparent; color: var(--text-secondary);
-        font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
-      }
-      .bottom-tab[aria-selected="true"] { color: var(--accent); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition: none !important; animation: none !important; }
-    }
-  </style>
-  <link rel="stylesheet" href="../assets/atlas.css">
-  <link rel="stylesheet" href="../assets/physics-geometry.css">
-<link rel="stylesheet" href="../assets/folio.css">
-<link rel="stylesheet" href="../assets/night-worksheets.css">
-<script defer src="../assets/course-chrome.js"></script>
+  <link rel="stylesheet" href="../assets/apple-geometry.css?v=1">
+  <script defer src="../assets/course-chrome.js"></script>
+  <script defer src="../assets/apple-geometry.js?v=1"></script>
 </head>
 <body>
+  <a class="skip-geo" href="#mainPanel">К материалу</a>
   <header class="topbar">
     <div class="topbar-left">
       <button class="icon-btn mobile-menu-btn" id="openDrawerBtn" aria-label="Открыть список билетов">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16"/></svg><span>Билеты</span>
       </button>
-      <div class="brand-title">Аналитическая геометрия <span class="brand-sub">Сандаков Е.Б. · Вопросы 1–74</span></div>
+      <span class="subject-symbol" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m3 20 9-15 13 14-13 5zM12 5v19m-9-4 22-1"/><circle cx="12" cy="5" r="1.5" fill="currentColor"/></svg></span><div class="brand-title">Аналитическая геометрия <span class="brand-sub">Сандаков Е.Б. · Вопросы 1–74</span></div>
     </div>
 
     <nav class="nav-tabs" role="tablist" aria-label="Разделы сайта">
@@ -349,19 +42,13 @@
   <div class="workspace">
     <aside class="sidebar" id="sidebar" aria-label="Список вопросов 1–74">
       <div class="sidebar-head">
-        <div class="progress-row">
-          <span>Прогресс по билетам</span>
-          <strong class="tabular-nums" id="progressText">0 / 74 выучено</strong>
-        </div>
-        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-        <div class="coverage-hint" id="coverageHint"></div>
-
+        <p class="index-source">Сандаков Е.Б. · Вопросы 1–74</p>
         <div class="search-box">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="search" id="searchInput" class="search-input" placeholder="Поиск по вопросам..." aria-label="Поиск по вопросам" />
         </div>
 
-        <div class="filter-pills" role="group" aria-label="Фильтр билетов">
+        <details class="index-filter"><summary>Фильтр билетов <span id="active-filter">Все (74)</span></summary>        <div class="filter-pills" role="group" aria-label="Фильтр билетов">
           <button class="pill-btn" data-filter="all" aria-pressed="true">Все (74)</button>
           <button class="pill-btn" data-filter="1-10" aria-pressed="false">1–10</button>
           <button class="pill-btn" data-filter="11-20" aria-pressed="false">11–20</button>
@@ -373,19 +60,35 @@
           <button class="pill-btn" data-filter="repeat" aria-pressed="false">Повторить</button>
           <button class="pill-btn" data-filter="ai" aria-pressed="false">С дописками ИИ</button>
         </div>
+        </details>
       </div>
       <div class="question-list" id="questionList"></div>
+      <details class="index-progress"><summary>Прогресс <span id="index-progress-compact">0 / 74</span></summary><div class="progress-detail">
+        <div class="progress-row">
+          <span>Прогресс по билетам</span>
+          <strong class="tabular-nums" id="progressText">0 / 74 выучено</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="coverage-hint" id="coverageHint"></div>
+
+      </div></details>
     </aside>
 
-    <main class="main-panel" id="mainPanel">
+    <main class="main-panel" id="mainPanel" tabindex="-1">
+      <div class="reading-grid">
       <div class="main-content" id="mainContent"></div>
+        <aside class="section-outline" aria-label="Содержание билета" hidden>
+          <div class="outline-label">В этом билете</div>
+          <div id="outlineLinks"></div>
+        </aside>
+      </div>
     </main>
   </div>
 
   <nav class="bottom-tabs" role="tablist" aria-label="Мобильная навигация">
-    <button class="bottom-tab" role="tab" data-view="theory" aria-selected="true">Теория</button>
-    <button class="bottom-tab" role="tab" data-view="trainer" aria-selected="false">Тренажёр</button>
-    <button class="bottom-tab" role="tab" data-view="gaps" aria-selected="false">Дописано</button>
+    <button class="bottom-tab" role="tab" data-view="theory" aria-selected="true"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M12 5.5C9.4 3.8 5.7 3.7 2.5 4.7V19c3.4-.9 6.5-.8 9.5 1 3-1.8 6.1-1.9 9.5-1V4.7c-3.2-1-6.9-.9-9.5.8Zm0 0V20"/></svg>Теория</button>
+    <button class="bottom-tab" role="tab" data-view="trainer" aria-selected="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="6" width="15" height="14" rx="2.5"/><path d="m5 13-2.2-7.3A2 2 0 0 1 4.2 3.2l8.4-2M9 12h7m-7 3h4"/></svg>Тренажёр</button>
+    <button class="bottom-tab" role="tab" data-view="gaps" aria-selected="false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3.5h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z"/><path d="M8 9h6m-6 4h8m-8 4h5"/></svg>Дописано</button>
   </nav>
 
   <script>
