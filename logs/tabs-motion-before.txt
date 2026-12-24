@@ -1,0 +1,8 @@
+RUN dgpu 1440px Chromium 131.0.6778.0
+MEASURE dgpu 900ms rapid switch, main JavaScript rAF gaps in ms {"samples":1,"p95":483.3000000000029,"max":483.3000000000029,"over50":1,"longTasks":4}
+PASS dgpu 3 GlassTabs select, one correct frame; accessible arrow/Enter, native value, Back/Forward, return from catalogue
+RUN mgpu 390px Chromium 131.0.6778.0
+MEASURE mgpu 900ms rapid switch, main JavaScript rAF gaps in ms {"samples":5,"p95":533.3000000000029,"max":1049.8999999999942,"over50":3,"longTasks":1}
+PASS mgpu 3 GlassTabs select, one correct frame; accessible arrow/Enter, native value, Back/Forward, return from catalogue
+RUN reduced 390px Chromium 131.0.6778.0
+PASS reduced three subject switches remain usable; rendered reduced-motion controls

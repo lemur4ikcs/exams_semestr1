@@ -1,0 +1,4 @@
+RUN fallback 320px Chromium 131.0.6778.0
+PASS fallback three subject switches remain usable; native static select
+RUN bundle-missing 390px Chromium 131.0.6778.0
+PASS bundle-missing three subject switches remain usable; native static select

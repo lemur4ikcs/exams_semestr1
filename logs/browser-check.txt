@@ -1,0 +1,33 @@
+Chromium 131.0.6778.0; physical iPhone/Safari not tested.
+RUN file 390px open chooser and navigate keyboard
+RUN file 390px physics open native content
+PASS file 390px physics 58 listed; #1 and #58 opened, revealed, learned; bundled math and viewport
+RUN file 390px analytic-geometry open native content
+PASS file 390px analytic-geometry theory, reveal, progress, bundled math and viewport
+RUN file 390px calculus open native content
+PASS file 390px calculus theory, reveal, progress, bundled math and viewport
+PASS file 390px keyboard, back/forward, home, deep links, separate-tab link, progress after reload, zero external requests or runtime errors
+RUN file 1440px open chooser and navigate keyboard
+RUN file 1440px physics open native content
+PASS file 1440px physics 58 listed; #1 and #58 opened, revealed, learned; bundled math and viewport
+RUN file 1440px analytic-geometry open native content
+PASS file 1440px analytic-geometry theory, reveal, progress, bundled math and viewport
+RUN file 1440px calculus open native content
+PASS file 1440px calculus theory, reveal, progress, bundled math and viewport
+PASS file 1440px keyboard, back/forward, home, deep links, separate-tab link, progress after reload, zero external requests or runtime errors
+RUN http 390px open chooser and navigate keyboard
+RUN http 390px physics open native content
+PASS http 390px physics 58 listed; #1 and #58 opened, revealed, learned; bundled math and viewport
+RUN http 390px analytic-geometry open native content
+PASS http 390px analytic-geometry theory, reveal, progress, bundled math and viewport
+RUN http 390px calculus open native content
+PASS http 390px calculus theory, reveal, progress, bundled math and viewport
+PASS http 390px keyboard, back/forward, home, deep links, separate-tab link, progress after reload, zero external requests or runtime errors
+RUN http 1440px open chooser and navigate keyboard
+RUN http 1440px physics open native content
+PASS http 1440px physics 58 listed; #1 and #58 opened, revealed, learned; bundled math and viewport
+RUN http 1440px analytic-geometry open native content
+PASS http 1440px analytic-geometry theory, reveal, progress, bundled math and viewport
+RUN http 1440px calculus open native content
+PASS http 1440px calculus theory, reveal, progress, bundled math and viewport
+PASS http 1440px keyboard, back/forward, home, deep links, separate-tab link, progress after reload, zero external requests or runtime errors

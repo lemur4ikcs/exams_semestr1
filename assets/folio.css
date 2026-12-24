@@ -1,0 +1,295 @@
+/* One layout contract shared by all courses. */
+:root[data-atlas-subject],:root[data-atlas-shell] {
+ --atlas-bg:#edf1f6;--atlas-panel:#fcfdff;--atlas-panel-subtle:#f2f5fa;
+ --atlas-border:#d2dae6;--atlas-border-strong:#aab8ca;--atlas-ink:#19283b;
+ --atlas-muted:#52627a;--atlas-accent:#2255b2;--atlas-accent-hover:#17428d;
+ --atlas-accent-ink:#143e8e;--atlas-tint:#e1ebff;--atlas-on-accent:#fff;
+ --atlas-glass:rgba(251,253,255,.92);
+ --atlas-folio-width:920px;--atlas-folio-pad:clamp(20px,3vw,44px);
+ --atlas-index-width:300px;--atlas-folio-radius:24px;
+ --atlas-folio-shadow:0 12px 32px rgb(22 46 78 / .075),0 1px 3px rgb(22 46 78 / .06);
+}
+:root[data-atlas-subject][data-theme="dark"] {
+ --atlas-bg:#151c27;--atlas-panel:#1d2837;--atlas-panel-subtle:#243246;
+ --atlas-border:#3a4b63;--atlas-border-strong:#657891;--atlas-ink:#f2f6ff;
+ --atlas-muted:#bfcee2;--atlas-accent:#a1c4ff;--atlas-accent-hover:#bdd6ff;
+ --atlas-accent-ink:#cce0ff;--atlas-tint:#2a4060;--atlas-on-accent:#102139;
+ --atlas-glass:rgba(27,39,55,.94);
+ --atlas-folio-shadow:0 12px 32px rgb(0 0 0 / .18);
+}
+@media(prefers-color-scheme:dark) {
+ :root[data-atlas-shell] {
+  --atlas-bg:#151c27;--atlas-panel:#1d2837;--atlas-panel-subtle:#243246;
+  --atlas-border:#3a4b63;--atlas-border-strong:#657891;--atlas-ink:#f2f6ff;
+  --atlas-muted:#bfcee2;--atlas-accent:#a1c4ff;--atlas-accent-ink:#cce0ff;
+  --atlas-tint:#2a4060;--atlas-glass:rgba(27,39,55,.94);
+ }
+}
+/* Header: identity, study modes and tools all use the same grid at the same positions. */
+html[data-atlas-layout] .atlas-course-bar {
+ position:relative;inset:auto;top:auto;
+ z-index:20;min-height:0;height:auto;padding:0;
+ background:var(--atlas-glass);border-bottom:1px solid var(--atlas-border);box-shadow:none;
+ -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html[data-atlas-layout] .atlas-head-grid {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,342px) minmax(0,1fr);
+ grid-template-areas:"identity modes tools";align-items:center;gap:12px;
+ width:100%;max-width:1600px;min-height:70px;height:auto;margin-inline:auto;padding:8px 26px;
+ box-sizing:border-box;
+}
+html[data-atlas-layout] .atlas-course-identity {
+ grid-area:identity;min-width:0;display:flex;align-items:center;gap:9px;
+}
+html[data-atlas-layout] .atlas-course-identity :is(.brand,.brand-copy,.brand-title) {min-width:0}
+html[data-atlas-layout] .atlas-course-identity .brand {align-items:center}
+html[data-atlas-layout] .atlas-course-identity .brand-mark {display:none}
+html[data-atlas-layout] .atlas-course-identity .brand-title {
+ display:block;font:680 15px/1.26 var(--atlas-font);letter-spacing:-.018em;
+ color:var(--atlas-ink);white-space:normal;overflow-wrap:break-word;
+}
+html[data-atlas-layout] .atlas-course-identity .brand-sub {
+ display:block;margin-top:3px;font:470 12px/1.32 var(--atlas-font);
+ color:var(--atlas-muted);white-space:normal;overflow-wrap:break-word;
+}
+html[data-atlas-layout] .atlas-course-tools {
+ grid-area:tools;justify-self:end;min-width:0;
+}
+html[data-atlas-layout] .atlas-mode-nav {
+ grid-area:modes;justify-self:stretch;
+ display:flex;align-items:stretch;min-width:0;gap:3px;box-sizing:border-box;
+ padding:4px;width:100%;min-height:48px;height:auto;
+ border:1px solid var(--atlas-border);border-radius:16px;
+ background:var(--atlas-panel-subtle);box-shadow:none;
+}
+html[data-atlas-layout] .atlas-mode-nav > button {
+ flex:1 1 0;min-width:0;min-height:42px;height:auto;
+ padding:6px 6px;justify-content:center;text-align:center;white-space:normal;overflow-wrap:normal;
+ font:630 13px/1.23 var(--atlas-font);border:none;border-radius:11px;
+ color:var(--atlas-muted);background:transparent;box-shadow:none;
+ transition:background-color .15s ease-out,color .15s ease-out,transform .12s ease-out;
+}
+html[data-atlas-layout] .atlas-mode-nav > button > svg {display:none}
+html[data-atlas-layout] .atlas-mode-nav :is(button.active,button[aria-selected="true"],button[aria-pressed="true"]) {
+ background:var(--atlas-tint);color:var(--atlas-accent-ink);box-shadow:inset 0 0 0 1px var(--atlas-border);
+}
+html[data-atlas-layout] .atlas-mode-nav > .seg-tabs-indicator {opacity:0}
+html[data-atlas-layout] .atlas-mode-nav > button:active {transform:scale(.97)}
+html[data-atlas-layout] :is(.bottom-tabs,.bottom-nav) {display:none}
+html[data-atlas-layout] :is(.toolbar-row,.article-actions,.action-row) {gap:8px}
+html[data-atlas-layout] :is(.icon-btn,.mobile-menu-btn) {
+ border:1px solid var(--atlas-border);border-radius:12px;
+ color:var(--atlas-ink);background:var(--atlas-panel);
+}
+html[data-atlas-layout] :is(.icon-btn,.mobile-menu-btn) > svg {max-width:19px;max-height:19px}
+html[data-atlas-layout] .atlas-course-tools .icon-btn,
+html[data-atlas-layout] button.atlas-course-tools,
+html[data-atlas-layout] .atlas-course-identity .mobile-menu-btn {width:42px;height:42px;min-width:42px;border-radius:12px}
+html[data-atlas-layout] .atlas-course-tools :is(.header-actions,.btn-group) {gap:4px}
+html[data-atlas-layout] :is(.ticket-heading,.q-header-title,.article-title) {
+ color:var(--atlas-ink);font:730 clamp(1.33rem,1rem + 1.28vw,2.1rem)/1.18 var(--atlas-font);
+ letter-spacing:-.032em;max-width:32ch;margin-block:0 14px;overflow-wrap:break-word;
+}
+html[data-atlas-layout] :is(.main-pane,.main-panel,.theory-detail-col,.trainers-scroll) {
+ background:var(--atlas-bg);
+}
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) {background:var(--atlas-panel);border-color:var(--atlas-border)}
+html[data-atlas-layout] :is(.sidebar-head,.sidebar-controls) {
+ margin:0;padding:16px 14px;border-bottom:1px solid var(--atlas-border);background:var(--atlas-panel);
+}
+html[data-atlas-layout] :is(.sidebar-list,.question-list,.ticket-list) {padding:8px;gap:4px}
+html[data-atlas-layout] :is(.ticket-nav-item,.q-item,.ticket-item) {border-radius:12px}
+html[data-atlas-layout] :is(.ticket-nav-title,.q-title,.ticket-item-title){white-space:normal;overflow-wrap:break-word}
+html[data-atlas-layout] :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) {
+ background:var(--atlas-tint);border-color:var(--atlas-border);
+}
+html[data-atlas-layout] :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) :is(.ticket-num,.q-num) {
+ background:var(--atlas-accent);color:var(--atlas-on-accent);
+}
+html[data-atlas-layout] :is(.filter-chips,.filter-pills,#theoryFilters) {gap:5px}
+html[data-atlas-layout] :is(.search-input,.btn,.btn-primary,.btn-sec,.status-btn,.nav-card-btn,.quiz-opt) {border-radius:12px}
+html[data-atlas-layout] :is(.search-input) {background:var(--atlas-panel-subtle);border-color:var(--atlas-border-strong)}
+html[data-atlas-layout] :is(.lecture-body,.theory-content,.card-block,.trainer-answer-box){line-height:1.68}
+html[data-atlas-layout] :is(.btn-primary,.seg-btn,.nav-tab,.seg-tab-btn,.bottom-tab) {touch-action:manipulation}
+/* One full paper folio; original types of theory and proof remain differentiated. */
+html[data-atlas-layout] :is(.main-pane,.main-panel,.theory-detail-col,.trainers-scroll) {
+ padding:28px clamp(14px,3vw,44px) 56px;
+}
+html[data-atlas-layout] :is(.reading-wrap,.cards-wrap,.log-wrap,.main-content,.theory-article,.trainers-shell) {
+ margin-inline:auto;max-width:var(--atlas-folio-width);width:100%;min-width:0;
+}
+html[data-atlas-layout] :is(.reading-wrap > .ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {
+ max-width:var(--atlas-folio-width);width:100%;margin-inline:auto;
+ padding:var(--atlas-folio-pad);border:1px solid var(--atlas-border);border-radius:var(--atlas-folio-radius);
+ background:var(--atlas-panel);box-shadow:var(--atlas-folio-shadow);box-sizing:border-box;min-width:0;
+}
+html[data-atlas-layout] :is(.article-header,.q-header,.reading-wrap .ticket-header) {
+ border:0;border-bottom:1px solid var(--atlas-border);border-radius:0;
+ padding:0 0 22px;margin:0 0 20px;box-shadow:none;background:transparent;
+}
+html[data-atlas-layout] :is(.reading-wrap .ticket-meta,.q-header-meta,.article-top-row){margin-bottom:13px}
+html[data-atlas-layout] .reading-wrap .ticket-heading {margin-top:0}
+html[data-atlas-layout] .theory-article .theory-content {max-width:none;gap:0}
+html[data-atlas-layout] :is(.q-header ~ .card-block,.theory-article .content-block) {
+ margin:0;padding:17px 0;border:0;border-bottom:1px solid var(--atlas-border);
+ border-radius:0;background:transparent;box-shadow:none;
+}
+html[data-atlas-layout] :is(.q-header ~ .card-block,.theory-article .content-block):last-child {border-bottom:0}
+html[data-atlas-layout] :is(.block-proof,.proof-box,.proof-block) {
+ color:var(--atlas-ink);
+}
+html[data-atlas-layout] :is(.q-header ~ .card-block,.theory-article .content-block) :is(.proof-box,.proof-steps) {
+ border-radius:12px;
+}
+html[data-atlas-layout] :is(.lecture-body,.theory-content,.reading-wrap .ticket-heading,.q-header-title) {min-width:0}
+html[data-atlas-layout] :is(.math-scroll,.katex-display) {max-width:100%;overflow-x:auto;overflow-y:hidden;text-align:start}
+html[data-atlas-layout] .katex-display > .katex {text-align:inherit}
+@media(min-width:901px){
+ html[data-atlas-layout] :is(.workspace,.theory-layout) {
+  grid-template-columns:var(--atlas-index-width) minmax(0,1fr);gap:0;
+ }
+}
+@media(max-width:900px){
+ html[data-atlas-layout] .atlas-head-grid {
+  grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"identity tools" "modes modes";
+  gap:6px 8px;min-height:0;padding:8px 12px;
+ }
+ html[data-atlas-layout] .atlas-course-identity .brand-title {font-size:13px}
+ html[data-atlas-layout] .atlas-course-identity .brand-sub {font-size:11px}
+ html[data-atlas-layout] .atlas-mode-nav {min-height:44px;padding:3px}
+ html[data-atlas-layout] .atlas-mode-nav > button {min-height:40px;padding-inline:4px;font-size:12px}
+ html[data-atlas-layout] :is(.main-pane,.main-panel,.theory-detail-col,.trainers-scroll) {
+  padding:12px 10px 24px;
+ }
+ html[data-atlas-layout] :is(.reading-wrap > .ticket-card,.main-content:has(>.q-header),.theory-article,.trainers-shell) {
+  padding:17px 14px;border-radius:16px;
+ }
+ html[data-atlas-layout] .mobile-ticket-bar {margin-bottom:10px}
+ html[data-atlas-layout] :is(.atlas-course-tools .icon-btn,button.atlas-course-tools,.atlas-course-identity .mobile-menu-btn) {
+   width:40px;height:42px;min-width:40px;
+ }
+ html[data-atlas-layout] .atlas-course-tools .btn-group {gap:3px}
+ html[data-atlas-layout] :is(.q-header ~ .card-block,.theory-article .content-block){padding:13px 0}
+ html[data-atlas-layout] .atlas-course-tools .progress-summary {min-width:0}
+}
+@media(max-width:360px) {
+ html[data-atlas-layout] .atlas-head-grid{padding-inline:7px;column-gap:5px}
+ html[data-atlas-layout] .atlas-course-identity{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-atlas-layout] .atlas-mode-nav > button:active {transform:none}
+}
+/* An index spread instead of three unrelated landing-page cards. */
+html[data-atlas-shell] body {background:var(--atlas-bg)}
+html[data-atlas-shell] .home {max-width:1150px}
+html[data-atlas-shell] .intro {
+ padding:0;margin:0;background:none;border:0;box-shadow:none;align-self:start;
+}
+html[data-atlas-shell] .intro h1 {font-size:clamp(2.8rem,6.9vw,6.4rem);max-width:9ch}
+html[data-atlas-shell] .intro p {max-width:26ch}
+html[data-atlas-shell] .catalog-spread {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
+ align-items:start;gap:clamp(24px,6.6vw,88px);padding-top:clamp(28px,6vw,80px);
+}
+html[data-atlas-shell] .deck {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:0;
+ border:1px solid var(--atlas-border);border-radius:24px;
+ overflow:hidden;background:var(--atlas-panel);box-shadow:var(--atlas-folio-shadow);
+}
+html[data-atlas-shell] .card {
+ border:0;border-bottom:1px solid var(--atlas-border);border-radius:0;min-height:118px;
+ background:none;box-shadow:none;display:grid;grid-template-columns:62px minmax(0,1fr) 32px;
+ grid-template-rows:auto auto;column-gap:16px;align-content:center;
+ padding:16px 18px;transition:background-color .16s ease,transform .15s ease;
+}
+html[data-atlas-shell] .card:last-child {border-bottom:0}
+html[data-atlas-shell] .card:is(:hover,:focus-visible) {background:var(--atlas-tint);transform:none}
+html[data-atlas-shell] .card:focus-visible {outline-offset:-4px}
+html[data-atlas-shell] .card .art {grid-column:1;grid-row:1/3;height:54px;margin:0;align-self:center}
+html[data-atlas-shell] .card .index {grid-column:2;grid-row:1;align-self:end;margin:0 0 5px}
+html[data-atlas-shell] .card .index i {display:none}
+html[data-atlas-shell] .card h2 {grid-column:2;grid-row:2;margin:0;align-self:start;font-size:clamp(1.12rem,2.3vw,1.6rem)}
+html[data-atlas-shell] .card .enter {grid-column:3;grid-row:1/3;border:0;padding:0;margin:0;justify-content:center;align-self:center}
+html[data-atlas-shell] .card .enterText {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:680px){
+ html[data-atlas-shell] .catalog-spread {grid-template-columns:1fr;gap:22px;padding-top:28px}
+ html[data-atlas-shell] .intro h1{max-width:none;font-size:clamp(2.5rem,10vw,3.8rem)}
+ html[data-atlas-shell] .intro p{max-width:none}
+ html[data-atlas-shell] .card{min-height:98px;padding:13px 14px;grid-template-columns:47px minmax(0,1fr) 24px;column-gap:12px}
+}
+/* Native physics used a fixed header plus a phantom offset; our header is in document flow. */
+html[data-atlas-layout][data-atlas-subject="physics"] .workspace {padding-top:0}
+html[data-atlas-layout][data-atlas-subject="geometry"] .atlas-course-bar {position:sticky;top:0}
+html[data-atlas-layout][data-atlas-subject="geometry"] .sidebar {top:71px;height:calc(100dvh - 71px)}
+html[data-atlas-layout] .mobile-menu-btn {flex-shrink:0}
+html[data-atlas-layout] :is(.ticket-heading,.q-header-title,.article-title){text-wrap:pretty}
+html[data-atlas-layout] :is(.flashcard,.quiz-card,.trainer-card) {
+  border-radius:var(--atlas-folio-radius);box-shadow:none;
+}
+/* Line up the left rail without moving its progress, filter or search nodes. */
+html[data-atlas-layout] :is(.sidebar-head,.sidebar-controls) .search-input {min-height:44px;font-size:16px}
+html[data-atlas-layout] :is(.sidebar-head,.sidebar-controls) :is(.chip,.pill-btn,.filter-chip) {
+ min-height:30px;border-radius:999px;font-weight:625;
+}
+html[data-atlas-layout] .sidebar .ticket-nav-title,
+html[data-atlas-layout] .sidebar .q-item-title,
+html[data-atlas-layout] .theory-sidebar .ticket-item-title {font:550 13.5px/1.35 var(--atlas-font)}
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item) {
+ min-height:44px;padding:8px 10px;box-shadow:none;
+}
+html[data-atlas-layout] :is(.sidebar,.theory-sidebar) :is(.ticket-nav-item,.q-item,.ticket-item):is(.active,[aria-current="true"]) {
+ box-shadow:inset 3px 0 var(--atlas-accent);
+}
+html[data-atlas-layout] :is(.top-header,.topbar,.app-header) .atlas-course-glass {
+ --atlas-glass-base:linear-gradient(112deg,transparent 11%,color-mix(in srgb,var(--atlas-tint) 62%,transparent) 58%,transparent 93%);
+}
+@media(max-width:900px) {
+ html[data-atlas-layout][data-atlas-subject="geometry"] .sidebar {top:0;height:100dvh}
+}
+@media(prefers-reduced-transparency:reduce) {
+ html[data-atlas-layout] .atlas-course-bar {background:var(--atlas-panel)}
+ html[data-atlas-layout] .atlas-course-bar > .atlas-course-glass {display:none}
+}
+html[data-atlas-layout] #mainTabs.atlas-mode-nav {display:flex}
+html[data-atlas-layout] .mobile-bottom-nav {display:none}
+html[data-atlas-layout] .atlas-mode-nav > button {min-height:44px}
+html[data-atlas-layout] :is(.atlas-course-tools .icon-btn,button.atlas-course-tools,.atlas-course-identity .mobile-menu-btn) {
+ width:44px;height:44px;min-width:44px;
+}
+@media(min-width:901px) and (max-width:959px) {
+ html[data-atlas-layout][data-atlas-subject="calculus"] .theory-layout {grid-template-columns:minmax(0,1fr)}
+}
+html[data-atlas-layout] .atlas-course-bar > .atlas-course-glass {overflow:hidden;overflow:clip}
+html[data-atlas-layout] .atlas-mode-nav > button {min-width:0}
+@media(max-width:900px){
+ html[data-atlas-layout] .atlas-head-grid {grid-template-rows:minmax(68px,auto) auto}
+ html[data-atlas-layout] .atlas-course-tools.header-actions {flex-wrap:wrap;justify-content:flex-end;max-width:146px;gap:0}
+ html[data-atlas-layout] .atlas-course-tools.header-actions .progress-summary {order:2;font-size:11px;line-height:1.15;padding-inline:0}
+ html[data-atlas-layout] .atlas-course-tools.header-actions .btn-group {gap:3px}
+ html[data-atlas-layout] .atlas-course-identity .brand-sub {font-size:10.5px}
+}
+html[data-atlas-layout] .atlas-course-tools svg[hidden] {display:none!important}
+@media(max-width:690px){
+ html[data-atlas-shell] .toolbar .selectWrap {max-width:calc(100vw - 106px)}
+}
+:root[data-atlas-layout][data-atlas-subject="physics"] {--sidebar-w:var(--atlas-index-width)}
+@media(max-width:900px){
+ html[data-atlas-layout][data-atlas-subject="calculus"] .atlas-course-tools.header-actions {
+  position:relative;flex-wrap:nowrap;justify-content:flex-end;
+ }
+ html[data-atlas-layout][data-atlas-subject="calculus"] .atlas-course-tools.header-actions .progress-summary {
+  position:absolute;inset-inline-end:0;top:calc(100% + 1px);width:max-content;
+ }
+}
+html[data-atlas-layout][data-atlas-subject="calculus"] #themeIconMoon,
+html[data-atlas-layout][data-atlas-subject="calculus"][data-theme="dark"] #themeIconSun {display:none!important}
+html[data-atlas-layout][data-atlas-subject="calculus"][data-theme="dark"] #themeIconMoon {display:block!important}
+html[data-atlas-layout] .atlas-course-identity {align-self:stretch;align-items:center}
+/* Put the original calculus back/previous/next strip inside the same mobile paper folio. */
+@media(max-width:959px) {
+ html[data-atlas-layout][data-atlas-subject="calculus"] .mobile-ticket-bar {
+   height:52px;min-height:52px;margin:0 7px -52px;padding:4px 7px;
+   top:0;border:0;border-radius:12px;background:var(--atlas-panel);box-shadow:none;
+ }
+ html[data-atlas-layout][data-atlas-subject="calculus"] .theory-article {padding-block-start:68px}
+}
