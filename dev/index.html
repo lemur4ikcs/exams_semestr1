@@ -1,62 +1,37 @@
 <!doctype html>
-<html lang="ru" data-study-desk>
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#161618" media="(prefers-color-scheme:dark)">
-<title>Сайт для подготовки к экзамену</title>
-<link rel="stylesheet" href="assets/glass/atlas-tabs.css"><link rel="stylesheet" href="assets/apple-shell.css">
-<script defer src="assets/glass/atlas-tabs.js"></script><script defer src="assets/ticket-index.js"></script><script defer src="assets/apple-shell.js"></script>
-</head>
-<body>
-<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
-<symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4.5c3.5-.8 6.2-.1 9 2.2 2.8-2.3 5.5-3 9-2.2v14c-3.5-.8-6.2-.1-9 2.2-2.8-2.3-5.5-3-9-2.2Zm9 2.2v14"/></symbol>
-<symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 3v18M10 11h11"/></symbol>
-<symbol id="i-physics" viewBox="0 0 24 24"><path d="M2 13h4l3-8 5 15 3-10 2 3h3"/></symbol>
-<symbol id="i-geometry" viewBox="0 0 24 24"><path d="m3 17 7-13 11 15-18-2Zm7-13 3 12 8 3m-8-3L3 17"/></symbol>
-<symbol id="i-calculus" viewBox="0 0 24 24"><path d="M20 5c-1-2-4-2-5 0s-1.6 6.7-2.3 10.1c-1.1 5.1-3.7 6.9-6.3 4.4m2.8-11.1h8"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
-<symbol id="i-back" viewBox="0 0 24 24"><path d="m14.7 4.8-7.3 7.2 7.3 7.2"/></symbol>
-<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
-<symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9m-1-7H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
-</defs></svg>
-<div class="desk">
-<aside class="rail" id="rail" aria-label="Библиотека">
-<a class="brand" href="#home"><span class="brand-mark"><svg><use href="#i-book"/></svg></span><span>Сайт для подготовки<br>к экзамену</span></a>
-<nav aria-label="Рабочее пространство"><a class="overview" href="#home" aria-current="page"><svg><use href="#i-board"/></svg>Рабочий стол</a></nav>
-<p class="rail-label">Предметы</p><nav class="rail-courses" aria-label="Открыть предмет">
-<a href="subjects/physics.html" data-course="physics"><svg><use href="#i-physics"/></svg>Физика</a>
-<a href="subjects/analytic-geometry.html" data-course="analytic-geometry"><svg><use href="#i-geometry"/></svg>Аналитическая геометрия</a>
-<a href="subjects/calculus.html" data-course="calculus"><svg><use href="#i-calculus"/></svg>Математический анализ</a></nav>
-<div class="rail-foot"><span>Первый семестр</span><span class="dev-label" hidden>DEV</span></div>
-</aside>
-<main id="home" class="home">
-<div class="mobile-brand"><svg><use href="#i-book"/></svg>Сайт для подготовки к экзамену <span class="dev-label" hidden>DEV</span></div>
-<div class="home-inner">
-<header class="section-head"><p class="eyebrow">Первый семестр</p><h1>Рабочий стол</h1><button id="quick-search" class="quick-search" type="button" aria-controls="desk-search" hidden><svg aria-hidden="true"><use href="#i-search"/></svg><span>Найти билет</span></button></header>
-<div class="study-summary">
-<section class="session" aria-labelledby="session-label">
-  <span class="session-art" aria-hidden="true"><svg viewBox="0 0 130 135"><path d="m19 95 76-16 30 9-75 21zM19 88l75-16 31 8-76 21zM19 80l73-15 33 7-77 21z" fill="#b9ac94"/><path d="m18 72 67-35 42 13-65 41z" fill="#c7ac87"/><path d="m18 72 43 19 1 11-43-19z" fill="#9c7d60"/><path d="m61 91 66-41-1 10-64 42z" fill="#e1cfad"/><path d="m28 66 8 4 63-35-9-3z" fill="#f3e7d2"/><path d="m9 54 62-42 45 12-60 48z" fill="#8ea993"/><path d="m9 54 47 18 2 9-47-17z" fill="#6c8c79"/><path d="m56 72 60-48-2 10-56 47z" fill="#b4c9ad"/><path d="m19 48 9 3 58-38-11-3z" fill="#dbe4c8"/></svg></span>
-  <p class="session-label" id="session-label">Первое занятие</p>
-  <h2 id="resume-title">Физика</h2><p id="resume-note">Билет 1 из 58</p>
-  <a id="resume" class="resume-btn" href="subjects/physics.html" data-open-ticket="physics/1"><span>Открыть билет</span><svg><use href="#i-arrow"/></svg></a>
-</section>
-<section class="semester" aria-labelledby="sem-title"><p class="eyebrow">Мой прогресс</p><h2 id="sem-title"><span id="total-done">0</span><small> / 208</small></h2><p>Билетов и вопросов изучено</p><progress id="total-progress" value="0" max="208" aria-label="Изучено из 208"></progress><p class="progress-note">По вашим отметкам в трёх предметах</p></section>
-</div>
-<section class="course-section" aria-labelledby="course-heading"><h2 id="course-heading">Предметы</h2>
-<div class="courses">
-<a class="course-row" href="subjects/physics.html" data-id="physics"><span class="symbol physics"><svg><use href="#i-physics"/></svg></span><span><strong>Физика</strong><small>58 билетов</small></span><span class="course-count" data-count="physics"></span><svg class="chev"><use href="#i-next"/></svg></a>
-<a class="course-row" href="subjects/analytic-geometry.html" data-id="analytic-geometry"><span class="symbol geo"><svg><use href="#i-geometry"/></svg></span><span><strong>Аналитическая геометрия</strong><small>74 вопроса</small></span><span class="course-count" data-count="analytic-geometry"></span><svg class="chev"><use href="#i-next"/></svg></a>
-<a class="course-row" href="subjects/calculus.html" data-id="calculus"><span class="symbol calc"><svg><use href="#i-calculus"/></svg></span><span><strong>Математический анализ</strong><small>76 билетов</small></span><span class="course-count" data-count="calculus"></span><svg class="chev"><use href="#i-next"/></svg></a>
-</div></section>
-<section id="directory" hidden aria-labelledby="index-title"><header class="index-head"><h2 id="index-title">Найти билет</h2><span class="micro" id="index-count"></span></header>
-<label class="search"><svg><use href="#i-search"/></svg><input id="desk-search" type="search" placeholder="Номер, тема или предмет" aria-label="Поиск по всем билетам" autocomplete="off"></label>
-<div class="index-tools"><label class="sr" for="scope">Предмет</label><select id="scope"><option value="">Все предметы</option><option value="physics">Физика</option><option value="analytic-geometry">Аналитическая геометрия</option><option value="calculus">Математический анализ</option></select>
-<div id="glass-filter" data-atlas-tabs-label="Статус билета"></div><div class="filter" role="group" aria-label="Статус билета"><button data-state="all" type="button" aria-pressed="true">Все</button><button type="button" data-state="new" aria-pressed="false">К изучению</button><button type="button" data-state="done" aria-pressed="false">Изучено</button></div></div>
-<p id="empty" hidden>Совпадений нет. Измените запрос или фильтр.</p><ol id="results"></ol><button id="more" type="button" hidden>Показать ещё</button><p class="sr" id="index-status" role="status"></p></section>
-</div></main>
-<section id="viewer" hidden aria-label="Чтение и тренировка"><header class="reader-tools">
-<a href="#home" id="goHome" aria-label="На рабочий стол"><svg><use href="#i-back"/></svg><span>Рабочий стол</span></a><span id="reader-name"></span>
-<a id="direct" href="subjects/physics.html" target="_blank" rel="noopener" aria-label="Открыть предмет в новой вкладке"><svg><use href="#i-out"/></svg><span>Открыть отдельно</span></a></header><div id="stage"></div>
-<p id="route-note" role="status" hidden></p></section></div>
-</body></html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0f14" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Экзамены" />
+    <title>Сайт для подготовки к экзамену</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./katex/katex.min.css" />
+    <script defer src="./katex/katex.min.js"></script>
+    <script defer src="./katex/contrib/auto-render.min.js"></script>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('exam_prep_theme_v1') || 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-CKldfvqC.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CE4LaUqW.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
