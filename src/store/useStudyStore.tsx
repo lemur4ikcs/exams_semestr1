@@ -18,6 +18,8 @@ import type { SubjectId, ThemePreference } from '@/types/study';
 
 // Legacy localStorage keys preserved 1-to-1 so existing student progress never resets
 const LS_PHYSICS_LEARNED = 'physics_exam_1sem_all58_learned_v1';
+const LS_PHYSICS_REPEAT = 'physics_exam_1sem_all58_repeat_v1';
+const LS_PHYSICS_FORMULAS = 'physics_exam_1sem_all58_formula_v1';
 const LS_PHYSICS_ACTIVE = 'physics_exam_1sem_all58_active_v1';
 const LS_GEOMETRY = 'ag_b26_complete_74_v3';
 const LS_GEOMETRY_FALLBACK = 'ag_b26_fixed_v2';
@@ -38,6 +40,16 @@ export interface CalculusProgress {
   completedCloze: string[];
   repeatCloze: string[];
   selectedTicketId: number;
+}
+
+export interface ReviewItem {
+  key: string;
+  subject: SubjectId;
+  subjectShort: string;
+  ticketId: number;
+  title: string;
+  reason: string;
+  targetMode: string;
 }
 
 export interface LastVisit {
@@ -64,13 +76,13 @@ function safeSet(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
-    // ignore private browsing quota errors
+    // ignore storage quota / private mode
   }
 }
 
-function loadPhysicsLearned(): Record<number, boolean> {
+function loadBoolMap(key: string): Record<number, boolean> {
   try {
-    const raw = safeGet(LS_PHYSICS_LEARNED);
+    const raw = safeGet(key);
     const parsed = raw ? JSON.parse(raw) : {};
     const out: Record<number, boolean> = {};
     if (parsed && typeof parsed === 'object') {
@@ -81,6 +93,16 @@ function loadPhysicsLearned(): Record<number, boolean> {
     return out;
   } catch {
     return {};
+  }
+}
+
+function loadNumberList(key: string): number[] {
+  try {
+    const raw = safeGet(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(Number).filter(Number.isFinite) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -160,9 +182,7 @@ function loadLastVisit(): LastVisit {
   return { subject: 'physics', ticketId: loadPhysicsActive(), mode: 'notes' };
 }
 
-function parseHashRoute(
-  fallbackActive: Record<SubjectId, number>,
-): RouteState {
+function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
   if (!raw || raw === 'home') {
     return { view: 'hub', ticketId: 1, mode: 'notes' };
@@ -216,7 +236,11 @@ interface StudyContextValue {
 
   // Physics
   physicsLearned: Record<number, boolean>;
+  physicsRepeat: Record<number, boolean>;
+  physicsFormulasDone: number[];
   togglePhysicsLearned: (id: number, value?: boolean) => void;
+  togglePhysicsRepeat: (id: number, value?: boolean) => void;
+  markPhysicsFormulaDone: (ticketId: number, done?: boolean) => void;
   resetPhysicsProgress: () => void;
 
   // Geometry
@@ -232,10 +256,11 @@ interface StudyContextValue {
   toggleCalculusProofSolved: (proofId: string, solved?: boolean) => void;
   resetCalculusProgress: () => void;
 
-  // Aggregates
+  // Aggregates & Review Queue
   subjectProgress: Record<SubjectId, { done: number; total: number; pct: number }>;
   totalDone: number;
   totalCount: number;
+  reviewItems: ReviewItem[];
 
   // Lightbox for SVG diagrams
   lightboxSvg: { svgHtml: string; caption?: string } | null;
@@ -246,7 +271,15 @@ interface StudyContextValue {
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: ReactNode }) {
-  const [physicsLearned, setPhysicsLearned] = useState<Record<number, boolean>>(loadPhysicsLearned);
+  const [physicsLearned, setPhysicsLearned] = useState<Record<number, boolean>>(() =>
+    loadBoolMap(LS_PHYSICS_LEARNED),
+  );
+  const [physicsRepeat, setPhysicsRepeat] = useState<Record<number, boolean>>(() =>
+    loadBoolMap(LS_PHYSICS_REPEAT),
+  );
+  const [physicsFormulasDone, setPhysicsFormulasDone] = useState<number[]>(() =>
+    loadNumberList(LS_PHYSICS_FORMULAS),
+  );
   const [physicsActive, setPhysicsActive] = useState<number>(loadPhysicsActive);
 
   const initialGeo = useMemo(loadGeometryStore, []);
@@ -301,6 +334,11 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
     document.documentElement.dataset.theme = resolvedTheme;
+    // Update theme-color meta tags dynamically so phone status bar matches theme
+    const color = resolvedTheme === 'dark' ? '#0b0d13' : '#f3f5fa';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', color);
+    });
   }, [resolvedTheme]);
 
   useEffect(() => {
@@ -310,16 +348,28 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   // Listen to browser hashchange (back/forward buttons)
   useEffect(() => {
     const onHash = () => {
-      setRoute(parseHashRoute(activeBySubject));
+      const parsed = parseHashRoute(activeBySubject);
+      setRoute(parsed);
+      if (parsed.view !== 'hub' && (parsed.mode === 'notes' || parsed.mode === 'theory')) {
+        setSidebarOpen(true);
+      }
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, [activeBySubject]);
 
-  // Persist Physics learned
+  // Persist Physics
   useEffect(() => {
     safeSet(LS_PHYSICS_LEARNED, JSON.stringify(physicsLearned));
   }, [physicsLearned]);
+
+  useEffect(() => {
+    safeSet(LS_PHYSICS_REPEAT, JSON.stringify(physicsRepeat));
+  }, [physicsRepeat]);
+
+  useEffect(() => {
+    safeSet(LS_PHYSICS_FORMULAS, JSON.stringify(physicsFormulasDone));
+  }, [physicsFormulasDone]);
 
   useEffect(() => {
     safeSet(LS_PHYSICS_ACTIVE, String(physicsActive));
@@ -337,7 +387,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     );
   }, [geometryStatuses, geometryActive, resolvedTheme]);
 
-  // Persist Calculus (preserving extra keys if any existed in matan_mifi_v1)
+  // Persist Calculus
   useEffect(() => {
     try {
       const existingRaw = safeGet(LS_CALCULUS);
@@ -355,13 +405,13 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     }
   }, [calculus, resolvedTheme]);
 
-  // Update document title
+  // Document title
   useEffect(() => {
     if (route.view === 'hub') {
-      document.title = 'Сайт для подготовки к экзамену';
+      document.title = 'Экзамены, первый семестр';
     } else {
       const meta = SUBJECT_MAP[route.view];
-      document.title = `${meta.title} · Билет ${route.ticketId}`;
+      document.title = `${meta.title} · Билет ${route.ticketId} — Экзамены, первый семестр`;
     }
   }, [route]);
 
@@ -391,6 +441,10 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setRoute(next);
       writeHashRoute(next);
       recordVisit(subject, clampedTicket, nextMode);
+      // Desktop TOC is always open by default when entering Theory
+      if (nextMode === 'notes' || nextMode === 'theory') {
+        setSidebarOpen(true);
+      }
     },
     [activeBySubject, recordVisit],
   );
@@ -404,6 +458,9 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setRoute(next);
       writeHashRoute(next);
       recordVisit(route.view, route.ticketId, mode);
+      if (mode === 'notes' || mode === 'theory') {
+        setSidebarOpen(true);
+      }
     },
     [route, recordVisit],
   );
@@ -440,10 +497,46 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       else delete next[id];
       return next;
     });
+    if (value === true) {
+      setPhysicsRepeat((prev) => {
+        if (!prev[id]) return prev;
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+    }
+  }, []);
+
+  const togglePhysicsRepeat = useCallback((id: number, value?: boolean) => {
+    setPhysicsRepeat((prev) => {
+      const next = { ...prev };
+      const shouldSet = value !== undefined ? value : !prev[id];
+      if (shouldSet) next[id] = true;
+      else delete next[id];
+      return next;
+    });
+    if (value === true) {
+      setPhysicsLearned((prev) => {
+        if (!prev[id]) return prev;
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+    }
+  }, []);
+
+  const markPhysicsFormulaDone = useCallback((ticketId: number, done = true) => {
+    setPhysicsFormulasDone((prev) => {
+      const has = prev.includes(ticketId);
+      if (done) return has ? prev : [...prev, ticketId];
+      return prev.filter((x) => x !== ticketId);
+    });
   }, []);
 
   const resetPhysicsProgress = useCallback(() => {
     setPhysicsLearned({});
+    setPhysicsRepeat({});
+    setPhysicsFormulasDone([]);
   }, []);
 
   const setGeometryStatus = useCallback((id: number, status: GeometryStatus | null) => {
@@ -536,6 +629,74 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     subjectProgress['analytic-geometry'].done +
     subjectProgress.calculus.done;
 
+  // Unified "Требует повторения" queue across all 3 subjects
+  const reviewItems = useMemo<ReviewItem[]>(() => {
+    const list: ReviewItem[] = [];
+
+    // Physics repeat tickets
+    for (const t of PHYSICS_DATA.tickets) {
+      if (physicsRepeat[t.id]) {
+        list.push({
+          key: `phys-${t.id}`,
+          subject: 'physics',
+          subjectShort: 'Физика',
+          ticketId: t.id,
+          title: t.title,
+          reason: 'Отмечено на повторение',
+          targetMode: 'notes',
+        });
+      }
+    }
+
+    // Geometry repeat questions
+    for (const q of GEOMETRY_DATA.questions) {
+      if (geometryStatuses[q.id] === 'repeat') {
+        list.push({
+          key: `geo-${q.id}`,
+          subject: 'analytic-geometry',
+          subjectShort: 'Ангем',
+          ticketId: q.id,
+          title: q.title,
+          reason: 'Требует повторения',
+          targetMode: 'theory',
+        });
+      }
+    }
+
+    // Calculus repeat cards & cloze grouped by ticket
+    const calcTickets = new Map<number, Set<string>>();
+    for (const cardId of calculus.repeatCards) {
+      const card = CALCULUS_DATA.cardItems.find((c) => c.id === cardId);
+      if (card) {
+        if (!calcTickets.has(card.ticketId)) calcTickets.set(card.ticketId, new Set());
+        calcTickets.get(card.ticketId)!.add('карточки');
+      }
+    }
+    for (const clozeId of calculus.repeatCloze) {
+      const cl = CALCULUS_DATA.clozeItems.find((c) => c.id === clozeId);
+      if (cl) {
+        if (!calcTickets.has(cl.ticketId)) calcTickets.set(cl.ticketId, new Set());
+        calcTickets.get(cl.ticketId)!.add('пропуски');
+      }
+    }
+    for (const [ticketId, sources] of calcTickets.entries()) {
+      const t = CALCULUS_DATA.tickets.find((x) => x.id === ticketId);
+      if (t) {
+        list.push({
+          key: `calc-${ticketId}`,
+          subject: 'calculus',
+          subjectShort: 'Матан',
+          ticketId,
+          title: t.title.replace(/^\d+\.\s*/, ''),
+          reason: `Ошибки: ${Array.from(sources).join(', ')}`,
+          targetMode: 'theory',
+        });
+      }
+    }
+
+    return list;
+  }, [physicsRepeat, geometryStatuses, calculus.repeatCards, calculus.repeatCloze]);
+
   const openLightbox = useCallback((svgHtml: string, caption?: string) => {
     setLightboxSvg({ svgHtml, caption });
   }, []);
@@ -559,7 +720,11 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     sidebarOpen,
     setSidebarOpen,
     physicsLearned,
+    physicsRepeat,
+    physicsFormulasDone,
     togglePhysicsLearned,
+    togglePhysicsRepeat,
+    markPhysicsFormulaDone,
     resetPhysicsProgress,
     geometryStatuses,
     setGeometryStatus,
@@ -573,6 +738,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     subjectProgress,
     totalDone,
     totalCount: TOTAL_TICKETS_COUNT,
+    reviewItems,
     lightboxSvg,
     openLightbox,
     closeLightbox,

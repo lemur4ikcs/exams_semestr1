@@ -1,11 +1,10 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { DesktopTopBar } from '@/components/DesktopTopBar';
 import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
-import { MobileTicketSheet } from '@/components/MobileTicketSheet';
 import { SvgLightbox } from '@/components/SvgLightbox';
 import { TicketListPanel } from '@/components/TicketListPanel';
 import { CalculusReader } from '@/components/readers/CalculusReader';
@@ -48,7 +47,7 @@ class AppErrorBoundary extends Component<
                   this.setState({ hasError: false, message: '' });
                 }}
               >
-                Вернуться на рабочий стол
+                На главный экран
               </GlassButton>
             </div>
           </div>
@@ -66,7 +65,6 @@ function StudyShell() {
     sidebarOpen,
   } = useStudy();
 
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
@@ -91,9 +89,9 @@ function StudyShell() {
     const onScroll = () => {
       const y = scroller.scrollTop;
       const delta = y - lastScrollTop.current;
-      if (y < 44) {
+      if (y < 48) {
         setChromeHidden(false);
-      } else if (delta > 12) {
+      } else if (delta > 14) {
         setChromeHidden(true);
       } else if (delta < -8) {
         setChromeHidden(false);
@@ -137,8 +135,8 @@ function StudyShell() {
   }
 
   const subject = route.view;
-  const showSidebar =
-    sidebarOpen && (route.mode === 'notes' || route.mode === 'theory');
+  const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
+  const showSidebar = isTheoryMode && sidebarOpen;
 
   const renderMainContent = () => {
     if (subject === 'physics') {
@@ -160,50 +158,42 @@ function StudyShell() {
       {/* Desktop Top Floating Liquid Glass Bar */}
       <DesktopTopBar />
 
-      {/* Mobile Safari-style Top Bar & Floating Bottom GlassTabBar */}
-      <MobileChrome
-        chromeHidden={chromeHidden}
-        onOpenTicketSheet={() => setMobileSheetOpen(true)}
-      />
+      {/* Mobile Safari-style Top Bar, Liquid Glass Morph TOC, & Compact Bottom GlassTabBar */}
+      <MobileChrome chromeHidden={chromeHidden} />
 
-      {/* Main Split Workspace: Desktop Collapsible Ticket Rail + Scrollable Content */}
-      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 overflow-hidden lg:gap-4 lg:px-4 lg:pb-4">
-        <AnimatePresence initial={false}>
-          {showSidebar && (
-            <motion.aside
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 316, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
-              transition={{ type: 'spring', bounce: 0, duration: 0.34 }}
-              className="hidden min-h-0 shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:flex lg:flex-col"
-            >
-              <div className="h-full w-[316px]">
-                <TicketListPanel
-                  subject={subject}
-                  activeTicketId={route.ticketId}
-                  onSelectTicket={selectTicket}
-                />
-              </div>
-            </motion.aside>
-          )}
-        </AnimatePresence>
+      {/* Main Split Workspace: compositor-only transitions, zero width-layout thrash or gap snap */}
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 overflow-hidden lg:px-4 lg:pb-4">
+        {showSidebar && (
+          <motion.aside
+            key={`toc-${subject}`}
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="hidden min-h-0 w-[316px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mr-4 lg:flex lg:flex-col"
+          >
+            <TicketListPanel
+              subject={subject}
+              activeTicketId={route.ticketId}
+              onSelectTicket={selectTicket}
+            />
+          </motion.aside>
+        )}
 
         <main
           ref={contentScrollRef}
-          className="apple-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-3 pb-28 pt-[68px] sm:px-5 lg:px-2 lg:pb-12 lg:pt-2"
+          className="apple-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-1.5 pb-24 pt-[64px] sm:px-5 lg:px-1 lg:pb-12 lg:pt-1"
         >
-          {renderMainContent()}
+          <motion.div
+            key={`${subject}-${route.mode}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="min-w-0"
+          >
+            {renderMainContent()}
+          </motion.div>
         </main>
       </div>
-
-      {/* Mobile 1:1 Spring Bottom Sheet for Ticket List */}
-      <MobileTicketSheet
-        open={mobileSheetOpen}
-        onClose={() => setMobileSheetOpen(false)}
-        subject={subject}
-        activeTicketId={route.ticketId}
-        onSelectTicket={selectTicket}
-      />
 
       <SvgLightbox />
     </div>

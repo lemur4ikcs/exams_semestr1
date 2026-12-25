@@ -21,6 +21,8 @@ interface TicketListPanelProps {
   activeTicketId: number;
   onSelectTicket: (id: number) => void;
   className?: string;
+  /** When mounted inside a Liquid Glass popover, use lightweight native pills instead of nested WebGL2 GlassTabs. */
+  insideGlass?: boolean;
 }
 
 type StatusFilter = 'all' | 'todo' | 'done' | 'repeat';
@@ -31,7 +33,6 @@ interface UnifiedRow {
   section?: string;
   searchBlob: string;
   status: 'none' | 'done' | 'repeat';
-  badge?: string;
 }
 
 export function TicketListPanel({
@@ -39,9 +40,11 @@ export function TicketListPanel({
   activeTicketId,
   onSelectTicket,
   className,
+  insideGlass = false,
 }: TicketListPanelProps) {
   const {
     physicsLearned,
+    physicsRepeat,
     geometryStatuses,
     calculus,
     subjectProgress,
@@ -61,8 +64,7 @@ export function TicketListPanel({
         title: t.title,
         section: secTitles.get(t.section) ?? t.section,
         searchBlob: `${t.id} ${t.title} ${t.search}`.toLowerCase(),
-        status: physicsLearned[t.id] ? 'done' : 'none',
-        badge: t.status === 'extended' ? 'Доп.' : undefined,
+        status: physicsLearned[t.id] ? 'done' : physicsRepeat[t.id] ? 'repeat' : 'none',
       }));
     }
     if (subject === 'analytic-geometry') {
@@ -74,7 +76,6 @@ export function TicketListPanel({
           section: q.section,
           searchBlob: `${q.id} ${q.section} ${q.title}`.toLowerCase(),
           status: st === 'learned' ? 'done' : st === 'repeat' ? 'repeat' : 'none',
-          badge: q.aiAdded ? 'Доп.' : undefined,
         };
       });
     }
@@ -86,7 +87,7 @@ export function TicketListPanel({
       searchBlob: `${t.id} ${t.title} ${t.pages}`.toLowerCase(),
       status: studied.has(t.id) ? 'done' : 'none',
     }));
-  }, [subject, physicsLearned, geometryStatuses, calculus.studiedTickets]);
+  }, [subject, physicsLearned, physicsRepeat, geometryStatuses, calculus.studiedTickets]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -100,7 +101,7 @@ export function TicketListPanel({
   }, [rows, filter, query]);
 
   const filterOptions = useMemo(() => {
-    if (subject === 'analytic-geometry') {
+    if (subject === 'analytic-geometry' || subject === 'physics') {
       return [
         { value: 'all', label: 'Все' },
         { value: 'todo', label: 'Новые' },
@@ -120,7 +121,7 @@ export function TicketListPanel({
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       {/* Header & progress */}
-      <div className="shrink-0 space-y-3 border-b border-[var(--border-hairline)] p-4">
+      <div className="shrink-0 space-y-3 border-b border-[var(--border-hairline)] p-3.5">
         <div className="flex items-baseline justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -147,31 +148,61 @@ export function TicketListPanel({
           </span>
           <input
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Фильтр по номеру или теме…"
+            placeholder="Номер или тема…"
             aria-label="Фильтр списка билетов"
-            className="min-h-[42px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-sheet)] pl-9 pr-9 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:border-[var(--accent)] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-sheet)] pl-9 pr-9 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:border-[var(--accent)] focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label="Очистить фильтр"
-              className="absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
+              className="absolute inset-y-0 right-1.5 my-auto flex h-9 w-9 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
             >
               <HugeiconsIcon icon={Cancel01Icon} size={15} />
             </button>
           )}
         </div>
 
-        <GlassTabs
-          aria-label="Фильтр по статусу"
-          size="sm"
-          value={filter}
-          onValueChange={(v) => setFilter(v as StatusFilter)}
-          options={filterOptions}
-        />
+        {insideGlass ? (
+          <div
+            role="radiogroup"
+            aria-label="Фильтр по статусу"
+            className="grid grid-flow-col gap-1 rounded-full bg-black/[0.06] p-1 dark:bg-white/[0.09]"
+          >
+            {filterOptions.map((opt) => {
+              const active = filter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setFilter(opt.value as StatusFilter)}
+                  className={cn(
+                    'apple-press min-h-[34px] rounded-full px-2 text-xs font-semibold transition-colors',
+                    active
+                      ? 'bg-[var(--surface-sheet)] text-[var(--ink-primary)] shadow-sm'
+                      : 'text-[var(--ink-secondary)]',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <GlassTabs
+            aria-label="Фильтр по статусу"
+            size="sm"
+            value={filter}
+            onValueChange={(v) => setFilter(v as StatusFilter)}
+            options={filterOptions}
+          />
+        )}
       </div>
 
       {/* Scrollable list */}
@@ -193,7 +224,7 @@ export function TicketListPanel({
               return (
                 <div key={item.id}>
                   {showSection && (
-                    <div className="px-2.5 pb-1 pt-3 text-[11px] font-semibold tracking-wide text-[var(--ink-tertiary)]">
+                    <div className="px-2.5 pb-1 pt-3 text-xs font-semibold text-[var(--ink-secondary)]">
                       {item.section}
                     </div>
                   )}

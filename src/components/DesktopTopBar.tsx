@@ -7,12 +7,7 @@ import {
   Search01Icon,
   SidebarLeft01Icon,
 } from '@hugeicons/core-free-icons';
-import {
-  GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassTabs,
-} from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
@@ -34,28 +29,33 @@ export function DesktopTopBar() {
 
   const subject = route.view;
   const meta = SUBJECT_MAP[subject];
+  const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
 
   return (
     <>
       <header className="sticky top-0 z-30 hidden shrink-0 px-4 pt-3 pb-2 lg:block">
-        {/* One uniform 48px control row (all lg + 48px GlassSearch) with >=8px gaps between glass controls */}
+        {/* Uniform 48px control row with >=8px (gap-2) separation between distinct glass buttons */}
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-          {/* Left: Home & Sidebar toggle in one GlassButtonGroup */}
-          <GlassButtonGroup size="lg" aria-label="Навигация и панель билетов">
-            <GlassButtonGroupItem
-              aria-label="На рабочий стол"
+          {/* Left: Home and Sidebar toggle as TWO separate GlassButtons */}
+          <div className="flex shrink-0 items-center gap-2">
+            <GlassButton
+              size="lg"
+              aria-label="На главный экран"
+              icon={<HugeiconsIcon icon={Home01Icon} />}
+              className="w-12 !px-0"
               onClick={navigateHub}
-            >
-              <HugeiconsIcon icon={Home01Icon} />
-            </GlassButtonGroupItem>
-            <GlassButtonGroupItem
-              aria-label={sidebarOpen ? 'Свернуть список билетов' : 'Показать список билетов'}
-              aria-pressed={sidebarOpen}
+            />
+
+            <GlassButton
+              size="lg"
+              disabled={!isTheoryMode}
+              aria-label={sidebarOpen ? 'Скрыть оглавление' : 'Показать оглавление'}
+              aria-pressed={isTheoryMode && sidebarOpen}
+              icon={<HugeiconsIcon icon={SidebarLeft01Icon} />}
+              className="w-12 !px-0"
               onClick={() => setSidebarOpen(!sidebarOpen)}
-            >
-              <HugeiconsIcon icon={SidebarLeft01Icon} />
-            </GlassButtonGroupItem>
-          </GlassButtonGroup>
+            />
+          </div>
 
           {/* Center: Subject switcher + Current subject modes */}
           <div className="flex min-w-0 items-center gap-2">
@@ -82,13 +82,13 @@ export function DesktopTopBar() {
             />
           </div>
 
-          {/* Right: Inline GlassSearch on xl, Search trigger button on lg, + AppearancePopover */}
+          {/* Right: Wide inline GlassSearch on 2xl, Spotlight Search button on lg..xl, + AppearancePopover */}
           <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden w-[264px] xl:block 2xl:w-[310px]">
-              <GlobalSearch placeholder="Поиск билетов…" />
+            <div className="hidden w-[330px] 2xl:block">
+              <GlobalSearch placeholder="Поиск…" />
             </div>
 
-            <div className="xl:hidden">
+            <div className="2xl:hidden">
               <GlassButton
                 size="lg"
                 aria-label="Поиск по всем билетам"
@@ -103,7 +103,7 @@ export function DesktopTopBar() {
         </div>
       </header>
 
-      {/* Spotlight overlay for 1024-1279px screens */}
+      {/* Spotlight overlay for 1024-1535px screens */}
       <AnimatePresence>
         {searchModalOpen && (
           <motion.div
@@ -112,7 +112,7 @@ export function DesktopTopBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setSearchModalOpen(false)}
-            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex xl:hidden"
+            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex 2xl:hidden"
           >
             <div
               onClick={(e) => e.stopPropagation()}
