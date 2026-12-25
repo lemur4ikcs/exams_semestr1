@@ -242,6 +242,21 @@ button,
   font-size: 13.5px;
 }
 
+/* Reserve equal gutters so the title, not the title + chevron, is centered.
+   The chevron sits in the end gutter without changing intrinsic width. */
+.mobile-subject-select [data-glass-host][data-compact-centered] {
+  width: max-content;
+  padding-inline: 21px;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.mobile-subject-select [data-compact-centered] > svg {
+  position: absolute;
+  inset-inline-end: 4px;
+  pointer-events: none;
+}
+
 /* Fullscreen mobile GlassPopover TOC flex layout so TicketListPanel scrolls internally */
 .mobile-toc-popover [data-glass-list] {
   display: flex;

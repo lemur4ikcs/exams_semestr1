@@ -61,6 +61,8 @@ export type GlassSelectProps = {
   tempo?: GlassTempo
   /** Optional multiplier for the opening duration only (for example 0.6 = 40% less time). */
   openDurationScale?: number
+  /** Fit the trigger to its value and center the labels (phone subject switcher only). */
+  compactCentered?: boolean
   /** Which glass the control is made of: `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.tsx). Default: the nearest GlassSurfaceProvider's, else `hybrid`. */
   surface?: GlassSurface
   className?: string
@@ -75,7 +77,7 @@ const matched = (text: string, query: string) => {
   return ranges.length ? matchSegments(text, ranges).map((s, i) => (s.match ? s.text : <span key={i} className="opacity-60">{s.text}</span>)) : text
 }
 
-export function GlassSelect({ label, options, value, defaultValue, onValueChange, placeholder, search, empty = 'No results', disabled, name, tempo, openDurationScale, surface, className = '' }: GlassSelectProps) {
+export function GlassSelect({ label, options, value, defaultValue, onValueChange, placeholder, search, empty = 'No results', disabled, name, tempo, openDurationScale, compactCentered = false, surface, className = '' }: GlassSelectProps) {
   const popup = useGlassPopup({ matchWidth: true, tempo, openDurationScale, surface })
   const controlled = value !== undefined ? { value } : {}
   const initial = defaultValue !== undefined ? { defaultValue } : {}
@@ -97,7 +99,7 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       label={typeof o.label === 'string' ? o.label : undefined}
       disabled={o.disabled}
       style={{ '--glass-i': i } as CSSProperties}
-      className={`relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12${search ? ' justify-between gap-3' : ''}`}
+      className={`relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12${search ? ' justify-between gap-3' : compactCentered ? ' justify-center text-center' : ''}`}
     >
       {search && typeof o.label === 'string' ? <span className="min-w-0 truncate">{matched(o.label, query)}</span> : o.label}
       {search && (
@@ -143,10 +145,11 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       disabled={disabled}
       name={name}
     >
-      <div className={`flex w-64 flex-col gap-2 ${className}`}>
+      <div className={`flex flex-col ${compactCentered ? 'w-max gap-0' : 'w-64 gap-2'} ${className}`}>
         <SelectLabel className="text-sm font-medium text-neutral-900 dark:text-white">{label}</SelectLabel>
         <SelectTrigger
           data-glass-host=""
+          data-compact-centered={compactCentered || undefined}
           className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
         >
           <GlassPopupAnchor popup={popup} />
@@ -160,8 +163,9 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
         data-glass-popup=""
         data-glass-skip=""
         sideOffset={12}
+        align={compactCentered ? 'center' : undefined}
         style={openDurationScale === undefined ? undefined : { '--glass-open-duration-scale': openDurationScale } as CSSProperties}
-        className="rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+        className={`rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900${compactCentered ? ' min-w-[126px]' : ''}`}
       >
         <GlassPopupSurface popup={popup} />
         {search ? (

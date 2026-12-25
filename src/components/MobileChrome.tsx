@@ -90,6 +90,64 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
 
   const showTicketBtn = route.mode === 'notes' || route.mode === 'theory';
 
+  const subjectControl = (
+    <GlassSelect
+      key="subject"
+      label="Предмет"
+      value={subject}
+      onValueChange={(next) => {
+        if (next) navigateSubject(next as SubjectId);
+      }}
+      options={SUBJECT_OPTIONS}
+      openDurationScale={isPhone ? 0.6 : undefined}
+      compactCentered={isPhone}
+      className={isPhone
+        ? 'mobile-subject-select phone-subject-select absolute left-1/2 -translate-x-1/2'
+        : 'mobile-subject-select !w-[126px] !gap-0'}
+    />
+  );
+  const ticketControl = showTicketBtn ? (
+    <GlassPopover key="tickets" controller={tocController} onOpenChange={setTocOpen}>
+      <GlassPopoverTrigger
+        aria-label="Открыть оглавление билетов"
+        className={isPhone
+          ? 'min-w-11 !gap-0.5 !px-0 text-[13.5px] max-[375px]:[&_svg]:!size-3.5 min-[375px]:!gap-1 min-[375px]:!px-2.5'
+          : 'ml-auto !gap-1.5 !px-3 text-[13.5px]'}
+      >
+        <HugeiconsIcon icon={Menu01Icon} />
+        <span className="tabular">№{route.ticketId}</span>
+      </GlassPopoverTrigger>
+      <GlassPopoverContent
+        over="edge"
+        side="bottom"
+        align="center"
+        className="mobile-toc-popover h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-16px)] !w-[calc(100vw-12px)] !max-w-[calc(100vw-12px)] !rounded-[28px] !p-3"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] pb-2">
+          <GlassPopoverTitle className="text-[15px] font-semibold">
+            Оглавление · {meta.shortTitle}
+          </GlassPopoverTitle>
+          <GlassPopoverClose aria-label="Закрыть оглавление" className="h-9 w-9 !p-0">
+            <HugeiconsIcon icon={Cancel01Icon} size={16} />
+          </GlassPopoverClose>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <TicketListPanel
+            insideGlass
+            subject={subject}
+            activeTicketId={route.ticketId}
+            onSelectTicket={(id) => {
+              tocController.close();
+              requestAnimationFrame(() => {
+                startTransition(() => selectTicket(id));
+              });
+            }}
+          />
+        </div>
+      </GlassPopoverContent>
+    </GlassPopover>
+  ) : null;
+
   return (
     <>
       {/* Safari-style auto-hiding compact mobile top bar (compositor-only translateY + opacity) */}
@@ -101,73 +159,25 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         }}
         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         className="fixed inset-x-0 top-0 z-30 px-2 pt-safe pb-2 lg:hidden"
-        style={{ pointerEvents: chromeHidden && !searchOpen && !tocOpen ? 'none' : 'auto' }}
+        style={{
+          pointerEvents: chromeHidden && !searchOpen && !tocOpen ? 'none' : 'auto',
+          // Equal insets keep the subject on the screen's midline, even beside a landscape notch.
+          paddingInline: isPhone ? 'max(0.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))' : undefined,
+        }}
       >
-        <div className="flex items-center justify-between gap-2">
-          {/* Left cluster: Home + Original Liquid Glass GlassSelect Subject Switcher */}
-          <div className="flex min-w-0 items-center gap-2">
-            <GlassButton
-              size="lg"
-              aria-label="На главный экран"
-              icon={<HugeiconsIcon icon={Home01Icon} />}
-              className="w-11 shrink-0 !px-0"
-              onClick={navigateHub}
-            />
-
-            <GlassSelect
-              label="Предмет"
-              value={subject}
-              onValueChange={(next) => {
-                if (next) navigateSubject(next as SubjectId);
-              }}
-              options={SUBJECT_OPTIONS}
-              openDurationScale={isPhone ? 0.6 : undefined}
-              className="mobile-subject-select !w-[126px] !gap-0"
-            />
-          </div>
-
-          {/* Right cluster: Original Liquid Glass GlassPopover TOC + Search + Appearance */}
-          <div className="flex shrink-0 items-center gap-2">
-            {showTicketBtn && (
-              <GlassPopover controller={tocController} onOpenChange={setTocOpen}>
-                <GlassPopoverTrigger
-                  aria-label="Открыть оглавление билетов"
-                  className="!gap-1.5 !px-3 text-[13.5px]"
-                >
-                  <HugeiconsIcon icon={Menu01Icon} />
-                  <span className="tabular">№{route.ticketId}</span>
-                </GlassPopoverTrigger>
-                <GlassPopoverContent
-                  over="edge"
-                  side="bottom"
-                  align="center"
-                  className="mobile-toc-popover h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-16px)] !w-[calc(100vw-12px)] !max-w-[calc(100vw-12px)] !rounded-[28px] !p-3"
-                >
-                  <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] pb-2">
-                    <GlassPopoverTitle className="text-[15px] font-semibold">
-                      Оглавление · {meta.shortTitle}
-                    </GlassPopoverTitle>
-                    <GlassPopoverClose aria-label="Закрыть оглавление" className="h-9 w-9 !p-0">
-                      <HugeiconsIcon icon={Cancel01Icon} size={16} />
-                    </GlassPopoverClose>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-hidden">
-                    <TicketListPanel
-                      insideGlass
-                      subject={subject}
-                      activeTicketId={route.ticketId}
-                      onSelectTicket={(id) => {
-                        tocController.close();
-                        requestAnimationFrame(() => {
-                          startTransition(() => selectTicket(id));
-                        });
-                      }}
-                    />
-                  </div>
-                </GlassPopoverContent>
-              </GlassPopover>
-            )}
-
+        <div className={isPhone
+          ? 'relative flex items-center gap-1 min-[375px]:gap-2'
+          : 'flex items-center gap-2'}>
+          <GlassButton
+            size="lg"
+            aria-label="На главный экран"
+            icon={<HugeiconsIcon icon={Home01Icon} />}
+            className="w-11 shrink-0 !px-0"
+            onClick={navigateHub}
+          />
+          {/* Keep keyboard order visual and existing popovers mounted across orientation changes. */}
+          {isPhone ? [ticketControl, subjectControl] : [subjectControl, ticketControl]}
+          <div className={`flex shrink-0 items-center ${isPhone ? 'ml-auto gap-1 min-[375px]:gap-2' : showTicketBtn ? 'gap-2' : 'ml-auto gap-2'}`}>
             <GlassButton
               size="lg"
               aria-label="Поиск по всем билетам"
