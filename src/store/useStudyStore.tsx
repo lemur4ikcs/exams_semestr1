@@ -63,6 +63,8 @@ export interface LastVisit {
 }
 
 export interface RouteState {
+  /** Separate namespace: never used as a progress/sync ticket ID. */
+  officialQuestion?: number;
   view: 'hub' | SubjectId;
   ticketId: number;
   mode: string;
@@ -321,6 +323,14 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
     return { view: 'hub', ticketId: 1, mode: 'notes' };
   }
   const meta = SUBJECT_MAP[maybeSubject];
+  if (maybeSubject === 'calculus' && segs[1] === 'exam') {
+    // Official numbers can exceed the old 76. Keep the legacy reading position untouched.
+    const from = Number(new URLSearchParams(queryPart ?? '').get('from'));
+    return {
+      view: 'calculus', ticketId: Number.isInteger(from) && from >= 1 && from <= meta.total ? from : fallbackActive.calculus, mode: 'exam',
+      officialQuestion: segs[2] === undefined ? undefined : (/^[1-9]\d*$/.test(segs[2]) ? Number(segs[2]) : -1),
+    };
+  }
   const parsedTicket = segs[1] ? Number(segs[1]) : fallbackActive[maybeSubject];
   const ticketId =
     Number.isFinite(parsedTicket) && parsedTicket >= 1 && parsedTicket <= meta.total
@@ -548,7 +558,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     const onHash = () => {
       const parsed = parseHashRoute(activeBySubject);
       setRoute((prev) =>
-        prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode
+        prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode && prev.officialQuestion === parsed.officialQuestion
           ? prev
           : parsed,
       );
@@ -564,6 +574,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (route.view === 'hub') {
       document.title = 'Экзамены, первый семестр';
+    } else if (route.view === 'calculus' && route.mode === 'exam') {
+      document.title = `Математический анализ · ${route.officialQuestion && route.officialQuestion > 0 ? 'Вопрос ' + route.officialQuestion : 'Вопросы экзамена'}`;
     } else {
       const meta = SUBJECT_MAP[route.view];
       document.title = `${meta.title} · Билет ${route.ticketId} — Экзамены, первый семестр`;

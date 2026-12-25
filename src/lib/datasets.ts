@@ -1,3 +1,4 @@
+import { applyCalculusLectureCorrections } from '@/lib/calculusLectureCorrections';
 import calculusRaw from '@/data/calculus.json';
 import geometryRaw from '@/data/geometry.json';
 import physicsRaw from '@/data/physics.json';
@@ -10,7 +11,7 @@ import type {
 
 export const PHYSICS_DATA = physicsRaw as PhysicsDataset;
 export const GEOMETRY_DATA = geometryRaw as GeometryDataset;
-export const CALCULUS_DATA = calculusRaw as CalculusDataset;
+export const CALCULUS_DATA = applyCalculusLectureCorrections(calculusRaw as CalculusDataset);
 
 export interface SubjectMeta {
   id: SubjectId;

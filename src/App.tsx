@@ -1,4 +1,4 @@
-import { Component, memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -18,6 +18,9 @@ import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { StudyProvider, useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
+
+// Only download the official source catalog when the student opens it.
+const CalculusExamReader = lazy(() => import('@/components/readers/CalculusExamReader'));
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -178,6 +181,14 @@ function StudyShell() {
       document.documentElement.classList.remove('in-study-shell');
     };
   }, [route.view]);
+
+  if (route.view === 'calculus' && route.mode === 'exam') {
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Открываем вопросы экзамена…</p>}>
+        <CalculusExamReader questionId={route.officialQuestion} legacyTicketId={route.ticketId} />
+      </Suspense>
+    );
+  }
 
   if (route.view === 'hub') {
     return (
