@@ -15,5 +15,14 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
+    // Keep ticket data cacheable across UI releases on GitHub Pages.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const ticketData = id.match(/\/src\/data\/(physics|geometry|calculus)\.json$/);
+          if (ticketData) return `tickets-${ticketData[1]}`;
+        },
+      },
+    },
   },
 });
