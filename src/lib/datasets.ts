@@ -1,3 +1,5 @@
+import { applyCalculusLectureCorrections } from '@/lib/calculusLectureCorrections';
+import officialQuestions from '@/data/calculus-exam-questions.json';
 import calculusRaw from '@/data/calculus.json';
 import geometryRaw from '@/data/geometry.json';
 import physicsRaw from '@/data/physics.json';
@@ -10,7 +12,8 @@ import type {
 
 export const PHYSICS_DATA = physicsRaw as PhysicsDataset;
 export const GEOMETRY_DATA = geometryRaw as GeometryDataset;
-export const CALCULUS_DATA = calculusRaw as CalculusDataset;
+export const CALCULUS_OFFICIAL_COUNT = officialQuestions.length;
+export const CALCULUS_DATA = applyCalculusLectureCorrections(calculusRaw as CalculusDataset);
 
 export interface SubjectMeta {
   id: SubjectId;
@@ -57,12 +60,13 @@ export const SUBJECTS: readonly SubjectMeta[] = [
     title: 'Математический анализ',
     shortTitle: 'Матан',
     lecturer: 'А. П. Горячев · МИФИ',
-    countLabel: '76 билетов',
-    total: CALCULUS_DATA.tickets.length,
+    countLabel: `${CALCULUS_OFFICIAL_COUNT} вопросов`,
+    total: CALCULUS_OFFICIAL_COUNT,
     defaultMode: 'theory',
     modes: [
       { value: 'theory', label: 'Теория' },
-      { value: 'trainers', label: 'Тренажёры' },
+      { value: 'trainers', label: 'Тренажёр' },
+      { value: 'gaps', label: 'Дописано' },
     ],
   },
 ] as const;
@@ -76,4 +80,4 @@ export const SUBJECT_MAP: Record<SubjectId, SubjectMeta> = {
 export const TOTAL_TICKETS_COUNT =
   PHYSICS_DATA.tickets.length +
   GEOMETRY_DATA.questions.length +
-  CALCULUS_DATA.tickets.length;
+  CALCULUS_OFFICIAL_COUNT;

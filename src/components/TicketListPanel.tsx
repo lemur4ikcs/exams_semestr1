@@ -6,8 +6,8 @@ import {
   Search01Icon,
 } from '@hugeicons/core-free-icons';
 import { GlassTabs } from '@/components/liquid-glass';
+import officialQuestions from '@/data/calculus-exam-questions.json';
 import {
-  CALCULUS_DATA,
   GEOMETRY_DATA,
   PHYSICS_DATA,
   SUBJECT_MAP,
@@ -29,6 +29,13 @@ interface TicketListPanelProps {
 
 type StatusFilter = 'all' | 'todo' | 'done' | 'repeat';
 
+const filterOptions: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Все' },
+  { value: 'todo', label: 'Новые' },
+  { value: 'repeat', label: 'Повтор' },
+  { value: 'done', label: 'Готово' },
+];
+
 interface UnifiedRow {
   id: number;
   title: string;
@@ -49,7 +56,7 @@ export const TicketListPanel = memo(function TicketListPanel({
     physicsLearned,
     physicsRepeat,
     geometryStatuses,
-    calculus,
+    officialRatings,
     subjectProgress,
   } = useStudy();
 
@@ -89,42 +96,31 @@ export const TicketListPanel = memo(function TicketListPanel({
         };
       });
     }
-    const studied = new Set(calculus.studiedTickets);
-    return CALCULUS_DATA.tickets.map((t) => ({
-      id: t.id,
-      title: t.title.replace(/^\d+\.\s*/, ''),
-      section: t.pages,
-      searchBlob: `${t.id} ${t.title} ${t.pages}`.toLowerCase(),
-      status: studied.has(t.id) ? 'done' : 'none',
-    }));
-  }, [subject, physicsLearned, physicsRepeat, geometryStatuses, calculus.studiedTickets]);
+    return officialQuestions.map((q) => {
+      const start = Math.floor((q.id - 1) / 10) * 10 + 1;
+      return {
+        id: q.id,
+        title: q.title,
+        section: `Вопросы ${start}–${Math.min(start + 9, officialQuestions.length)}`,
+        searchBlob: `${q.id} ${q.title}`.toLowerCase().replace(/ё/g, 'е'),
+        status: officialRatings[q.id] === 'known' ? 'done' : officialRatings[q.id] === 'repeat' ? 'repeat' : 'none',
+      };
+    });
+  }, [subject, physicsLearned, physicsRepeat, geometryStatuses, officialRatings]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const raw = query.trim().toLowerCase();
+    const q = subject === 'calculus' ? raw.replace(/^№\s*/, '').replace(/ё/g, 'е') : raw;
     return rows.filter((r) => {
       if (filter === 'todo' && r.status === 'done') return false;
+      if (subject === 'calculus' && filter === 'todo' && r.status === 'repeat') return false;
       if (filter === 'done' && r.status !== 'done') return false;
       if (filter === 'repeat' && r.status !== 'repeat') return false;
       if (!q) return true;
+      if (subject === 'calculus' && /^\d+$/.test(q)) return r.id === Number(q);
       return r.searchBlob.includes(q);
     });
-  }, [rows, filter, query]);
-
-  const filterOptions = useMemo(() => {
-    if (subject === 'analytic-geometry' || subject === 'physics') {
-      return [
-        { value: 'all', label: 'Все' },
-        { value: 'todo', label: 'Новые' },
-        { value: 'repeat', label: 'Повтор' },
-        { value: 'done', label: 'Готово' },
-      ];
-    }
-    return [
-      { value: 'all', label: 'Все' },
-      { value: 'todo', label: 'Осталось' },
-      { value: 'done', label: 'Изучено' },
-    ];
-  }, [subject]);
+  }, [rows, filter, query, subject]);
 
   let lastSection = '';
 
@@ -225,7 +221,6 @@ export const TicketListPanel = memo(function TicketListPanel({
           <div className="space-y-0.5">
             {filtered.map((item) => {
               const showSection =
-                subject !== 'calculus' &&
                 item.section &&
                 item.section !== lastSection;
               if (item.section) lastSection = item.section;

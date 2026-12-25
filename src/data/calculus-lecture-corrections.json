@@ -1,0 +1,52 @@
+{
+  "1": [
+    {
+      "old": "q \\in \\mathbb{N}\\right\\}",
+      "new": "q \\in \\mathbb{N},\\ q\\ne0\\right\\}"
+    }
+  ],
+  "55": [
+    {
+      "old": "Пусть функция $f(x) : \\forall x \\in [a; b]\\ \\exists f'(x)$. Если $f'(a) \\cdot f'(b) < 0$, то $\\exists c \\in (a; b) : f'(c) = 0$.",
+      "new": "Пусть функция $f(x) : \\forall x \\in [a; b]\\ \\exists f'(x)$. На концах отрезка производные односторонние. Если $f'(a) \\cdot f'(b) < 0$, то $\\exists c \\in (a; b) : f'(c) = 0$."
+    },
+    {
+      "old": "Пусть функция $f(x) : \\forall x \\in [a; b]\\ \\exists f'(x)$, $f'(a) = A$, $f'(b) = B$, причём $A \\ne B$. Тогда $\\forall C$, строго между $A$ и $B$, $\\exists c \\in (a; b) : f'(c) = C$.",
+      "new": "Пусть функция $f(x) : \\forall x \\in [a; b]\\ \\exists f'(x)$, $f'(a) = A$, $f'(b) = B$, причём $A \\ne B$. На концах отрезка производные односторонние. Тогда $\\forall C$, строго между $A$ и $B$, $\\exists c \\in (a; b) : f'(c) = C$."
+    },
+    {
+      "old": "Значит $\\exists x \\in (a; b) : f(a) < f(x)$ и $f(b) < f(x)$, то есть $a$ и $b$ — не точки максимума функции $f(x)$.",
+      "new": "Значит ни $a$, ни $b$ не являются точкой максимума функции $f$ на $[a;b]$."
+    },
+    {
+      "old": "$\\forall C \\in (m; M)\\ \\exists x_1, x_2 \\in (a; b) : x_1 \\ne x_2,\\ m < f'(x_1) < C < f'(x_2) < M$ — по определению точных граней. Не умаляя общности, пусть $x_1 < x_2$.",
+      "new": "$\\forall C \\in (m; M)\\ \\exists x_1, x_2 \\in (a; b) : x_1 \\ne x_2,\\ f'(x_1) < C < f'(x_2)$ — по определению точных граней. Не умаляя общности, пусть $x_1 < x_2$."
+    }
+  ],
+  "56": [
+    {
+      "old": "Пусть функция $f(x)$ определена и непрерывна на промежутке $X$. Если $\\forall x \\in X\\ \\exists f'(x) = 0$, то $f(x) \\equiv \\text{const}$ на $X$.",
+      "new": "Пусть функция $f(x)$ определена и непрерывна на промежутке $X$. Если $f'(x)=0$ в каждой внутренней точке $X$, то $f(x) \\equiv \\text{const}$ на $X$."
+    }
+  ],
+  "62": [
+    {
+      "old": "Так как $g'(x) \\ne 0$, то, по теореме Дарбу, она имеет постоянный знак. Так как $\\lim_{x \\to a+0} g(x) = +\\infty$, то $g'(x) < 0\\ \\forall x \\in (a; b)$, а также $\\exists \\tilde{\\eta} > 0 : g(x) > 0\\ \\forall x \\in (a; a + \\tilde{\\eta})$. По теореме Лагранжа: $g(x_1) - g(x_2) = g'(c)(x_1 - x_2)$ ($g'(c) < 0$), то есть $g(x)$ строго убывает на $(a; b)$. Далее есть два случая.",
+      "new": "Так как $g'(x) \\ne 0$, то, по теореме Дарбу, она имеет постоянный знак. Так как $\\lim_{x \\to a+0} g(x) = +\\infty$, то $g'(x) < 0\\ \\forall x \\in (a; b)$, а также $\\exists \\tilde{\\eta} > 0 : g(x) > 0\\ \\forall x \\in (a; a + \\tilde{\\eta})$. По теореме Лагранжа: $g(x_1) - g(x_2) = g'(c)(x_1 - x_2)$ ($g'(c) < 0$), то есть $g(x)$ строго убывает на $(a; b)$. Как в лекции, сужаем рабочий интервал до правой окрестности $a$, где $g(x)>0$. Далее два случая."
+    },
+    {
+      "old": "1) $K$ — конечное число $\\Rightarrow \\lim_{x \\to a+0} \\frac{f'(x)}{g'(x)} = K \\Leftrightarrow \\forall \\epsilon > 0\\ \\exists \\eta_1 > 0 : \\forall x \\in (a; a + \\eta_1)\\ \\left|\\frac{f'(x)}{g'(x)} - K\\right| < \\frac{\\epsilon}{2}$. Пусть $x_0 = a + \\eta_1$, тогда $\\forall x \\in (a; x_0)$, по теореме Коши для отрезка $[x; x_0]$, $\\exists \\xi \\in (x; x_0) : \\frac{f'(\\xi)}{g'(\\xi)} = \\frac{f(x) - f(x_0)}{g(x) - g(x_0)}$. При $x \\to a+0 \\Rightarrow \\xi \\to a+0$, стало быть $\\forall \\epsilon > 0\\ \\exists \\eta_1 > 0 : \\forall x \\in (a; a + \\eta_1)\\ \\left|\\frac{f'(\\xi)}{g'(\\xi)} - K\\right| < \\frac{\\epsilon}{2} \\Rightarrow \\left|\\frac{f(x) - f(x_0)}{g(x) - g(x_0)} - K\\right| < \\frac{\\epsilon}{2}$.",
+      "new": "1) $K$ — конечное число $\\Rightarrow \\lim_{x \\to a+0} \\frac{f'(x)}{g'(x)} = K \\Leftrightarrow \\forall \\epsilon > 0\\ \\exists \\eta_1 > 0 : \\forall x \\in (a; a + \\eta_1)\\ \\left|\\frac{f'(x)}{g'(x)} - K\\right| < \\frac{\\epsilon}{2}$. Пусть $x_0 = a + \\eta_1$, тогда $\\forall x \\in (a; x_0)$, по теореме Коши для отрезка $[x; x_0]$, $\\exists \\xi \\in (x; x_0) : \\frac{f'(\\xi)}{g'(\\xi)} = \\frac{f(x) - f(x_0)}{g(x) - g(x_0)}$. Так как $\\xi\\in(x;x_0)\\subset(a;a+\\eta_1)$, сразу получаем $\\left|\\frac{f(x)-f(x_0)}{g(x)-g(x_0)}-K\\right|<\\frac{\\epsilon}{2}$."
+    },
+    {
+      "old": "2) $K = +\\infty$ ($K \\ne -\\infty$, так как $\\lim_{x \\to a+0} f(x) = +\\infty \\Rightarrow f'(x) < 0\\ \\forall x \\in (a; b)$). Так как $f'(x) < 0\\ \\forall x \\in (a; b)$ и $\\lim_{x \\to a+0} \\frac{f'(x)}{g'(x)} = +\\infty$, то $\\exists \\lim_{x \\to a+0} \\frac{g'(x)}{f'(x)} = 0$. Согласно только что установленному случаю 1), $\\exists \\lim_{x \\to a+0} \\frac{g(x)}{f(x)} = 0 \\Rightarrow \\lim_{x \\to a+0} \\frac{f(x)}{g(x)} = +\\infty$. Теорема доказана.",
+      "new": "2) $K=+\\infty$. В некоторой правой окрестности $a$ имеем $f'(x)<0$ и $\\displaystyle\\lim_{x\\to a+0}\\frac{g'(x)}{f'(x)}=0$. По случаю 1) $\\displaystyle\\lim_{x\\to a+0}\\frac{g(x)}{f(x)}=0$. Так как в некоторой правой окрестности $a$ обе функции положительны, $\\displaystyle\\lim_{x\\to a+0}\\frac{f(x)}{g(x)}=+\\infty$. Теорема доказана."
+    }
+  ],
+  "69": [
+    {
+      "old": "то формула представляет из себя Бином Ньютона, остаточный член равен $0$.",
+      "new": "то конечное разложение — бином Ньютона; при порядке разложения $n\\ge\\alpha$ остаток равен $0$."
+    }
+  ]
+}

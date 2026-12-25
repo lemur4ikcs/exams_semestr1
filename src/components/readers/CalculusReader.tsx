@@ -49,6 +49,9 @@ export function CalculusReader() {
               Билет {ticket.id} из {CALCULUS_DATA.tickets.length}
             </span>
             <span>МИФИ · А. П. Горячев</span>
+            <a href={`#/calculus/exam?from=${ticket.id}`} className="inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-[var(--accent-ink)] underline underline-offset-4">
+              95 вопросов экзамена
+            </a>
           </div>
           <span className="tabular text-[var(--ink-tertiary)]">{ticket.pages}</span>
         </div>

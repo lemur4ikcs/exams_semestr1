@@ -1,3 +1,6 @@
+import officialQuestions from '@/data/calculus-exam-questions.json';
+import { officialCalculusUrl, parseOfficialCalculus } from '@/lib/calculusOfficialRoute';
+import { OFFICIAL_RATINGS_CHANGED, OFFICIAL_RATINGS_KEY, readOfficialRatings, writeOfficialRatings, type OfficialRatings } from '@/lib/calculusOfficialProgress';
 import {
   createContext,
   useCallback,
@@ -63,6 +66,10 @@ export interface LastVisit {
 }
 
 export interface RouteState {
+  /** Separate namespace: never used as a progress/sync ticket ID. */
+  officialQuestion?: number;
+  officialRecall?: boolean;
+  officialLegacySource?: number;
   view: 'hub' | SubjectId;
   ticketId: number;
   mode: string;
@@ -230,7 +237,7 @@ function loadGuestFields(): FieldValues {
   if (safeGet(LS_LAST_VISIT)) {
     const visit = loadLastVisit();
     const meta = Object.prototype.hasOwnProperty.call(SUBJECT_MAP, visit.subject) && SUBJECT_MAP[visit.subject];
-    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= meta.total &&
+    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= (visit.subject === 'calculus' ? CALCULUS_DATA.tickets.length : meta.total) &&
         meta.modes.some(mode => mode.value === visit.mode)) values['visit:last'] = visit;
   }
   return values;
@@ -238,7 +245,7 @@ function loadGuestFields(): FieldValues {
 
 function readFields(fields: FieldValues) {
   function ticketFor(subject: SubjectId, n: unknown) {
-    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= SUBJECT_MAP[subject].total ? n : 1;
+    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= (subject === 'calculus' ? CALCULUS_DATA.tickets.length : SUBJECT_MAP[subject].total) ? n : 1;
   }
   const physicsLearned: Record<number, boolean> = {};
   const physicsRepeat: Record<number, boolean> = {};
@@ -321,6 +328,13 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
     return { view: 'hub', ticketId: 1, mode: 'notes' };
   }
   const meta = SUBJECT_MAP[maybeSubject];
+  if (maybeSubject === 'calculus') {
+    const official = parseOfficialCalculus(segs, queryPart ?? '', officialQuestions);
+    const ticketId = official.questionId && official.questionId > 0 && official.questionId <= meta.total
+      ? official.questionId : 1;
+    return { view: 'calculus', ticketId, mode: official.notes ? 'gaps' : official.recall ? 'trainers' : 'theory', officialQuestion: official.questionId,
+      officialRecall: official.recall, officialLegacySource: official.legacySource };
+  }
   const parsedTicket = segs[1] ? Number(segs[1]) : fallbackActive[maybeSubject];
   const ticketId =
     Number.isFinite(parsedTicket) && parsedTicket >= 1 && parsedTicket <= meta.total
@@ -336,6 +350,8 @@ function writeHashRoute(route: RouteState): void {
   const nextHash =
     route.view === 'hub'
       ? '#/'
+      : route.view === 'calculus'
+      ? officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps')
       : `#/${route.view}/${route.ticketId}${
           route.mode !== SUBJECT_MAP[route.view].defaultMode ? `?mode=${route.mode}` : ''
         }`;
@@ -379,11 +395,12 @@ interface StudyContextValue {
 
   // Calculus
   calculus: CalculusProgress;
+  officialRatings: OfficialRatings;
   toggleCalculusStudied: (id: number, value?: boolean) => void;
   markCalculusCard: (cardId: string, status: 'known' | 'repeat' | 'clear') => void;
   markCalculusCloze: (clozeId: string, status: 'done' | 'repeat' | 'clear') => void;
   toggleCalculusProofSolved: (proofId: string, solved?: boolean) => void;
-  resetCalculusProgress: () => void;
+  resetCalculusProgress: () => boolean;
 
   // Aggregates & Review Queue
   subjectProgress: Record<SubjectId, { done: number; total: number; pct: number }>;
@@ -415,9 +432,6 @@ const LightboxContext = createContext<LightboxValue | null>(null);
 const LightboxActionsContext = createContext<LightboxActions | null>(null);
 
 // Resolve immediately to a ticket ID without scanning up to 309 records per review mark.
-const cardTicketById = new Map(CALCULUS_DATA.cardItems.map(item => [item.id, item.ticketId]));
-const clozeTicketById = new Map(CALCULUS_DATA.clozeItems.map(item => [item.id, item.ticketId]));
-const calculusTicketById = new Map(CALCULUS_DATA.tickets.map(item => [item.id, item]));
 
 
 export function StudyProvider({ children }: { children: ReactNode }) {
@@ -517,6 +531,20 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   );
 
   const [route, setRoute] = useState<RouteState>(() => parseHashRoute(activeBySubject));
+  const [officialRatings, setOfficialRatings] = useState(readOfficialRatings);
+
+  useEffect(() => {
+    const refresh = () => setOfficialRatings(readOfficialRatings());
+    const fromOtherTab = (event: StorageEvent) => {
+      if (event.key === OFFICIAL_RATINGS_KEY || event.key === null) refresh();
+    };
+    window.addEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
+    window.addEventListener('storage', fromOtherTab);
+    return () => {
+      window.removeEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
+      window.removeEventListener('storage', fromOtherTab);
+    };
+  }, []);
 
   // Sync system dark media query
   useEffect(() => {
@@ -548,7 +576,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     const onHash = () => {
       const parsed = parseHashRoute(activeBySubject);
       setRoute((prev) =>
-        prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode
+        prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode && prev.officialQuestion === parsed.officialQuestion && prev.officialRecall === parsed.officialRecall && prev.officialLegacySource === parsed.officialLegacySource
           ? prev
           : parsed,
       );
@@ -560,10 +588,19 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('hashchange', onHash);
   }, [activeBySubject]);
 
+  useEffect(() => {
+    if (route.view !== 'calculus' || /^#\/?calculus\/exam(?:[/?]|$)/.test(window.location.hash)) return;
+    if (!/^#\/?calculus(?:[/?]|$)/.test(window.location.hash)) return;
+    // Keep old bookmarks usable without inserting an extra Back step.
+    window.history.replaceState(window.history.state, '', officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps'));
+  }, [route]);
+
   // Document title
   useEffect(() => {
     if (route.view === 'hub') {
       document.title = 'Экзамены, первый семестр';
+    } else if (route.view === 'calculus') {
+      document.title = `Математический анализ · ${route.mode === 'gaps' ? 'Дополнения и пробелы' : route.mode === 'trainers' ? 'Тренажёр' : route.officialQuestion && route.officialQuestion > 0 ? 'Вопрос ' + route.officialQuestion : 'Вопросы экзамена'}`;
     } else {
       const meta = SUBJECT_MAP[route.view];
       document.title = `${meta.title} · Билет ${route.ticketId} — Экзамены, первый семестр`;
@@ -582,6 +619,17 @@ export function StudyProvider({ children }: { children: ReactNode }) {
 
   const navigateSubject = useCallback(
     (subject: SubjectId, ticketId?: number, mode?: string) => {
+      if (subject === 'calculus') {
+        const recall = mode === 'recall' || mode === 'trainers';
+        const notes = mode === 'gaps';
+        const question = ticketId === undefined ? undefined : Math.max(1, Math.min(SUBJECT_MAP.calculus.total, ticketId));
+        const next: RouteState = { view: 'calculus', ticketId: question ?? 1, mode: notes ? 'gaps' : recall ? 'trainers' : 'theory',
+          officialQuestion: question, officialRecall: recall };
+        setRoute(next);
+        writeHashRoute(next);
+        if (next.mode === 'theory') setSidebarOpen(true);
+        return;
+      }
       const meta = SUBJECT_MAP[subject];
       const saved = currentFields.current[`active:${subject}`];
       const nextTicket = ticketId ?? (typeof saved === 'number' && Number.isInteger(saved) ? saved : 1);
@@ -603,6 +651,15 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const setMode = useCallback(
     (mode: string) => {
       if (route.view === 'hub') return;
+      if (route.view === 'calculus') {
+        if (mode !== 'theory' && mode !== 'trainers' && mode !== 'gaps') return;
+        const recall = mode === 'trainers';
+        const next = { ...route, mode, officialRecall: recall };
+        setRoute(next);
+        writeHashRoute(next);
+        if (next.mode === 'theory') setSidebarOpen(true);
+        return;
+      }
       const meta = SUBJECT_MAP[route.view];
       if (!meta.modes.some((m) => m.value === mode)) return;
       const next: RouteState = { ...route, mode };
@@ -619,6 +676,13 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const selectTicket = useCallback(
     (ticketId: number) => {
       if (route.view === 'hub') return;
+      if (route.view === 'calculus') {
+        const officialQuestion = Math.max(1, Math.min(SUBJECT_MAP.calculus.total, ticketId));
+        const next = { ...route, ticketId: officialQuestion, officialQuestion, officialLegacySource: undefined };
+        setRoute(next);
+        writeHashRoute(next);
+        return;
+      }
       const meta = SUBJECT_MAP[route.view];
       const clamped = Math.max(1, Math.min(meta.total, ticketId));
       const next: RouteState = { ...route, ticketId: clamped };
@@ -665,7 +729,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   }, [edit]);
   const resetPhysicsProgress = useCallback(() => reset('physics'), [reset]);
   const resetGeometryProgress = useCallback(() => reset('analytic-geometry'), [reset]);
-  const resetCalculusProgress = useCallback(() => reset('calculus'), [reset]);
+  const resetCalculusProgress = useCallback(() => writeOfficialRatings({}), []);
 
   const setGeometryStatus = useCallback((id: number, status: GeometryStatus | null) => {
     edit({ [`geometry:ticket:${id}`]: status });
@@ -692,16 +756,16 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const subjectProgress = useMemo(() => {
     const pDone = Object.values(physicsLearned).filter(Boolean).length;
     const gDone = Object.values(geometryStatuses).filter((s) => s === 'learned').length;
-    const cDone = calculus.studiedTickets.length;
+    const cDone = officialQuestions.filter(q => officialRatings[q.id] === 'known').length;
     const pTot = PHYSICS_DATA.tickets.length;
     const gTot = GEOMETRY_DATA.questions.length;
-    const cTot = CALCULUS_DATA.tickets.length;
+    const cTot = officialQuestions.length;
     return {
       physics: { done: pDone, total: pTot, pct: Math.round((pDone / pTot) * 100) },
       'analytic-geometry': { done: gDone, total: gTot, pct: Math.round((gDone / gTot) * 100) },
       calculus: { done: cDone, total: cTot, pct: Math.round((cDone / cTot) * 100) },
     };
-  }, [physicsLearned, geometryStatuses, calculus.studiedTickets]);
+  }, [physicsLearned, geometryStatuses, officialRatings]);
 
   const totalDone =
     subjectProgress.physics.done +
@@ -742,39 +806,17 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // Calculus repeat cards & cloze grouped by ticket
-    const calcTickets = new Map<number, Set<string>>();
-    for (const cardId of calculus.repeatCards) {
-      const ticketId = cardTicketById.get(cardId);
-      if (ticketId !== undefined) {
-        if (!calcTickets.has(ticketId)) calcTickets.set(ticketId, new Set());
-        calcTickets.get(ticketId)!.add('карточки');
-      }
-    }
-    for (const clozeId of calculus.repeatCloze) {
-      const ticketId = clozeTicketById.get(clozeId);
-      if (ticketId !== undefined) {
-        if (!calcTickets.has(ticketId)) calcTickets.set(ticketId, new Set());
-        calcTickets.get(ticketId)!.add('пропуски');
-      }
-    }
-    for (const [ticketId, sources] of calcTickets.entries()) {
-      const t = calculusTicketById.get(ticketId);
-      if (t) {
+    for (const q of officialQuestions) {
+      if (officialRatings[q.id] === 'repeat') {
         list.push({
-          key: `calc-${ticketId}`,
-          subject: 'calculus',
-          subjectShort: 'Матан',
-          ticketId,
-          title: t.title.replace(/^\d+\.\s*/, ''),
-          reason: `Ошибки: ${Array.from(sources).join(', ')}`,
-          targetMode: 'theory',
+          key: `calc-exam-${q.id}`, subject: 'calculus', subjectShort: 'Матан',
+          ticketId: q.id, title: q.title, reason: 'Отмечено на повторение', targetMode: 'recall',
         });
       }
     }
 
     return list;
-  }, [physicsRepeat, geometryStatuses, calculus.repeatCards, calculus.repeatCloze]);
+  }, [physicsRepeat, geometryStatuses, officialRatings]);
 
   const openLightbox = useCallback((svgHtml: string, caption?: string) => {
     setLightboxSvg({ svgHtml, caption });
@@ -810,6 +852,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setGeometryStatus,
       resetGeometryProgress,
       calculus,
+      officialRatings,
       toggleCalculusStudied,
       markCalculusCard,
       markCalculusCloze,
@@ -844,6 +887,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setGeometryStatus,
       resetGeometryProgress,
       calculus,
+      officialRatings,
       toggleCalculusStudied,
       markCalculusCard,
       markCalculusCloze,

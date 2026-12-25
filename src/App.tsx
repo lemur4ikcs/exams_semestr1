@@ -1,4 +1,4 @@
-import { Component, memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -7,17 +7,20 @@ import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
 import { SvgLightbox } from '@/components/SvgLightbox';
 import { TicketListPanel } from '@/components/TicketListPanel';
-import { CalculusReader } from '@/components/readers/CalculusReader';
 import { GeometryGapsView } from '@/components/readers/GeometryGapsView';
 import { GeometryReader } from '@/components/readers/GeometryReader';
 import { PhysicsLogView } from '@/components/readers/PhysicsLogView';
 import { PhysicsReader } from '@/components/readers/PhysicsReader';
-import { CalculusTrainers } from '@/components/trainers/CalculusTrainers';
 import { GeometryTrainer } from '@/components/trainers/GeometryTrainer';
 import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { StudyProvider, useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
+
+// Only download the official source catalog when the student opens it.
+const CalculusExamReader = lazy(() => import('@/components/readers/CalculusExamReader'));
+const CalculusOfficialNotes = lazy(() => import('@/components/readers/CalculusOfficialNotes'));
+const CalculusOfficialTrainer = lazy(() => import('@/components/trainers/CalculusOfficialTrainer'));
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -40,9 +43,13 @@ function useIsDesktop(): boolean {
 const StudyMainContent = memo(function StudyMainContent({
   subject,
   mode,
+  officialQuestion,
+  officialLegacySource,
 }: {
   subject: SubjectId;
   mode: string;
+  officialQuestion?: number;
+  officialLegacySource?: number;
 }) {
   if (subject === 'physics') {
     if (mode === 'cards') return <PhysicsCardsTrainer />;
@@ -54,8 +61,15 @@ const StudyMainContent = memo(function StudyMainContent({
     if (mode === 'gaps') return <GeometryGapsView />;
     return <GeometryReader />;
   }
-  if (mode === 'trainers') return <CalculusTrainers />;
-  return <CalculusReader />;
+  const recall = mode === 'trainers';
+  const chooseLegacyQuestion = officialLegacySource !== undefined && officialQuestion === undefined;
+  return (
+    <Suspense fallback={<p role="status" className="p-6">Открываем матанализ…</p>}>
+      {mode === 'gaps' ? <CalculusOfficialNotes /> : recall && !chooseLegacyQuestion
+        ? <CalculusOfficialTrainer questionId={officialQuestion} legacySource={officialLegacySource} />
+        : <CalculusExamReader questionId={officialQuestion} legacySource={officialLegacySource} recall={recall} />}
+    </Suspense>
+  );
 });
 
 class AppErrorBoundary extends Component<
@@ -119,7 +133,7 @@ function StudyShell() {
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
-  }, [route.view, route.mode, route.ticketId]);
+  }, [route.view, route.mode, route.ticketId, route.officialQuestion]);
 
   // Safari-style mobile auto-hide chrome on scroll down, show on scroll up (mobile only)
   useEffect(() => {
@@ -148,7 +162,7 @@ function StudyShell() {
   useEffect(() => {
     if (route.view === 'hub') return;
     const isReadingMode = route.mode === 'notes' || route.mode === 'theory';
-    if (!isReadingMode) return;
+    if (!isReadingMode || (route.view === 'calculus' && route.officialLegacySource && !route.officialQuestion)) return;
     const total = SUBJECT_MAP[route.view].total;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -226,7 +240,7 @@ function StudyShell() {
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="relative min-w-0"
           >
-            <StudyMainContent subject={subject} mode={route.mode} />
+            <StudyMainContent subject={subject} mode={route.mode} officialQuestion={route.officialQuestion} officialLegacySource={route.officialLegacySource} />
           </motion.div>
         </main>
       </div>
