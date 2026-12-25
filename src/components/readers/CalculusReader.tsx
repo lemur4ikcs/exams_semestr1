@@ -104,7 +104,7 @@ export function CalculusReader() {
             return (
               <div
                 key={`${ticket.id}-proof-${idx}`}
-                className="subject-card-backdrop rounded-2xl p-1.5 sm:p-2"
+                className="calc-proof-frame subject-card-backdrop rounded-2xl p-1.5 sm:p-2"
               >
                 <GlassAccordion
                   key={`${ticket.id}-acc-${idx}-${hideProofs ? 'closed' : 'open'}`}
@@ -125,7 +125,7 @@ export function CalculusReader() {
                             {steps.map((stepHtml, sIdx) => (
                               <li
                                 key={sIdx}
-                                className="flex items-start gap-2.5 rounded-xl bg-[var(--surface-sheet)]/85 p-3 ring-1 ring-[var(--border-hairline)]"
+                                className="calc-proof-step flex items-start gap-2.5 rounded-xl bg-[var(--surface-sheet)]/85 p-3 ring-1 ring-[var(--border-hairline)]"
                               >
                                 <span className="tabular mt-0.5 flex h-5 min-w-[22px] shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] px-1 text-xs font-bold text-[var(--accent-ink)]">
                                   {sIdx + 1}

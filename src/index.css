@@ -572,6 +572,52 @@ button,
   min-width: max-content;
 }
 
+/* Phone proofs: avoid stacking the sheet gutter, blue frame, tile padding,
+   card padding and a number column on every line of a long derivation. */
+@media (width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse) {
+  .calc-proof-frame {
+    margin-inline: -0.625rem;
+    padding-inline: 0.1875rem;
+  }
+
+  .calc-proof-frame [data-glass-accordion-item] {
+    padding-inline: 0.375rem;
+  }
+
+  .calc-proof-frame [data-glass-accordion-item] > h3 {
+    padding-inline: 0.25rem;
+  }
+
+  .calc-proof-step,
+  [data-calc-proof-exam] ol > li {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .calc-proof-step { padding-inline: 0.625rem; }
+
+  .calc-proof-trainer-step,
+  [data-calc-proof-exam] {
+    margin-inline: -0.5rem;
+  }
+
+  [data-calc-proof-exam] { padding-inline: 0.625rem; }
+
+  .calc-proof-step > .tabular,
+  [data-calc-proof-exam] ol > li > .tabular {
+    display: inline-flex;
+    margin-block: 0 0.25rem;
+  }
+
+  /* Display equations retain their own scroller. A rare oversized inline
+     expression remains reachable inside its step, without scrolling the page. */
+  .calc-proof-step .math-content,
+  [data-calc-proof-exam] ol .math-content {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+
 /* Safe-area spacing utilities */
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));

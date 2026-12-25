@@ -65,6 +65,8 @@ export type GlassLens = {
    * it in that frame. With the room named, the shadow ends where it did without it.
    */
   room?: { x: number; top: number }
+  /** Visible output rect in canvas-local CSS pixels; never clips the sampled backdrop. */
+  outputClip?: { left: number; top: number; right: number; bottom: number }
   /** CSS px per design unit (the shading is designed for a 120-unit-tall lens). */
   unit: number
   /** Body centre and half size. */
@@ -2566,7 +2568,7 @@ function createEngine(): GlassEngine | null {
     }
   }
   /** What a view's canvas shows now: its uniforms (empty = nothing usable) and its CSS box. */
-  const shown = new WeakMap<GlassView, { sent: number[]; box: string }>()
+  const shown = new WeakMap<GlassView, { sent: number[]; box: string; clip?: string }>()
 
   const views = new Set<GlassView>()
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -3519,7 +3521,11 @@ function createEngine(): GlassEngine | null {
       set(NEAR_PAIR[i], near![i * NEAR_VALUES + NEAR_VALUES - 2], near![i * NEAR_VALUES + NEAR_VALUES - 1])
     }
     // The same layers and the same uniforms as the frame on the canvas: nothing to draw.
-    if (fresh && on.sent.length === sent.length && sent.every((value, i) => value === on.sent[i])) return
+    const clip = m.outputClip
+    const clipKey = clip && [clip.left, clip.top, clip.right, clip.bottom].join(':')
+    const sameClip = on.clip === clipKey
+    on.clip = clipKey
+    if (sameClip && fresh && on.sent.length === sent.length && sent.every((value, i) => value === on.sent[i])) return
     on.sent = sent.slice()
     // The shared GL canvas only grows; each view is drawn into its bottom-left corner.
     if (glCanvas.width < devW || glCanvas.height < devH) {
@@ -3586,7 +3592,14 @@ function createEngine(): GlassEngine | null {
       drawing.frostPassHeld = 0
     }
     // Only where this frame is anything but empty (see `shownOf`): the rest of the canvas is cleared.
-    const only = shownOf(m, dpr, devW, devH, count, !!glow?.halo)
+    let only = shownOf(m, dpr, devW, devH, count, !!glow?.halo)
+    if (clip) {
+      const x = Math.max(only?.x ?? 0, Math.floor(clip.left * dpr))
+      const y = Math.max(only?.y ?? 0, Math.floor(clip.top * dpr))
+      const x1 = Math.min(only ? only.x + only.w : devW, Math.ceil(clip.right * dpr))
+      const y1 = Math.min(only ? only.y + only.h : devH, Math.ceil(clip.bottom * dpr))
+      if (x1 > x && y1 > y) only = { x, y, w: x1 - x, h: y1 - y }
+    }
     if (only) {
       gl.enable(gl.SCISSOR_TEST)
       gl.scissor(only.x, devH - only.y - only.h, only.w, only.h)

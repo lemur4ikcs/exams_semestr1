@@ -251,6 +251,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let holdEl: HTMLElement | null = null
   let triggerView: GlassView | null = null
   let panelView: GlassView | null = null
+  let viewportList = false
 
   const open: Spring = { x: 0, v: 0 }
   const bridge: Spring = { x: 0, v: 0 }
@@ -400,6 +401,15 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     } else {
       out = Math.max(0, out - dt / LIST_OUT)
       if (!out) reveal = 0
+    }
+    // A fullscreen reader list reveals as one group, not as staggered menu items.
+    // The identical opacity belongs on its carrier: don't inherit per-frame
+    // custom properties through every ticket, title and status badge.
+    if (viewportList && morphs) {
+      const list = listOf()
+      const opacity = out.toFixed(3)
+      if (list && list.style.opacity !== opacity) list.style.opacity = opacity
+      return false
     }
     // Written only when a value changes: each write restyles the whole list.
     const st = content.style
@@ -1544,6 +1554,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     engine = e
     content = el
+    viewportList = el.hasAttribute('data-glass-viewport-list')
     itemsCache = null
     itemsObserver = new MutationObserver(() => { itemsCache = null })
     itemsObserver.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['role', 'data-glass-item'] })
@@ -1616,8 +1627,15 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // While the two canvases draw one shape, this one takes the control's light of a press
         // (LIGHT) rather than none of its own: lit on one side of the seam only, the control's box showed as a lighter square.
         const lightOf = !s.parted && !s.morph && triggerView ? triggerView : undefined
+        // The large, fixed-position TOC has a motion/shadow canvas extending
+        // outside the layout viewport. Keep its full source texture (including
+        // offscreen texels used by refraction); only its *final* shaded output
+        // can be clipped. The extra pixels protect the filtered page edge.
+        const outputClip = viewportList && (window.visualViewport?.scale ?? 1) === 1
+          ? { left: -L - 2, top: -T - 2, right: innerWidth - L + 2, bottom: innerHeight - T + 2 }
+          : undefined
         if (s.grow) return { ...lensFor(box, s, page, dirty, s.card), ...single(s, box), reflection: s.parted ? undefined : mirrorOf(box, a.height), lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
-        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), ...alone, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
+        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), outputClip, ...alone, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
       },
       drawn: () => {
         if (panelDrawn) return
@@ -1625,6 +1643,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         if (triggerView) triggerView.dirty = true
       },
       lost: () => {
+        if (viewportList) listOf()?.style.removeProperty('opacity')
         el.dataset.glassOff = ''
       },
     }
@@ -1689,6 +1708,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       clearTimeout(page.timer)
       panelPage = null
       panelDrawn = false
+      if (viewportList) listOf()?.style.removeProperty('opacity')
+      viewportList = false
       itemsObserver?.disconnect()
       itemsObserver = null
       itemsCache = null

@@ -118,6 +118,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         <span className="tabular">№{route.ticketId}</span>
       </GlassPopoverTrigger>
       <GlassPopoverContent
+        data-glass-viewport-list=""
         over="edge"
         side="bottom"
         align="center"

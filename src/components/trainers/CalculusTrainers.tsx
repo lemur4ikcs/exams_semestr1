@@ -548,7 +548,7 @@ export function CalculusTrainers() {
                       {activeProof.steps.slice(0, visibleSteps).map((stepHtml, sIdx) => (
                         <div
                           key={sIdx}
-                          className="flex items-start gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/65 p-3.5"
+                          className="calc-proof-step calc-proof-trainer-step flex items-start gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/65 p-3.5"
                         >
                           <span className="tabular mt-0.5 flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-[var(--on-accent)]">
                             {sIdx + 1}
@@ -652,7 +652,7 @@ export function CalculusTrainers() {
                         </div>
 
                         {activeCard.proof && activeCard.proof.steps.length > 0 && (
-                          <div className="subject-card-backdrop rounded-2xl p-1.5">
+                          <div className="calc-proof-frame subject-card-backdrop rounded-2xl p-1.5">
                             <GlassAccordion variant="tiles" collapsible>
                               <GlassAccordionItem value="card-proof">
                                 <GlassAccordionTrigger>
@@ -665,7 +665,7 @@ export function CalculusTrainers() {
                                     {activeCard.proof.steps.map((s, i) => (
                                       <li
                                         key={i}
-                                        className="flex items-start gap-2 rounded-xl bg-[var(--surface-sheet)]/85 p-2.5"
+                                        className="calc-proof-step flex items-start gap-2 rounded-xl bg-[var(--surface-sheet)]/85 p-2.5"
                                       >
                                         <span className="tabular text-xs font-bold text-[var(--accent-ink)]">
                                           {i + 1}.
@@ -847,6 +847,7 @@ export function CalculusTrainers() {
                   return (
                     <div
                       key={idx}
+                      data-calc-proof-exam={block.type === 'proof' || undefined}
                       className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/60 p-3.5 sm:p-4"
                     >
                       <div className="flex items-center justify-between gap-3">
