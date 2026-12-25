@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { File02Icon } from '@hugeicons/core-free-icons';
+import editorialData from '@/data/calculus-editorial-additions.json';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import {
   GlassAccordion,
@@ -10,29 +13,69 @@ import { MathHtml } from '@/components/MathHtml';
 import questions from '@/data/calculus-exam-questions.json';
 import { useChooseStudySubject } from '@/store/useStudyStore';
 
+type EditorialEntry = { id: number; html: string };
+// Official question ID, never the number of the historical source ticket.
+export const editorialById = new Map((editorialData as EditorialEntry[]).map(entry => [entry.id, entry.html]));
+
+export function EditorialAddition({ id, hideProofs = false }: { id: number; hideProofs?: boolean }) {
+  const html = editorialById.get(id);
+  // Only process authored marks. Everything else, including theorem hypotheses,
+  // remains visible when the learner hides proofs.
+  const markup = useMemo(() => {
+    if (!html || !html.includes('data-editorial-proof')) return html;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    for (const proof of template.content.querySelectorAll('[data-editorial-proof]')) {
+      const details = document.createElement('details');
+      details.open = !hideProofs;
+      const title = document.createElement('summary');
+      const firstLabel = proof.querySelector(':scope > p:first-child > strong:first-child');
+      if (firstLabel?.textContent?.startsWith('Доказательство')) {
+        title.textContent = firstLabel.textContent.replace(/\.$/, '');
+        firstLabel.remove();
+      } else {
+        title.textContent = 'Доказательство';
+      }
+      title.className = 'cursor-pointer py-2 font-semibold';
+      details.append(title);
+      proof.replaceWith(details);
+      details.append(proof);
+    }
+    return template.innerHTML;
+  }, [html, hideProofs]);
+  if (!markup) return null;
+  return <section aria-label="Дописано вне лекций" className="supplemented-block min-w-0">
+    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border-strong)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
+      <HugeiconsIcon icon={File02Icon} size={13} /><span>Дописано вне лекций</span>
+    </span>
+    <MathHtml html={markup} />
+  </section>;
+}
+
+const editorial = questions.filter(question => editorialById.has(question.id));
 const additions = questions.filter(question => question.supplements.length > 0);
 const incomplete = questions.filter(question => question.status === 'partial' && question.missing.trim());
 const categories = [
-  { value: 'additions', label: `Дополнения · ${additions.length}` },
-  { value: 'gaps', label: `Пробелы · ${incomplete.length}` },
+  { value: 'editorial', label: `Вне лекций · ${editorial.length}` },
+  { value: 'additions', label: `Из лекций · ${additions.length}` },
+  ...(incomplete.length ? [{ value: 'gaps' as const, label: `Пробелы · ${incomplete.length}` }] : []),
 ] as const;
 
 export default function CalculusOfficialNotes() {
   const { navigateSubject } = useChooseStudySubject();
-  const [category, setCategory] = useState<'additions' | 'gaps'>('additions');
+  const [category, setCategory] = useState<'editorial' | 'additions' | 'gaps'>(editorial.length ? 'editorial' : 'additions');
   const gaps = category === 'gaps';
-  const items = gaps ? incomplete : additions;
+  const items = gaps ? incomplete : category === 'editorial' ? editorial : additions;
 
   return (
     <section className="mx-auto w-full max-w-[1240px] space-y-5">
       <header className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-7">
         <h1 className="type-title text-[21px] font-semibold text-[var(--ink-primary)] sm:text-[27px]">
-          Дополнения и пробелы
+          Дополнения к вопросам
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-          К <strong>{additions.length}</strong> вопросам добавлены фрагменты из лекций А. П. Горячева.
-          Ещё у <strong>{incomplete.length}</strong> из {questions.length} вопросов отмечено, какого материала не хватает.
-          Один вопрос может быть в обоих списках.
+          «Вне лекций» содержит самостоятельно составленные пояснения и доказательства, а не цитаты преподавателя.
+          В разделе «Из лекций» собраны фрагменты из лекций А. П. Горячева с указанием страниц.
         </p>
         <div className="apple-scroll mt-4 overflow-x-auto pb-1">
           <GlassTabs aria-label="Материалы по матанализу" size="sm" value={category}
@@ -61,7 +104,7 @@ export default function CalculusOfficialNotes() {
                         {question.missing}
                       </p>
                     </>
-                  ) : question.supplements.map((excerpt, index) => (
+                  ) : category === 'editorial' ? <EditorialAddition id={question.id} /> : question.supplements.map((excerpt, index) => (
                     <section key={index} className="space-y-1">
                       <h2 className="text-xs font-semibold text-[var(--ink-secondary)]">
                         Лекции Горячева, стр. {excerpt.pages.join(', ')}

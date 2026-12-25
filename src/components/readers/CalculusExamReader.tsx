@@ -8,6 +8,7 @@ import {
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
+import { editorialById, EditorialAddition } from './CalculusOfficialNotes';
 import { TicketPager } from '@/components/TicketPager';
 import questions from '@/data/calculus-exam-questions.json';
 import { CALCULUS_DATA } from '@/lib/datasets';
@@ -28,9 +29,30 @@ const sheet = 'mx-auto w-full max-w-[1240px] overflow-x-clip rounded-[20px] bord
 const heading = 'type-title mt-3 text-[21px] font-semibold text-[var(--ink-primary)] sm:text-[27px]';
 const note = 'mt-4 rounded-xl border border-dashed border-[var(--border-strong)] px-3.5 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]';
 
-function SourceBlocks({ blocks, hideProofs }: { blocks: CalculusBlock[]; hideProofs: boolean }) {
+// These historical sources contain a reversed verbal gloss next to the correct
+// big-O inequality. Keep the archived JSON intact and flag the edited wording.
+function correctOrderGloss(html: string) {
+  return html.replace('не меньший порядок роста (не больший порядок малости)', 'не больший порядок роста (не меньший порядок малости)');
+}
+
+function correctTriangleBound(html: string, sourceId: number) {
+  if (sourceId !== 62 && sourceId !== 63) return html;
+  const left = String.raw`- K\right)\right| < \left|\frac{f(x_0) - K g(x_0)}{g(x)}`;
+  return html.replace(left, () => left.replace(' < ', String.raw` \le `));
+}
+
+function EditedLabel({reason}: {reason: string}) {
+  return <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border-strong)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
+    <HugeiconsIcon icon={File02Icon} size={13} />Дописано вне лекций · {reason}
+  </span>;
+}
+
+function SourceBlocks({ blocks, hideProofs, sourceId }: { blocks: CalculusBlock[]; hideProofs: boolean; sourceId: number }) {
+  // The archival infinity/infinity argument is replaced by the proof in the
+  // marked answer. Do not present an invalid reciprocal-derivative shortcut.
+  const visible = sourceId === 63 || sourceId === 65 ? blocks.filter(b => b.type !== 'proof') : blocks;
   return <div className="divide-y divide-[var(--border-hairline)]">
-    {blocks.map((b, i) => <section key={i} className={cn('min-w-0 py-5 first:pt-0 last:pb-0',
+    {visible.map((b, i) => <section key={i} className={cn('min-w-0 py-5 first:pt-0 last:pb-0',
       theoremTypes.has(b.type) && 'border-l-2 border-l-[var(--accent)] pl-3.5 sm:pl-4')}>
       {b.type === 'proof' ? (
         <div className="calc-proof-frame subject-card-backdrop rounded-2xl p-1.5 sm:p-2">
@@ -41,7 +63,10 @@ function SourceBlocks({ blocks, hideProofs }: { blocks: CalculusBlock[]; hidePro
                 {b.steps?.length ? <ol className="list-none space-y-2.5 pl-0 pt-1">
                   {b.steps.map((html, s) => <li key={s} className="calc-proof-step flex items-start gap-2.5 rounded-xl bg-[var(--surface-sheet)]/85 p-3 ring-1 ring-[var(--border-hairline)]">
                     <span className="tabular mt-0.5 flex h-5 min-w-[22px] shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] px-1 text-xs font-bold text-[var(--accent-ink)]">{s + 1}</span>
-                    <div className="min-w-0 flex-1"><MathHtml html={html} /></div>
+                    <div className="min-w-0 flex-1">
+                      {correctTriangleBound(html, sourceId) !== html && <EditedLabel reason="уточнён знак неравенства" />}
+                      <MathHtml html={correctTriangleBound(html, sourceId)} />
+                    </div>
                   </li>)}
                 </ol> : b.html && <MathHtml html={b.html} className="pt-1" />}
               </GlassAccordionContent>
@@ -50,7 +75,10 @@ function SourceBlocks({ blocks, hideProofs }: { blocks: CalculusBlock[]; hidePro
         </div>
       ) : <>
         {b.label && <h3 className={cn('mb-2 text-xs font-semibold', theoremTypes.has(b.type) ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]')}>{b.label}</h3>}
-        {b.html && <MathHtml html={b.html} />}
+        {b.html && <>
+          {correctOrderGloss(b.html) !== b.html && <EditedLabel reason="уточнена словесная формулировка" />}
+          <MathHtml html={correctOrderGloss(b.html)} />
+        </>}
       </>}
     </section>)}
   </div>;
@@ -62,7 +90,7 @@ function RelatedMaterial({ id, hideProofs }: { id: number; hideProofs: boolean }
   if (!t) return null;
   return <details onToggle={event => setOpen(event.currentTarget.open)} className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-3.5">
     <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Связанный материал: {t.title.replace(/^\s*\d+[.)]\s*/, '')}</summary>
-    {open && <div className="pb-4"><SourceBlocks blocks={t.blocks} hideProofs={hideProofs}/></div>}
+    {open && <div className="pb-4"><SourceBlocks blocks={t.blocks} sourceId={t.id} hideProofs={hideProofs}/></div>}
   </details>;
 }
 
@@ -76,14 +104,21 @@ export function OfficialAnswer({ questionId, hideProofs = false, includeGap = tr
   const primary = sourceTickets.get(q.oldTickets[0]);
   const indices = directionBlocks[q.id];
   const blocks = primary?.blocks.filter((_, i) => !indices || indices.includes(i)) ?? [];
-  return <div key={q.id} className="mt-5 min-w-0 space-y-5">
-    {includeGap && q.missing && <Gap text={q.missing} />}
-    <SourceBlocks blocks={blocks} hideProofs={hideProofs} />
+  const hasEditorial = editorialById.has(q.id);
+  const archive = <>
+    {primary && <SourceBlocks blocks={blocks} sourceId={primary.id} hideProofs={hideProofs} />}
     {q.supplements.map((excerpt, i) => <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-5">
       <h3 className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">Дополнение из лекций Горячева · стр. {excerpt.pages.join(', ')}</h3>
       <MathHtml html={excerpt.html} />
     </section>)}
     {q.oldTickets.slice(1).map(id => <RelatedMaterial key={id} id={id} hideProofs={hideProofs} />)}
+  </>;
+  return <div key={q.id} className="mt-5 min-w-0 space-y-5">
+    {includeGap && q.missing && <Gap text={q.missing} />}
+    {hasEditorial && <EditorialAddition id={q.id} hideProofs={hideProofs} />}
+    {hasEditorial && q.id !== 1 && q.id !== 64
+      ? <ArchiveMaterial key={q.id}>{archive}</ArchiveMaterial>
+      : archive}
     {(q.notes || q.lecturePages.length > 0) && <details className="rounded-xl border border-[var(--border-hairline)] px-3.5">
       <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Примечание об источниках</summary>
       <div className="space-y-2 pb-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
@@ -92,6 +127,15 @@ export function OfficialAnswer({ questionId, hideProofs = false, includeGap = tr
       </div>
     </details>}
   </div>;
+}
+
+function ArchiveMaterial({children}: {children: React.ReactNode}) {
+  const [open, setOpen] = useState(false);
+  return <details className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-3.5"
+    onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Материал конспекта</summary>
+    {open && <div className="min-w-0 space-y-5 pb-4">{children}</div>}
+  </details>;
 }
 
 function Gap({text}: {text: string}) {
@@ -148,6 +192,12 @@ export default function CalculusExamReader({ questionId, legacySource, recall = 
       </div>
       <h1 className={heading}>{q.title}</h1>
       {q.missing && <Gap text={q.missing} />}
+      {editorialById.has(q.id) && <aside role="note" className={note}>
+        <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+          <HugeiconsIcon icon={File02Icon} size={14} /><span>Дописано вне лекций</span>
+        </div>
+        <p className="m-0">Пунктиром отмечена самостоятельно написанная часть ответа. Это не цитата из лекций А. П. Горячева.</p>
+      </aside>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <GlassButton size="md" material="tinted" className={status === 'known' ? 'bg-[#1f7a36] text-white' : 'bg-[#0071e3] text-white'}
