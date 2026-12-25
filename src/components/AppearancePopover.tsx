@@ -75,13 +75,13 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
       resetGeometryProgress();
       toast.success('Прогресс по аналитической геометрии сброшен');
     } else if (route.view === 'calculus') {
-      resetCalculusProgress();
-      toast.success('Прогресс по матанализу сброшен');
+      if (resetCalculusProgress()) toast.success('На этом устройстве отметки по матану сброшены');
+      else toast.error('Не удалось сбросить отметки по матану в этом браузере');
     } else {
       resetPhysicsProgress();
       resetGeometryProgress();
-      resetCalculusProgress();
-      toast.success('Прогресс по всем предметам сброшен');
+      if (resetCalculusProgress()) toast.success('Прогресс по всем предметам сброшен');
+      else toast.error('Отметки по матану сбросить не удалось');
     }
     resetDialog.close({ returnValue: 'done' });
   };

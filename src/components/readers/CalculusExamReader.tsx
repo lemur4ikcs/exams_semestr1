@@ -1,8 +1,10 @@
+import { AppearancePopover } from '@/components/AppearancePopover';
 import { useEffect, useRef, useState } from 'react';
 import { MathHtml } from '@/components/MathHtml';
 import questionsJson from '@/data/calculus-exam-questions.json';
 import { CALCULUS_DATA } from '@/lib/datasets';
-import { readOfficialRatings, writeOfficialRatings, pickOfficialRecall, type OfficialRating } from '@/lib/calculusOfficialProgress';
+import { readOfficialRatings, writeOfficialRatings, pickOfficialRecall, OFFICIAL_RATINGS_KEY, OFFICIAL_RATINGS_CHANGED, type OfficialRating } from '@/lib/calculusOfficialProgress';
+import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
 import CalculusExamRecall from './CalculusExamRecall';
 
 type Question = {
@@ -33,21 +35,19 @@ function Coverage({ partial }: { partial: boolean }) {
   return <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)]">{partial ? 'Есть пробелы' : 'Материал найден'}</span>;
 }
 
-// Use the original blocks and proof steps verbatim; expand them only on request
-// so large tickets do not parse hidden KaTeX or consume the phone's frame budget.
-function OldTicket({ id, primary, blockIndices }: { id: number; primary: boolean; blockIndices?: readonly number[] }) {
-  const [open, setOpen] = useState(false);
+// Keep original blocks and proof steps intact. Related sources stay collapsed.
+function SourceExcerpt({ id, primary, blockIndices }: { id: number; primary: boolean; blockIndices?: readonly number[] }) {
+  const [open, setOpen] = useState(primary);
   const ticket = byLegacyId.get(id);
   if (!ticket) return null;
   const title = ticket.title.replace(/^\s*\d+[.)]\s*/, '');
-  return <details onToggle={event => setOpen(event.currentTarget.open)}
+  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)}
     className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-2.5 sm:px-4">
     <summary className="cursor-pointer py-3 leading-relaxed">
-      <span className="font-semibold">{blockIndices ? 'Фрагмент по вопросу' : primary ? 'Основной источник (билет целиком)' : 'Связанный источник (билет целиком)'} · Билет №{id}</span>
+      <span className="font-semibold">{blockIndices ? 'Фрагмент по вопросу' : primary ? 'Основной материал' : 'Связанный материал'}</span>
       <span className="mt-1 block pl-1 text-sm text-[var(--ink-secondary)]">{title}</span>
     </summary>
     {open && <div className="space-y-4 pb-4">
-      <a href={'#/calculus/' + id} className={textLink + ' text-sm'}>Открыть исходный билет №{id}</a>
       {ticket.blocks.filter((_, i) => !blockIndices || blockIndices.includes(i)).map((block, i) => <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-3">
         {block.label && <h3 className="mb-2 text-sm font-semibold text-[var(--accent-ink)]">{block.label}</h3>}
         {block.type === 'proof' && block.steps?.length
@@ -58,10 +58,9 @@ function OldTicket({ id, primary, blockIndices }: { id: number; primary: boolean
   </details>;
 }
 
-export default function CalculusExamReader({ questionId, legacyTicketId, recall = false }: { questionId?: number; legacyTicketId: number; recall?: boolean }) {
-  const back = '?from=' + legacyTicketId;
-  const base = '#/calculus/exam' + back;
-  const url = (id: number, practice = false) => '#/calculus/exam/' + id + back + (practice ? '&recall=1' : '');
+export default function CalculusExamReader({ questionId, legacySource, recall = false }: { questionId?: number; legacySource?: number; recall?: boolean }) {
+  const base = officialCalculusUrl(undefined, recall, legacySource);
+  const url = (id: number, practice = false) => officialCalculusUrl(id, practice, legacySource);
   const [ratings, setRatings] = useState(readOfficialRatings);
   const [saveError, setSaveError] = useState(false);
   const [onlyRepeat, setOnlyRepeat] = useState(false);
@@ -75,6 +74,7 @@ export default function CalculusExamReader({ questionId, legacyTicketId, recall 
   const question = questions[index];
   const needle = normalize(query).replace(/^№\s*/, '');
   const filtered = questions.filter(q =>
+    (legacySource === undefined || q.oldTickets[0] === legacySource) &&
     (!onlyPartial || q.status === 'partial') &&
     (!onlyRepeat || ratings[q.id] === 'repeat') &&
     (!needle || (/^\d+$/.test(needle) ? q.id === Number(needle) : normalize(q.title).includes(needle))),
@@ -100,15 +100,33 @@ export default function CalculusExamReader({ questionId, legacyTicketId, recall 
     const pane = scroller.current;
     if (pane) pane.scrollTop = questionId === undefined ? listY.current : 0;
     heading.current?.focus({ preventScroll: true });
-  }, [questionId, recall]);
+  }, [questionId, recall, legacySource]);
+
+  useEffect(() => {
+    const refresh = () => setRatings(readOfficialRatings());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === OFFICIAL_RATINGS_KEY || event.key === null) refresh();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
+    };
+  }, []);
 
   return (
     <div ref={scroller} onScroll={e => { if (questionId === undefined) listY.current = e.currentTarget.scrollTop; }}
       className="apple-ambient-bg apple-scroll h-dvh overflow-y-auto overscroll-contain text-[var(--ink-primary)]">
       <main className="mx-auto w-full max-w-[920px] px-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-[calc(.6rem+env(safe-area-inset-top,0px))] sm:px-5 sm:pt-4">
         <nav aria-label="Навигация по вопросам" className="mb-2 flex flex-wrap items-center gap-x-5 px-2 text-sm sm:mb-4">
-          <a className={textLink} href={questionId === undefined ? '#/calculus/' + legacyTicketId : base}>{questionId === undefined ? '← К теории' : '← Все вопросы'}</a>
-          <a className={textLink} href="#/">На главную</a>
+          <a className={textLink} href="#/">← На главную</a>
+          {questionId !== undefined && <a className={textLink} href={base}>К списку вопросов</a>}
+          <span className="flex flex-wrap gap-x-4">
+            <a className={textLink} aria-current={!recall ? 'page' : undefined} href={officialCalculusUrl(questionId, false, legacySource)}>Теория</a>
+            <a className={textLink} aria-current={recall ? 'page' : undefined} href={officialCalculusUrl(questionId, true, legacySource)}>Самопроверка</a>
+          </span>
+          <AppearancePopover className="ml-auto" />
         </nav>
 
         {saveError && <p role="status" className={'mb-2 ' + small}>Не удалось сохранить отметки в браузере. Они действуют только пока открыт этот раздел.</p>}
@@ -116,7 +134,11 @@ export default function CalculusExamReader({ questionId, legacyTicketId, recall 
           <section className={sheet}>
             <p className={small}>Математический анализ · Первый семестр</p>
             <h1 tabIndex={-1} ref={heading} className="type-title mt-2 text-2xl font-semibold sm:text-3xl">{questions.length} вопросов экзамена</h1>
-            <p className={'mt-2 ' + small}>Вопросы идут по экзаменационному списку. Внутри каждого указаны соответствующие старые билеты, дополнения из лекций и то, чего не удалось найти.</p>
+            <p className={'mt-2 ' + small}>Единый список в экзаменационном порядке. Теория собрана из конспекта и лекций Горячева; где материала не хватает, это отмечено.</p>
+            {legacySource !== undefined && <aside className="mt-4 rounded-xl border border-[var(--border-hairline)] p-3">
+              <p className={small}>Эта старая ссылка относится к нескольким официальным вопросам.</p>
+              <a className={textLink + ' text-sm'} href={officialCalculusUrl(undefined, recall)}>Показать все 95 вопросов</a>
+            </aside>}
             <div className="mt-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3.5">
               <h2 className="font-semibold">Самопроверка</h2>
               <p className={'mt-1 ' + small}>Ответь вслух, открой материал и отметь, что ещё нужно повторить.</p>
@@ -142,7 +164,7 @@ export default function CalculusExamReader({ questionId, legacyTicketId, recall 
             <p role="status" className={'mb-2 ' + small}>Найдено: {filtered.length} из {questions.length}</p>
             {filtered.length ? <ol className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
               {filtered.map(q => <li key={q.id}>
-                <a href={url(q.id)} className="flex items-start gap-3 rounded-lg px-1 py-3 hover:bg-[var(--surface-subtle)]">
+                <a href={url(q.id, recall)} onClick={() => { if (recall) practiceQueue.current = filtered.map(item => item.id); }} className="flex items-start gap-3 rounded-lg px-1 py-3 hover:bg-[var(--surface-subtle)]">
                   <span className="tabular min-w-8 shrink-0 rounded-lg bg-[var(--accent-soft)] p-1 text-center text-sm font-semibold text-[var(--accent-ink)]">{q.id}</span>
                   <span className="min-w-0 flex-1 text-sm leading-relaxed sm:text-base">{q.title}{ratings[q.id] && <span className="ml-2 inline-block text-xs font-medium text-[var(--accent-ink)]">{ratings[q.id] === 'known' ? 'Знаю' : 'Повторить'}</span>}{q.status === 'partial' && <span className="ml-1 inline-block"><Coverage partial /></span>}</span>
                 </a>
@@ -182,11 +204,11 @@ export default function CalculusExamReader({ questionId, legacyTicketId, recall 
 function OfficialAnswer({ question }: { question: Question }) {
   return <>
             {question.lecturePages.length > 0 && <p className={small}>Лекции Горячева, страницы PDF: {question.lecturePages.join(', ')}</p>}
-            {question.notes && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed">{question.notes}</p>}
+
             {question.oldTickets.length > 0 && <section className="mt-6">
-              <h2 className="text-lg font-semibold">Материал в прежних билетах</h2>
+              <h2 className="text-lg font-semibold">Теория по вопросу</h2>
               <div className="mt-2 space-y-2">
-                {question.oldTickets.map((id, i) => <OldTicket key={question.id + ':' + id} id={id} primary={i === 0} blockIndices={i === 0 ? directionBlocks[question.id] : undefined} />)}
+                {question.oldTickets.map((id, i) => <SourceExcerpt key={question.id + ':' + id} id={id} primary={i === 0} blockIndices={i === 0 ? directionBlocks[question.id] : undefined} />)}
               </div>
             </section>}
             {question.supplements.length > 0 && <section className="mt-6">
@@ -196,6 +218,10 @@ function OfficialAnswer({ question }: { question: Question }) {
                 <MathHtml html={excerpt.html} zoomableDiagrams={false} />
               </section>)}
             </section>}
+            {question.notes && <details className="mt-5 rounded-xl border border-[var(--border-hairline)] px-3">
+              <summary className="cursor-pointer py-3 text-sm font-semibold">Примечание об источниках</summary>
+              <p className="whitespace-pre-line pb-3 text-sm leading-relaxed">{question.notes}</p>
+            </details>}
             {question.missing && <aside aria-label="Пробел в материалах" className="mt-5 rounded-xl border border-dashed border-[var(--border-strong)] p-3.5">
               <h2 className="font-semibold">Чего не хватает</h2><p className={'mt-1 whitespace-pre-line ' + small}>{question.missing}</p>
             </aside>}

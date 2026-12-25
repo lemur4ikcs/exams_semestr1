@@ -7,12 +7,10 @@ import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
 import { SvgLightbox } from '@/components/SvgLightbox';
 import { TicketListPanel } from '@/components/TicketListPanel';
-import { CalculusReader } from '@/components/readers/CalculusReader';
 import { GeometryGapsView } from '@/components/readers/GeometryGapsView';
 import { GeometryReader } from '@/components/readers/GeometryReader';
 import { PhysicsLogView } from '@/components/readers/PhysicsLogView';
 import { PhysicsReader } from '@/components/readers/PhysicsReader';
-import { CalculusTrainers } from '@/components/trainers/CalculusTrainers';
 import { GeometryTrainer } from '@/components/trainers/GeometryTrainer';
 import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
@@ -57,8 +55,7 @@ const StudyMainContent = memo(function StudyMainContent({
     if (mode === 'gaps') return <GeometryGapsView />;
     return <GeometryReader />;
   }
-  if (mode === 'trainers') return <CalculusTrainers />;
-  return <CalculusReader />;
+  return null;
 });
 
 class AppErrorBoundary extends Component<
@@ -182,10 +179,10 @@ function StudyShell() {
     };
   }, [route.view]);
 
-  if (route.view === 'calculus' && route.mode === 'exam') {
+  if (route.view === 'calculus') {
     return (
       <Suspense fallback={<p role="status" className="p-6">Открываем вопросы экзамена…</p>}>
-        <CalculusExamReader questionId={route.officialQuestion} legacyTicketId={route.ticketId} recall={route.officialRecall} />
+        <CalculusExamReader questionId={route.officialQuestion} legacySource={route.officialLegacySource} recall={route.officialRecall} />
       </Suspense>
     );
   }

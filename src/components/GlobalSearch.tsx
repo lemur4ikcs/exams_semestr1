@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Atom01Icon, Compass01Icon, FunctionIcon } from '@hugeicons/core-free-icons';
 import { GlassSearch, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
-import { CALCULUS_DATA, GEOMETRY_DATA, PHYSICS_DATA } from '@/lib/datasets';
+import { GEOMETRY_DATA, PHYSICS_DATA } from '@/lib/datasets';
+import officialQuestions from '@/data/calculus-exam-questions.json';
 import { useChooseStudySubject } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 import { cn } from '@/lib/utils';
@@ -50,11 +51,11 @@ export function GlobalSearch({
         value: 'calculus',
         label: 'Матан',
         icon: <HugeiconsIcon icon={FunctionIcon} />,
-        items: CALCULUS_DATA.tickets.map((t) => ({
-          value: String(t.id),
-          label: t.title,
-          description: `Матанализ · ${t.pages}`,
-          keywords: [String(t.id), 'матан', 'матанализ'],
+        items: officialQuestions.map((q) => ({
+          value: String(q.id),
+          label: `№${q.id}. ${q.title}`,
+          description: `Матанализ · экзаменационный вопрос · стр. ${q.page}`,
+          keywords: [String(q.id), `матан ${q.id}`, `матанализ ${q.id}`, `вопрос ${q.id}`, 'математический анализ'],
         })),
       },
     ],
@@ -63,7 +64,7 @@ export function GlobalSearch({
 
   return (
     <GlassSearch
-      label="Сквозной поиск по всем 208 билетам"
+      label={`Сквозной поиск по всем предметам: ${layers.reduce((n, layer) => n + (layer.items?.length ?? 0), 0)} билетов и вопросов`}
       placeholder={placeholder}
       layers={layers}
       tint={0.88}
@@ -76,7 +77,11 @@ export function GlobalSearch({
         const subject = layer.value as SubjectId;
         const ticketId = Number(item.value);
         if (Number.isFinite(ticketId)) {
-          navigateSubject(subject, ticketId);
+          if (subject === 'calculus') {
+            window.location.hash = `#/calculus/exam/${ticketId}`;
+          } else {
+            navigateSubject(subject, ticketId);
+          }
           onSelectComplete?.();
         }
       }}

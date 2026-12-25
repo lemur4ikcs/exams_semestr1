@@ -13,7 +13,6 @@ import { GlassButton, GlassCard } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import {
-  CALCULUS_DATA,
   PHYSICS_DATA,
   SUBJECTS,
 } from '@/lib/datasets';
@@ -74,12 +73,21 @@ export function HomeHub() {
   const {
     navigateSubject,
     subjectProgress,
+    reviewItems,
     totalDone,
     totalCount,
-    reviewItems,
     physicsFormulasDone,
-    calculus,
+    officialRatings,
   } = useStudy();
+
+  const repeatCount = Object.values(officialRatings).filter(rating => rating === 'repeat').length;
+  const openSubject = (id: SubjectId, mode: string) => {
+    if (id === 'calculus') {
+      window.location.hash = mode === 'trainers' ? '#/calculus/exam?recall=1' : '#/calculus/exam';
+    } else {
+      navigateSubject(id, undefined, mode);
+    }
+  };
 
   const totalPct = Math.round((totalDone / totalCount) * 100);
   const remainingTotal = Math.max(0, totalCount - totalDone);
@@ -98,7 +106,7 @@ export function HomeHub() {
                 Экзамены, первый семестр
               </h1>
               <p className="truncate text-xs text-[var(--ink-secondary)]">
-                208 билетов и вопросов по трём предметам
+                {totalCount} билетов и вопросов по трём предметам
               </p>
             </div>
           </div>
@@ -159,11 +167,11 @@ export function HomeHub() {
                     role="button"
                     tabIndex={0}
                     aria-label={`${subj.title}: открыть теорию`}
-                    onClick={() => navigateSubject(subj.id, undefined, subj.defaultMode)}
+                    onClick={() => openSubject(subj.id, subj.defaultMode)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
-                        navigateSubject(subj.id, undefined, subj.defaultMode);
+                        openSubject(subj.id, subj.defaultMode);
                       }
                     }}
                     className="apple-press group cursor-pointer rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0058bd] sm:rounded-[22px]"
@@ -180,7 +188,7 @@ export function HomeHub() {
                                 {subj.title}
                               </h3>
                               <p className="truncate text-[11.5px] leading-tight text-white/85">
-                                {subj.lecturer} · {subj.countLabel}
+                                {subj.id === 'calculus' ? subj.countLabel + ' · ' + subj.lecturer : subj.lecturer + ' · ' + subj.countLabel}
                               </p>
                             </div>
                             <span className="tabular shrink-0 rounded-full bg-white/18 px-2 py-0.5 text-xs font-semibold text-white">
@@ -210,7 +218,7 @@ export function HomeHub() {
                             icon={<HugeiconsIcon icon={FlashIcon} />}
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigateSubject(subj.id, undefined, trainerMode);
+                              openSubject(subj.id, trainerMode);
                             }}
                           >
                             Тренажёр
@@ -222,11 +230,6 @@ export function HomeHub() {
                 );
               })}
             </div>
-            <a href="#/calculus/exam"
-              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/30 bg-white/15 px-3 text-sm font-semibold text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-              Матанализ: 95 вопросов экзамена
-              <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" />
-            </a>
           </div>
         </section>
 
@@ -297,19 +300,18 @@ export function HomeHub() {
               </div>
               <div className="rounded-xl bg-[var(--surface-subtle)]/65 px-2.5 py-2.5 sm:px-3">
                 <div className="tabular text-sm font-bold text-[var(--ink-primary)] sm:text-base">
-                  {calculus.completedCloze.length} / {CALCULUS_DATA.clozeItems.length}
+                  {subjectProgress.calculus.done} / {subjectProgress.calculus.total}
                 </div>
                 <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  Пропуски
+                  Матан: знаю
                 </div>
               </div>
               <div className="rounded-xl bg-[var(--surface-subtle)]/65 px-2.5 py-2.5 sm:px-3">
                 <div className="tabular text-sm font-bold text-[var(--ink-primary)] sm:text-base">
-                  {calculus.solvedProofs.length} / {CALCULUS_DATA.proofItems.length}
+                  {repeatCount}
                 </div>
                 <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  <span className="sm:hidden">Док-ва</span>
-                  <span className="hidden sm:inline">Доказательства</span>
+                  Матан: повторить
                 </div>
               </div>
             </div>
@@ -358,7 +360,7 @@ export function HomeHub() {
                   </GlassButton>
                   <GlassButton
                     size="md"
-                    onClick={() => navigateSubject('calculus', undefined, 'trainers')}
+                    onClick={() => openSubject('calculus', 'trainers')}
                   >
                     Тренажёр матана
                   </GlassButton>
@@ -370,9 +372,7 @@ export function HomeHub() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() =>
-                      navigateSubject(item.subject, item.ticketId, item.targetMode)
-                    }
+                    onClick={() => navigateSubject(item.subject, item.ticketId, item.targetMode)}
                     className="apple-press flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/65 px-3.5 py-2.5 text-left transition-colors hover:border-[var(--accent-border)]"
                   >
                     <div className="min-w-0 flex-1">

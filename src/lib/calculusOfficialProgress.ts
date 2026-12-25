@@ -25,6 +25,7 @@ export function readOfficialRatings(): OfficialRatings {
 export function writeOfficialRatings(ratings: OfficialRatings): boolean {
   try {
     localStorage.setItem(OFFICIAL_RATINGS_KEY, JSON.stringify(ratings));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(OFFICIAL_RATINGS_CHANGED));
     return true;
   } catch {
     return false;
@@ -38,3 +39,5 @@ export function pickOfficialRecall(ids: number[], ratings: OfficialRatings, excl
   const pool = repeat.length ? repeat : unseen.length ? unseen : available;
   return pool[Math.floor(random() * pool.length)];
 }
+
+export const OFFICIAL_RATINGS_CHANGED = 'exam:official-calculus-ratings-changed';
