@@ -1,229 +1,169 @@
-import { AppearancePopover } from '@/components/AppearancePopover';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { CheckmarkCircle02Icon, File02Icon, RefreshIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { GlassButton } from '@/components/liquid-glass';
+import {
+  GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger,
+} from '@/components/liquid-glass/glass-accordion';
+import { Switch } from '@/components/liquid-glass/controls/Switch';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
-import questionsJson from '@/data/calculus-exam-questions.json';
+import { TicketPager } from '@/components/TicketPager';
+import questions from '@/data/calculus-exam-questions.json';
 import { CALCULUS_DATA } from '@/lib/datasets';
-import { readOfficialRatings, writeOfficialRatings, pickOfficialRecall, OFFICIAL_RATINGS_KEY, OFFICIAL_RATINGS_CHANGED, type OfficialRating } from '@/lib/calculusOfficialProgress';
+import { writeOfficialRatings, type OfficialRating } from '@/lib/calculusOfficialProgress';
 import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
-import CalculusExamRecall from './CalculusExamRecall';
+import { useStudy } from '@/store/useStudyStore';
+import type { CalculusBlock } from '@/types/study';
+import { cn } from '@/lib/utils';
 
-type Question = {
-  id: number;
-  page: number;
-  title: string;
-  status: 'full' | 'partial';
-  oldTickets: number[];
-  lecturePages: number[];
-  notes: string;
-  missing: string;
-  supplements: { pages: number[]; html: string }[];
-};
-
-const questions = questionsJson as Question[];
-const allQuestionIds = questions.map(q => q.id);
-const textLink = 'inline-flex min-h-11 items-center font-semibold text-[var(--accent-ink)] underline decoration-[var(--border-strong)] underline-offset-4';
-const sheet = 'min-w-0 rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-4 py-5 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8';
-const small = 'text-sm leading-relaxed text-[var(--ink-secondary)]';
-const normalize = (text: string) => text.toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
-const byLegacyId = new Map(CALCULUS_DATA.tickets.map(ticket => [ticket.id, ticket]));
-// These ranges are explicitly identified in the corresponding catalog notes.
+const sourceTickets = new Map(CALCULUS_DATA.tickets.map(t => [t.id, t]));
+const byId = new Map(questions.map(q => [q.id, q]));
+// Documented block ranges in the source notes for the two pairs of directions.
 const directionBlocks: Partial<Record<number, readonly number[]>> = {
   17: [0, 1], 18: [2, 3], 20: [0, 1], 21: [2, 3],
 };
+const theoremTypes = new Set(['theorem', 'lemma', 'corollary', 'stmt']);
+const sheet = 'mx-auto w-full max-w-[1240px] overflow-x-clip rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10';
+const heading = 'type-title mt-3 text-[21px] font-semibold text-[var(--ink-primary)] sm:text-[27px]';
+const note = 'mt-4 rounded-xl border border-dashed border-[var(--border-strong)] px-3.5 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]';
 
-function Coverage({ partial }: { partial: boolean }) {
-  return <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)]">{partial ? 'Есть пробелы' : 'Материал найден'}</span>;
+function SourceBlocks({ blocks, hideProofs }: { blocks: CalculusBlock[]; hideProofs: boolean }) {
+  return <div className="divide-y divide-[var(--border-hairline)]">
+    {blocks.map((b, i) => <section key={i} className={cn('min-w-0 py-5 first:pt-0 last:pb-0',
+      theoremTypes.has(b.type) && 'border-l-2 border-l-[var(--accent)] pl-3.5 sm:pl-4')}>
+      {b.type === 'proof' ? (
+        <div className="calc-proof-frame subject-card-backdrop rounded-2xl p-1.5 sm:p-2">
+          <GlassAccordion key={String(hideProofs)} variant="tiles" collapsible defaultValue={hideProofs ? [] : ['proof']}>
+            <GlassAccordionItem value="proof">
+              <GlassAccordionTrigger><span className="text-sm font-semibold">{b.label || 'Доказательство'}</span></GlassAccordionTrigger>
+              <GlassAccordionContent>
+                {b.steps?.length ? <ol className="list-none space-y-2.5 pl-0 pt-1">
+                  {b.steps.map((html, s) => <li key={s} className="calc-proof-step flex items-start gap-2.5 rounded-xl bg-[var(--surface-sheet)]/85 p-3 ring-1 ring-[var(--border-hairline)]">
+                    <span className="tabular mt-0.5 flex h-5 min-w-[22px] shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] px-1 text-xs font-bold text-[var(--accent-ink)]">{s + 1}</span>
+                    <div className="min-w-0 flex-1"><MathHtml html={html} /></div>
+                  </li>)}
+                </ol> : b.html && <MathHtml html={b.html} className="pt-1" />}
+              </GlassAccordionContent>
+            </GlassAccordionItem>
+          </GlassAccordion>
+        </div>
+      ) : <>
+        {b.label && <h3 className={cn('mb-2 text-xs font-semibold', theoremTypes.has(b.type) ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]')}>{b.label}</h3>}
+        {b.html && <MathHtml html={b.html} />}
+      </>}
+    </section>)}
+  </div>;
 }
 
-// Keep original blocks and proof steps intact. Related sources stay collapsed.
-function SourceExcerpt({ id, primary, blockIndices }: { id: number; primary: boolean; blockIndices?: readonly number[] }) {
-  const [open, setOpen] = useState(primary);
-  const ticket = byLegacyId.get(id);
-  if (!ticket) return null;
-  const title = ticket.title.replace(/^\s*\d+[.)]\s*/, '');
-  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)}
-    className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-2.5 sm:px-4">
-    <summary className="cursor-pointer py-3 leading-relaxed">
-      <span className="font-semibold">{blockIndices ? 'Фрагмент по вопросу' : primary ? 'Основной материал' : 'Связанный материал'}</span>
-      <span className="mt-1 block pl-1 text-sm text-[var(--ink-secondary)]">{title}</span>
-    </summary>
-    {open && <div className="space-y-4 pb-4">
-      {ticket.blocks.filter((_, i) => !blockIndices || blockIndices.includes(i)).map((block, i) => <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-3">
-        {block.label && <h3 className="mb-2 text-sm font-semibold text-[var(--accent-ink)]">{block.label}</h3>}
-        {block.type === 'proof' && block.steps?.length
-          ? <ol className="list-decimal space-y-2 pl-5">{block.steps.map((step, j) => <li key={j} className="min-w-0"><MathHtml html={step} zoomableDiagrams={false} /></li>)}</ol>
-          : block.html && <MathHtml html={block.html} zoomableDiagrams={false} />}
-      </section>)}
-    </div>}
+function RelatedMaterial({ id, hideProofs }: { id: number; hideProofs: boolean }) {
+  const [open, setOpen] = useState(false);
+  const t = sourceTickets.get(id);
+  if (!t) return null;
+  return <details onToggle={event => setOpen(event.currentTarget.open)} className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-3.5">
+    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Связанный материал: {t.title.replace(/^\s*\d+[.)]\s*/, '')}</summary>
+    {open && <div className="pb-4"><SourceBlocks blocks={t.blocks} hideProofs={hideProofs}/></div>}
   </details>;
 }
 
-export default function CalculusExamReader({ questionId, legacySource, recall = false }: { questionId?: number; legacySource?: number; recall?: boolean }) {
-  const base = officialCalculusUrl(undefined, recall, legacySource);
-  const url = (id: number, practice = false) => officialCalculusUrl(id, practice, legacySource);
-  const [ratings, setRatings] = useState(readOfficialRatings);
-  const [saveError, setSaveError] = useState(false);
-  const [onlyRepeat, setOnlyRepeat] = useState(false);
-  const [query, setQuery] = useState('');
-  const [onlyPartial, setOnlyPartial] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
-  const listY = useRef(0);
-  const practiceQueue = useRef<number[]>(allQuestionIds);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const index = questions.findIndex(q => q.id === questionId);
-  const question = questions[index];
-  const needle = normalize(query).replace(/^№\s*/, '');
-  const filtered = questions.filter(q =>
-    (legacySource === undefined || q.oldTickets[0] === legacySource) &&
-    (!onlyPartial || q.status === 'partial') &&
-    (!onlyRepeat || ratings[q.id] === 'repeat') &&
-    (!needle || (/^\d+$/.test(needle) ? q.id === Number(needle) : normalize(q.title).includes(needle))),
-  );
-  const knownCount = questions.filter(q => ratings[q.id] === 'known').length;
-  const repeatCount = questions.filter(q => ratings[q.id] === 'repeat').length;
-  const next = questions[index + 1];
-  const previous = index > 0 ? questions[index - 1] : undefined;
-  const pool = practiceQueue.current.includes(questionId ?? -1) ? practiceQueue.current : allQuestionIds;
-  const practiceIndex = pool.indexOf(questionId ?? -1);
-  const practicePrevious = pool[practiceIndex - 1];
-  const practiceNext = pool[practiceIndex + 1];
-  const randomRecall = (ids: number[], current?: number) => {
-    const id = pickOfficialRecall(ids, ratings, current);
-    if (id !== undefined) window.location.hash = url(id, true);
-  };
-  const rate = (id: number, value: OfficialRating) => {
-    const updated = { ...ratings, [id]: value };
-    setRatings(updated);
-    setSaveError(!writeOfficialRatings(updated));
-  };
-  useEffect(() => {
-    const pane = scroller.current;
-    if (pane) pane.scrollTop = questionId === undefined ? listY.current : 0;
-    heading.current?.focus({ preventScroll: true });
-  }, [questionId, recall, legacySource]);
-
-  useEffect(() => {
-    const refresh = () => setRatings(readOfficialRatings());
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === OFFICIAL_RATINGS_KEY || event.key === null) refresh();
-    };
-    window.addEventListener('storage', onStorage);
-    window.addEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
-    };
-  }, []);
-
-  return (
-    <div ref={scroller} onScroll={e => { if (questionId === undefined) listY.current = e.currentTarget.scrollTop; }}
-      className="apple-ambient-bg apple-scroll h-dvh overflow-y-auto overscroll-contain text-[var(--ink-primary)]">
-      <main className="mx-auto w-full max-w-[920px] px-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-[calc(.6rem+env(safe-area-inset-top,0px))] sm:px-5 sm:pt-4">
-        <nav aria-label="Навигация по вопросам" className="mb-2 flex flex-wrap items-center gap-x-5 px-2 text-sm sm:mb-4">
-          <a className={textLink} href="#/">← На главную</a>
-          {questionId !== undefined && <a className={textLink} href={base}>К списку вопросов</a>}
-          <span className="flex flex-wrap gap-x-4">
-            <a className={textLink} aria-current={!recall ? 'page' : undefined} href={officialCalculusUrl(questionId, false, legacySource)}>Теория</a>
-            <a className={textLink} aria-current={recall ? 'page' : undefined} href={officialCalculusUrl(questionId, true, legacySource)}>Самопроверка</a>
-          </span>
-          <AppearancePopover className="ml-auto" />
-        </nav>
-
-        {saveError && <p role="status" className={'mb-2 ' + small}>Не удалось сохранить отметки в браузере. Они действуют только пока открыт этот раздел.</p>}
-        {questionId === undefined ? (
-          <section className={sheet}>
-            <p className={small}>Математический анализ · Первый семестр</p>
-            <h1 tabIndex={-1} ref={heading} className="type-title mt-2 text-2xl font-semibold sm:text-3xl">{questions.length} вопросов экзамена</h1>
-            <p className={'mt-2 ' + small}>Единый список в экзаменационном порядке. Теория собрана из конспекта и лекций Горячева; где материала не хватает, это отмечено.</p>
-            {legacySource !== undefined && <aside className="mt-4 rounded-xl border border-[var(--border-hairline)] p-3">
-              <p className={small}>Эта старая ссылка относится к нескольким официальным вопросам.</p>
-              <a className={textLink + ' text-sm'} href={officialCalculusUrl(undefined, recall)}>Показать все 95 вопросов</a>
-            </aside>}
-            <div className="mt-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3.5">
-              <h2 className="font-semibold">Самопроверка</h2>
-              <p className={'mt-1 ' + small}>Ответь вслух, открой материал и отметь, что ещё нужно повторить.</p>
-              <p className={'mt-1 ' + small}>Знаю: {knownCount} · Повторить: {repeatCount}. Отметки сохраняются только в этом браузере.</p>
-              <button type="button" disabled={!filtered.length} onClick={() => { practiceQueue.current = filtered.map(q => q.id); randomRecall(practiceQueue.current); }}
-                className="mt-2 min-h-11 rounded-xl bg-[var(--accent-soft)] px-3 text-sm font-semibold text-[var(--accent-ink)] disabled:opacity-50">
-                Начать самопроверку
-              </button>
-              <p className={'mt-1 ' + small}>В этой сессии будут вопросы из текущего списка. Сначала предложим то, что ты отметил к повторению.</p>
-            </div>
-            <div className="mt-5 grid gap-3">
-              <label className="grid gap-1 text-sm font-medium">Поиск по номеру или теме
-                <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-                  className="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3 text-base" />
-              </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={onlyPartial} onChange={e => setOnlyPartial(e.target.checked)} /> Только с пробелами
-              </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={onlyRepeat} onChange={e => setOnlyRepeat(e.target.checked)} /> Только к повторению
-              </label>
-            </div>
-            <p role="status" className={'mb-2 ' + small}>Найдено: {filtered.length} из {questions.length}</p>
-            {filtered.length ? <ol className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
-              {filtered.map(q => <li key={q.id}>
-                <a href={url(q.id, recall)} onClick={() => { if (recall) practiceQueue.current = filtered.map(item => item.id); }} className="flex items-start gap-3 rounded-lg px-1 py-3 hover:bg-[var(--surface-subtle)]">
-                  <span className="tabular min-w-8 shrink-0 rounded-lg bg-[var(--accent-soft)] p-1 text-center text-sm font-semibold text-[var(--accent-ink)]">{q.id}</span>
-                  <span className="min-w-0 flex-1 text-sm leading-relaxed sm:text-base">{q.title}{ratings[q.id] && <span className="ml-2 inline-block text-xs font-medium text-[var(--accent-ink)]">{ratings[q.id] === 'known' ? 'Знаю' : 'Повторить'}</span>}{q.status === 'partial' && <span className="ml-1 inline-block"><Coverage partial /></span>}</span>
-                </a>
-              </li>)}
-            </ol> : <p className="py-3">Попробуй другой запрос или сними фильтр.</p>}
-          </section>
-        ) : !question ? (
-          <section className={sheet}><h1 ref={heading} tabIndex={-1} className="text-xl font-semibold">Вопрос не найден</h1><a href={base} className={textLink}>Открыть экзаменационный список</a></section>
-        ) : (
-          <article className={sheet}>
-            <div className="flex flex-wrap items-center gap-2"><span className="tabular rounded-full bg-[var(--accent-soft)] px-3 py-1 text-sm font-semibold text-[var(--accent-ink)]">Вопрос {question.id} из {questions.length}</span><Coverage partial={question.status === 'partial'} /></div>
-            <h1 ref={heading} tabIndex={-1} className="type-title mt-3 text-[21px] font-semibold leading-snug sm:text-[27px]">{question.title}</h1>
-            <p className={'mt-2 ' + small}>Экзаменационный список, стр. {question.page}</p>
-            <a href={url(question.id, !recall)} onClick={() => { if (!recall) practiceQueue.current = allQuestionIds; }} className={textLink + ' mt-2 text-sm'}>
-              {recall ? 'Перейти к теории' : 'Проверить себя по этому вопросу'}
-            </a>
-            {recall ? <CalculusExamRecall key={question.id} questionId={question.id} rating={ratings[question.id]}
-              onRate={rating => rate(question.id, rating)}
-              onPrevious={practicePrevious !== undefined ? () => { window.location.hash = url(practicePrevious, true); } : undefined}
-              onNext={practiceNext !== undefined ? () => { window.location.hash = url(practiceNext, true); } : undefined}
-              onShuffle={pool.length > 1 ? () => randomRecall(pool, question.id) : undefined}>
-              <OfficialAnswer question={question} />
-            </CalculusExamRecall> : <>
-              <OfficialAnswer question={question} />
-            <nav aria-label="Соседние вопросы" className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-2 text-sm">
-              {previous && <a className={textLink} href={url(previous.id)}>← Вопрос {previous.id}</a>}
-              {next && <a className={textLink + ' ml-auto'} href={url(next.id)}>Вопрос {next.id} →</a>}
-            </nav>
-            </>}
-          </article>
-        )}
-      </main>
-    </div>
-  );
+// Intentionally renders no shell or title. Both theory and the trainer use this
+// exact material; the trainer mounts it only after the learner requests it.
+export function OfficialAnswer({ questionId, hideProofs = false, includeGap = true }: {
+  questionId: number; hideProofs?: boolean; includeGap?: boolean;
+}) {
+  const q = byId.get(questionId);
+  if (!q) return null;
+  const primary = sourceTickets.get(q.oldTickets[0]);
+  const indices = directionBlocks[q.id];
+  const blocks = primary?.blocks.filter((_, i) => !indices || indices.includes(i)) ?? [];
+  return <div key={q.id} className="mt-5 min-w-0 space-y-5">
+    {includeGap && q.missing && <Gap text={q.missing} />}
+    <SourceBlocks blocks={blocks} hideProofs={hideProofs} />
+    {q.supplements.map((excerpt, i) => <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-5">
+      <h3 className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">Дополнение из лекций Горячева · стр. {excerpt.pages.join(', ')}</h3>
+      <MathHtml html={excerpt.html} />
+    </section>)}
+    {q.oldTickets.slice(1).map(id => <RelatedMaterial key={id} id={id} hideProofs={hideProofs} />)}
+    {(q.notes || q.lecturePages.length > 0) && <details className="rounded-xl border border-[var(--border-hairline)] px-3.5">
+      <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Примечание об источниках</summary>
+      <div className="space-y-2 pb-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+        {q.lecturePages.length > 0 && <p>Лекции Горячева, страницы PDF: {q.lecturePages.join(', ')}</p>}
+        {q.notes && <p className="whitespace-pre-line">{q.notes}</p>}
+      </div>
+    </details>}
+  </div>;
 }
 
-function OfficialAnswer({ question }: { question: Question }) {
-  return <>
-            {question.lecturePages.length > 0 && <p className={small}>Лекции Горячева, страницы PDF: {question.lecturePages.join(', ')}</p>}
+function Gap({text}: {text: string}) {
+  return <aside role="note" aria-label="Пробел в материалах" className={note}>
+    <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+      <HugeiconsIcon icon={File02Icon} size={14} /><span>Есть пробелы в материалах</span>
+    </div>
+    <p className="m-0 whitespace-pre-line">{text}</p>
+  </aside>;
+}
 
-            {question.oldTickets.length > 0 && <section className="mt-6">
-              <h2 className="text-lg font-semibold">Теория по вопросу</h2>
-              <div className="mt-2 space-y-2">
-                {question.oldTickets.map((id, i) => <SourceExcerpt key={question.id + ':' + id} id={id} primary={i === 0} blockIndices={i === 0 ? directionBlocks[question.id] : undefined} />)}
-              </div>
-            </section>}
-            {question.supplements.length > 0 && <section className="mt-6">
-              <h2 className="text-lg font-semibold">Дополнения из лекций Горячева</h2>
-              {question.supplements.map((excerpt, i) => <section key={question.id + ':' + i} className="mt-3 min-w-0 rounded-xl border border-[var(--border-hairline)] px-2.5 py-3 sm:p-4">
-                <h3 className="mb-2 text-sm font-semibold text-[var(--accent-ink)]">Лекции, страницы PDF: {excerpt.pages.join(', ')}</h3>
-                <MathHtml html={excerpt.html} zoomableDiagrams={false} />
-              </section>)}
-            </section>}
-            {question.notes && <details className="mt-5 rounded-xl border border-[var(--border-hairline)] px-3">
-              <summary className="cursor-pointer py-3 text-sm font-semibold">Примечание об источниках</summary>
-              <p className="whitespace-pre-line pb-3 text-sm leading-relaxed">{question.notes}</p>
-            </details>}
-            {question.missing && <aside aria-label="Пробел в материалах" className="mt-5 rounded-xl border border-dashed border-[var(--border-strong)] p-3.5">
-              <h2 className="font-semibold">Чего не хватает</h2><p className={'mt-1 whitespace-pre-line ' + small}>{question.missing}</p>
-            </aside>}
-  </>;
+type ReaderProps = { questionId?: number; legacySource?: number; recall?: boolean };
+
+export default function CalculusExamReader({ questionId, legacySource, recall = false }: ReaderProps) {
+  const { officialRatings, selectTicket } = useStudy();
+  const [hideProofs, setHideProofs] = useState(false);
+  const q = byId.get(questionId ?? 1);
+  if (legacySource !== undefined && questionId === undefined) {
+    const matches = questions.filter(x => x.oldTickets[0] === legacySource);
+    return <article className={sheet}>
+      <header className="border-b border-[var(--border-hairline)] pb-5">
+        <p className="text-xs text-[var(--ink-secondary)]">Математический анализ · Официальный список</p>
+        <h1 className={heading}>Выберите вопрос</h1>
+        <p className="mt-2 text-sm text-[var(--ink-secondary)]">Эта старая ссылка относится к нескольким официальным вопросам.</p>
+      </header>
+      <ul className="divide-y divide-[var(--border-hairline)]">{matches.map(item => <li key={item.id}>
+        <a href={officialCalculusUrl(item.id, recall)} className="flex min-h-11 items-baseline gap-2 py-3 text-sm">
+          <span className="font-semibold text-[var(--accent-ink)]">№{item.id}</span>{item.title}
+        </a>
+      </li>)}</ul>
+      <GlassButton size="md" onClick={() => { window.location.hash = officialCalculusUrl(undefined, recall); }}>К курсу</GlassButton>
+    </article>;
+  }
+  if (!q) return <article className={sheet}><h1 className={heading}>Вопрос не найден</h1>
+    <GlassButton size="md" onClick={() => selectTicket(1)}>К первому вопросу</GlassButton></article>;
+
+  const status = officialRatings[q.id];
+  const rate = (value: OfficialRating) => {
+    const updated = { ...officialRatings };
+    if (status === value) delete updated[q.id];
+    else updated[q.id] = value;
+    if (!writeOfficialRatings(updated)) { toast.error('Не удалось сохранить отметку в этом браузере'); return; }
+    if (updated[q.id] === 'known') toast.success(`Вопрос №${q.id} отмечен изученным`);
+    else if (updated[q.id] === 'repeat') toast.info(`Вопрос №${q.id} добавлен в «Требует повторения»`);
+  };
+  return <article className={sheet}>
+    <header className="border-b border-[var(--border-hairline)] pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="tabular rounded-full bg-[var(--accent-soft)] px-2.5 py-1 font-semibold text-[var(--accent-ink)]">Вопрос {q.id} из {questions.length}</span>
+          <span>Матанализ · А. П. Горячев</span>
+        </div>
+        <span className="tabular text-[var(--ink-tertiary)]">Экзаменационный список, стр. {q.page}</span>
+      </div>
+      <h1 className={heading}>{q.title}</h1>
+      {q.missing && <Gap text={q.missing} />}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <GlassButton size="md" material="tinted" className={status === 'known' ? 'bg-[#1f7a36] text-white' : 'bg-[#0071e3] text-white'}
+            iconPosition="start" icon={<HugeiconsIcon icon={status === 'known' ? CheckmarkCircle02Icon : Tick02Icon} />} onClick={() => rate('known')}>
+            {status === 'known' ? 'Изучено' : 'Изучил'}
+          </GlassButton>
+          <GlassButton size="md" material={status === 'repeat' ? 'tinted' : 'clear'} className={cn(status === 'repeat' && 'bg-[#a34800] text-white')}
+            iconPosition="start" icon={<HugeiconsIcon icon={RefreshIcon} />} onClick={() => rate('repeat')}>
+            {status === 'repeat' ? 'На повторении' : 'Повторить'}
+          </GlassButton>
+        </div>
+        <Switch size="sm" label="Скрыть доказательства" checked={hideProofs} onChange={setHideProofs} />
+      </div>
+    </header>
+    <OfficialAnswer questionId={q.id} hideProofs={hideProofs} includeGap={false} />
+    <TicketPager currentId={q.id} total={questions.length} prevTitle={byId.get(q.id - 1)?.title}
+      nextTitle={byId.get(q.id + 1)?.title} onSelect={selectTicket}/>
+  </article>;
 }

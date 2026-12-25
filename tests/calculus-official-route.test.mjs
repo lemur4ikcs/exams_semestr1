@@ -38,3 +38,20 @@ test('every one of the former 76 bookmarks leads to official content or an offic
   assert.equal(direct, 66);
   assert.equal(choice, 10);
 });
+
+test('shared tabs preserve the official question without changing its ID', () => {
+  const tabs = [
+    [false, false, '#/calculus/exam/95', false, undefined],
+    [true, false, '#/calculus/exam/95?recall=1', true, undefined],
+    [false, true, '#/calculus/exam/95?view=notes', false, true],
+  ];
+  for (const [practice, notes, expected, recall, expectedNotes] of tabs) {
+    const url = officialCalculusUrl(95, practice, undefined, notes);
+    assert.equal(url, expected);
+    const [path, query] = url.slice(2).split('?');
+    const result = parse(path, query);
+    assert.equal(result.questionId, 95);
+    assert.equal(result.recall, recall);
+    assert.equal(result.notes, expectedNotes);
+  }
+});

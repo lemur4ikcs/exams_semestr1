@@ -65,7 +65,8 @@ export const SUBJECTS: readonly SubjectMeta[] = [
     defaultMode: 'theory',
     modes: [
       { value: 'theory', label: 'Теория' },
-      { value: 'trainers', label: 'Тренажёры' },
+      { value: 'trainers', label: 'Тренажёр' },
+      { value: 'gaps', label: 'Дописано' },
     ],
   },
 ] as const;

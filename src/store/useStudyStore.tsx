@@ -330,7 +330,9 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   const meta = SUBJECT_MAP[maybeSubject];
   if (maybeSubject === 'calculus') {
     const official = parseOfficialCalculus(segs, queryPart ?? '', officialQuestions);
-    return { view: 'calculus', ticketId: 1, mode: 'exam', officialQuestion: official.questionId,
+    const ticketId = official.questionId && official.questionId > 0 && official.questionId <= meta.total
+      ? official.questionId : 1;
+    return { view: 'calculus', ticketId, mode: official.notes ? 'gaps' : official.recall ? 'trainers' : 'theory', officialQuestion: official.questionId,
       officialRecall: official.recall, officialLegacySource: official.legacySource };
   }
   const parsedTicket = segs[1] ? Number(segs[1]) : fallbackActive[maybeSubject];
@@ -349,7 +351,7 @@ function writeHashRoute(route: RouteState): void {
     route.view === 'hub'
       ? '#/'
       : route.view === 'calculus'
-      ? officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource)
+      ? officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps')
       : `#/${route.view}/${route.ticketId}${
           route.mode !== SUBJECT_MAP[route.view].defaultMode ? `?mode=${route.mode}` : ''
         }`;
@@ -590,15 +592,15 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     if (route.view !== 'calculus' || /^#\/?calculus\/exam(?:[/?]|$)/.test(window.location.hash)) return;
     if (!/^#\/?calculus(?:[/?]|$)/.test(window.location.hash)) return;
     // Keep old bookmarks usable without inserting an extra Back step.
-    window.history.replaceState(window.history.state, '', officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource));
+    window.history.replaceState(window.history.state, '', officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps'));
   }, [route]);
 
   // Document title
   useEffect(() => {
     if (route.view === 'hub') {
       document.title = 'Экзамены, первый семестр';
-    } else if (route.view === 'calculus' && route.mode === 'exam') {
-      document.title = `Математический анализ · ${route.officialQuestion && route.officialQuestion > 0 ? 'Вопрос ' + route.officialQuestion : 'Вопросы экзамена'}`;
+    } else if (route.view === 'calculus') {
+      document.title = `Математический анализ · ${route.mode === 'gaps' ? 'Дополнения и пробелы' : route.mode === 'trainers' ? 'Тренажёр' : route.officialQuestion && route.officialQuestion > 0 ? 'Вопрос ' + route.officialQuestion : 'Вопросы экзамена'}`;
     } else {
       const meta = SUBJECT_MAP[route.view];
       document.title = `${meta.title} · Билет ${route.ticketId} — Экзамены, первый семестр`;
@@ -618,10 +620,14 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const navigateSubject = useCallback(
     (subject: SubjectId, ticketId?: number, mode?: string) => {
       if (subject === 'calculus') {
-        const next: RouteState = { view: 'calculus', ticketId: 1, mode: 'exam',
-          officialQuestion: ticketId, officialRecall: mode === 'recall' || mode === 'trainers' };
+        const recall = mode === 'recall' || mode === 'trainers';
+        const notes = mode === 'gaps';
+        const question = ticketId === undefined ? undefined : Math.max(1, Math.min(SUBJECT_MAP.calculus.total, ticketId));
+        const next: RouteState = { view: 'calculus', ticketId: question ?? 1, mode: notes ? 'gaps' : recall ? 'trainers' : 'theory',
+          officialQuestion: question, officialRecall: recall };
         setRoute(next);
         writeHashRoute(next);
+        if (next.mode === 'theory') setSidebarOpen(true);
         return;
       }
       const meta = SUBJECT_MAP[subject];
@@ -644,7 +650,16 @@ export function StudyProvider({ children }: { children: ReactNode }) {
 
   const setMode = useCallback(
     (mode: string) => {
-      if (route.view === 'hub' || route.view === 'calculus') return;
+      if (route.view === 'hub') return;
+      if (route.view === 'calculus') {
+        if (mode !== 'theory' && mode !== 'trainers' && mode !== 'gaps') return;
+        const recall = mode === 'trainers';
+        const next = { ...route, mode, officialRecall: recall };
+        setRoute(next);
+        writeHashRoute(next);
+        if (next.mode === 'theory') setSidebarOpen(true);
+        return;
+      }
       const meta = SUBJECT_MAP[route.view];
       if (!meta.modes.some((m) => m.value === mode)) return;
       const next: RouteState = { ...route, mode };
@@ -660,7 +675,14 @@ export function StudyProvider({ children }: { children: ReactNode }) {
 
   const selectTicket = useCallback(
     (ticketId: number) => {
-      if (route.view === 'hub' || route.view === 'calculus') return;
+      if (route.view === 'hub') return;
+      if (route.view === 'calculus') {
+        const officialQuestion = Math.max(1, Math.min(SUBJECT_MAP.calculus.total, ticketId));
+        const next = { ...route, ticketId: officialQuestion, officialQuestion, officialLegacySource: undefined };
+        setRoute(next);
+        writeHashRoute(next);
+        return;
+      }
       const meta = SUBJECT_MAP[route.view];
       const clamped = Math.max(1, Math.min(meta.total, ticketId));
       const next: RouteState = { ...route, ticketId: clamped };

@@ -1,4 +1,4 @@
-export type OfficialRoute = { questionId?: number; legacySource?: number; recall: boolean };
+export type OfficialRoute = { questionId?: number; legacySource?: number; recall: boolean; notes?: true };
 
 type SourceMatch = { id: number; oldTickets: readonly number[] };
 
@@ -6,9 +6,10 @@ const positive = (value: string | null | undefined) =>
   value !== null && value !== undefined && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))
     ? Number(value) : undefined;
 
-export function officialCalculusUrl(questionId?: number, recall = false, legacySource?: number): string {
+export function officialCalculusUrl(questionId?: number, recall = false, legacySource?: number, notes = false): string {
   const params = new URLSearchParams();
-  if (recall) params.set('recall', '1');
+  if (notes) params.set('view', 'notes');
+  else if (recall) params.set('recall', '1');
   if (legacySource !== undefined) params.set('source', String(legacySource));
   return '#/calculus/exam' + (questionId === undefined ? '' : '/' + questionId) + (params.size ? '?' + params : '');
 }
@@ -20,7 +21,8 @@ export function parseOfficialCalculus(segments: string[], query: string, questio
     return {
       questionId: segments[2] === undefined ? undefined : positive(segments[2]) ?? -1,
       legacySource: source !== undefined && questions.some(q => q.oldTickets[0] === source) ? source : undefined,
-      recall: params.get('recall') === '1',
+      recall: params.get('view') !== 'notes' && params.get('recall') === '1',
+      ...(params.get('view') === 'notes' ? { notes: true as const } : {}),
     };
   }
   const oldNumber = positive(segments[1]);
