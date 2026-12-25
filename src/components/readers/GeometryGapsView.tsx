@@ -19,7 +19,7 @@ export function GeometryGapsView() {
   const aiQuestions = GEOMETRY_DATA.questions.filter((q) => q.aiAdded);
 
   return (
-    <section className="mx-auto w-full max-w-[900px] space-y-5">
+    <section className="mx-auto w-full max-w-[1240px] space-y-5">
       <header className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-7">
         <h1 className="type-title text-[21px] font-semibold text-[var(--ink-primary)] sm:text-[27px]">
           Дописано по аналитической геометрии

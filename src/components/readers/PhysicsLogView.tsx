@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import {
   GlassAccordion,
   GlassAccordionContent,
@@ -14,6 +14,14 @@ export function PhysicsLogView() {
   const { navigateSubject } = useStudy();
   const [sectionFilter, setSectionFilter] = useState<string>('all');
 
+  const sectionOptions = useMemo(
+    () => [
+      { value: 'all', label: 'Все' },
+      ...PHYSICS_DATA.sections.map((sec) => ({ value: sec.id, label: sec.title })),
+    ],
+    [],
+  );
+
   const items = useMemo(() => {
     return PHYSICS_DATA.tickets.filter(
       (t) => t.logHtml && (sectionFilter === 'all' || t.section === sectionFilter),
@@ -21,7 +29,7 @@ export function PhysicsLogView() {
   }, [sectionFilter]);
 
   return (
-    <section className="mx-auto w-full max-w-[900px] space-y-5">
+    <section className="mx-auto w-full max-w-[1240px] space-y-5">
       <header className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-7">
         <h1 className="type-title text-[21px] font-semibold text-[var(--ink-primary)] sm:text-[27px]">
           Дописано по физике
@@ -30,32 +38,14 @@ export function PhysicsLogView() {
           Полный реестр выводов, формул и пояснений, дописанных сверх лекционного конспекта по {PHYSICS_DATA.tickets.length} билетам курса Е. В. Хангуляна.
         </p>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSectionFilter('all')}
-            className={`apple-press min-h-[36px] rounded-full px-3 text-xs font-semibold transition-colors ${
-              sectionFilter === 'all'
-                ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            Все разделы ({PHYSICS_DATA.tickets.length})
-          </button>
-          {PHYSICS_DATA.sections.map((sec) => (
-            <button
-              key={sec.id}
-              type="button"
-              onClick={() => setSectionFilter(sec.id)}
-              className={`apple-press min-h-[36px] rounded-full px-3 text-xs font-semibold transition-colors ${
-                sectionFilter === sec.id
-                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {sec.title}
-            </button>
-          ))}
+        <div className="apple-scroll mt-4 overflow-x-auto pb-1">
+          <GlassTabs
+            aria-label="Фильтр разделов физики"
+            size="sm"
+            value={sectionFilter}
+            onValueChange={setSectionFilter}
+            options={sectionOptions}
+          />
         </div>
       </header>
 

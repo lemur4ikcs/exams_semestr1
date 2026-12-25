@@ -206,10 +206,42 @@ button,
   transform: scale(0.975);
 }
 
-/* Compact -20% mobile GlassTabBar wrapper (preserves untouched liquid-glass files) */
-.mobile-tabbar-compact {
-  transform: scale(0.82);
-  transform-origin: bottom center;
+/* Real ~16% smaller mobile GlassTabBar dimensions (preserves untouched liquid-glass files & WebGL lens coords) */
+.mobile-tabbar-sized [data-glass-host] {
+  height: 52px;
+}
+
+.mobile-tabbar-sized [role="tab"] > span:first-child {
+  width: 22px;
+  height: 22px;
+}
+
+/* Visually hide GlassSelect label on compact mobile header while keeping it accessible */
+.mobile-subject-select > :first-child:not([data-glass-host]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mobile-subject-select [data-glass-host] {
+  padding-left: 14px;
+  padding-right: 12px;
+  font-size: 13.5px;
+}
+
+/* Fullscreen mobile GlassPopover TOC flex layout so TicketListPanel scrolls internally */
+.mobile-toc-popover [data-glass-list] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
 }
 
 /* Typography helpers */

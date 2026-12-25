@@ -33,11 +33,11 @@ export function DesktopTopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 hidden shrink-0 px-4 pt-3 pb-2 lg:block">
-        {/* Uniform 48px control row with >=8px (gap-2) separation between distinct glass buttons */}
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-          {/* Left: Home and Sidebar toggle as TWO separate GlassButtons */}
-          <div className="flex shrink-0 items-center gap-2">
+      <header className="sticky top-0 z-30 hidden shrink-0 px-3 pt-3 pb-2 lg:block">
+        {/* Uniform 48px control row with centered subjects and >=8px (gap-2) separation */}
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+          {/* Column 1: Home and Sidebar toggle pinned to the left */}
+          <div className="flex items-center gap-2 justify-self-start">
             <GlassButton
               size="lg"
               aria-label="На главный экран"
@@ -57,8 +57,8 @@ export function DesktopTopBar() {
             />
           </div>
 
-          {/* Center: Subject switcher + Current subject modes */}
-          <div className="flex min-w-0 items-center gap-2">
+          {/* Column 2: Subject switcher strictly centered and anchored */}
+          <div className="justify-self-center">
             <GlassTabs
               aria-label="Предметы"
               size="lg"
@@ -69,7 +69,10 @@ export function DesktopTopBar() {
                 label: s.shortTitle,
               }))}
             />
+          </div>
 
+          {/* Column 3: Modes immediately right of subjects + Search & Settings at far right */}
+          <div className="flex w-full min-w-0 items-center justify-between gap-2">
             <GlassTabs
               aria-label={`Режимы: ${meta.title}`}
               size="lg"
@@ -80,30 +83,29 @@ export function DesktopTopBar() {
                 label: m.label,
               }))}
             />
-          </div>
 
-          {/* Right: Wide inline GlassSearch on 2xl, Spotlight Search button on lg..xl, + AppearancePopover */}
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden w-[330px] 2xl:block">
-              <GlobalSearch placeholder="Поиск…" />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <div className="hidden w-[185px] min-[1360px]:block min-[1480px]:w-[240px] 2xl:w-[290px]">
+                <GlobalSearch placeholder="Поиск…" />
+              </div>
+
+              <div className="min-[1360px]:hidden">
+                <GlassButton
+                  size="lg"
+                  aria-label="Поиск по всем билетам"
+                  icon={<HugeiconsIcon icon={Search01Icon} />}
+                  className="w-12 !px-0"
+                  onClick={() => setSearchModalOpen(true)}
+                />
+              </div>
+
+              <AppearancePopover />
             </div>
-
-            <div className="2xl:hidden">
-              <GlassButton
-                size="lg"
-                aria-label="Поиск по всем билетам"
-                icon={<HugeiconsIcon icon={Search01Icon} />}
-                className="w-12 !px-0"
-                onClick={() => setSearchModalOpen(true)}
-              />
-            </div>
-
-            <AppearancePopover />
           </div>
         </div>
       </header>
 
-      {/* Spotlight overlay for 1024-1535px screens */}
+      {/* Spotlight overlay for 1024-1359px screens */}
       <AnimatePresence>
         {searchModalOpen && (
           <motion.div
@@ -112,7 +114,7 @@ export function DesktopTopBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setSearchModalOpen(false)}
-            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex 2xl:hidden"
+            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex min-[1360px]:hidden"
           >
             <div
               onClick={(e) => e.stopPropagation()}

@@ -172,7 +172,7 @@ export function GeometryTrainer() {
   };
 
   return (
-    <section className="mx-auto w-full max-w-[860px] space-y-4">
+    <section className="mx-auto w-full max-w-[1240px] space-y-4">
       {/* Mode selector */}
       <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

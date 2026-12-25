@@ -175,14 +175,14 @@ function StudyShell() {
       <MobileChrome chromeHidden={chromeHidden} />
 
       {/* Main Split Workspace: relative + overflow containers trap absolute children & prevent html scroll bleed */}
-      <div className="relative mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 overflow-hidden lg:px-4 lg:pb-4">
+      <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:pb-4">
         {showSidebar && (
           <motion.aside
             key={`toc-${subject}`}
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative hidden min-h-0 w-[316px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mr-4 lg:flex lg:flex-col"
+            className="relative hidden min-h-0 w-[296px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mr-4 lg:flex lg:flex-col"
           >
             <TicketListPanel
               subject={subject}
@@ -194,7 +194,7 @@ function StudyShell() {
 
         <main
           ref={contentScrollRef}
-          className="apple-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-1.5 pb-24 pt-[64px] sm:px-5 lg:px-1 lg:pb-12 lg:pt-1"
+          className="apple-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-1.5 pb-24 pt-[calc(env(safe-area-inset-top,0px)+76px)] sm:px-5 lg:px-1 lg:pb-12 lg:pt-1"
         >
           <motion.div
             key={`${subject}-${route.mode}`}

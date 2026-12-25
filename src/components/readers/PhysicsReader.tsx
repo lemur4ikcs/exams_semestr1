@@ -48,7 +48,7 @@ export function PhysicsReader() {
   };
 
   return (
-    <article className="mx-auto w-full max-w-[900px] overflow-x-clip rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10">
+    <article className="mx-auto w-full max-w-[1240px] overflow-x-clip rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10">
       <header className="border-b border-[var(--border-hairline)] pb-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
           <div className="flex flex-wrap items-center gap-2">

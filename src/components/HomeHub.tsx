@@ -116,10 +116,10 @@ export function HomeHub() {
           />
         </section>
 
-        {/* TOP SECTION: Subject Selection — Transparent GlassCards over light-blue gradient backdrop */}
+        {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over light-blue gradient backdrop */}
         <section
           aria-labelledby="subjects-heading"
-          className="hub-subjects-backdrop relative mt-4 overflow-hidden rounded-[28px] p-4 text-white shadow-xl sm:p-6"
+          className="hub-subjects-backdrop relative mt-4 overflow-hidden rounded-[24px] p-3 text-white shadow-xl sm:rounded-[28px] sm:p-5"
         >
           <div
             aria-hidden="true"
@@ -131,10 +131,10 @@ export function HomeHub() {
           />
 
           <div className="relative z-10">
-            <div className="mb-4 flex items-baseline justify-between gap-2 px-1">
+            <div className="mb-2.5 flex items-baseline justify-between gap-2 px-1 sm:mb-3.5">
               <h2
                 id="subjects-heading"
-                className="type-title text-lg font-semibold text-white sm:text-xl"
+                className="type-title text-base font-semibold text-white sm:text-lg"
               >
                 Выберите предмет
               </h2>
@@ -143,7 +143,7 @@ export function HomeHub() {
               </span>
             </div>
 
-            <div className="grid gap-3.5 md:grid-cols-3">
+            <div className="grid gap-2.5 sm:gap-3.5 md:grid-cols-3">
               {SUBJECTS.map((subj) => {
                 const prog = subjectProgress[subj.id];
                 const trainerMode =
@@ -166,27 +166,26 @@ export function HomeHub() {
                         navigateSubject(subj.id, undefined, subj.defaultMode);
                       }
                     }}
-                    className="apple-press group cursor-pointer rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0058bd]"
+                    className="apple-press group cursor-pointer rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0058bd] sm:rounded-[22px]"
                   >
-                    <GlassCard className="h-full rounded-[22px] p-4 sm:p-5">
-                      <div className="flex h-full flex-col justify-between gap-4 text-white">
-                        <div className="space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/18 text-white">
-                              <SubjectIcon id={subj.id} size={20} />
+                    <GlassCard className="h-full rounded-[18px] p-3 sm:rounded-[22px] sm:p-4">
+                      <div className="flex h-full flex-col justify-between gap-2.5 text-white">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/18 text-white">
+                              <SubjectIcon id={subj.id} size={17} />
                             </span>
-                            <span className="tabular rounded-full bg-white/18 px-2.5 py-1 text-xs font-semibold text-white">
+                            <div className="min-w-0 flex-1">
+                              <h3 className="type-title truncate text-[15px] font-semibold leading-tight text-white sm:text-[16px]">
+                                {subj.title}
+                              </h3>
+                              <p className="truncate text-[11.5px] leading-tight text-white/85">
+                                {subj.lecturer} · {subj.countLabel}
+                              </p>
+                            </div>
+                            <span className="tabular shrink-0 rounded-full bg-white/18 px-2 py-0.5 text-xs font-semibold text-white">
                               {prog.done} / {prog.total}
                             </span>
-                          </div>
-
-                          <div>
-                            <h3 className="type-title text-[18px] font-semibold text-white">
-                              {subj.title}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-white/85">
-                              {subj.lecturer} · {subj.countLabel}
-                            </p>
                           </div>
 
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
@@ -197,23 +196,25 @@ export function HomeHub() {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3">
-                          <span className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-white">
+                        <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-2">
+                          <span className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-white sm:text-[13px]">
                             <span>Теория</span>
-                            <HugeiconsIcon icon={ArrowRight01Icon} size={15} />
+                            <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
                           </span>
 
-                          <button
-                            type="button"
+                          <GlassButton
+                            size="sm"
+                            material="tinted"
+                            className="bg-white/22 text-white"
+                            iconPosition="start"
+                            icon={<HugeiconsIcon icon={FlashIcon} />}
                             onClick={(e) => {
                               e.stopPropagation();
                               navigateSubject(subj.id, undefined, trainerMode);
                             }}
-                            className="apple-press inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white/20 px-4 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/30"
                           >
-                            <HugeiconsIcon icon={FlashIcon} size={14} />
-                            <span>Тренажёр</span>
-                          </button>
+                            Тренажёр
+                          </GlassButton>
                         </div>
                       </div>
                     </GlassCard>

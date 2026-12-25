@@ -66,7 +66,6 @@ export function GlobalSearch({
       label="Сквозной поиск по всем 208 билетам"
       placeholder={placeholder}
       layers={layers}
-      tempo="quick"
       tint={0.88}
       blur={6}
       arrive={arrive}
