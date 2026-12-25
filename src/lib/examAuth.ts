@@ -1,7 +1,9 @@
 /// <reference types="vite/client" />
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-type Provider = Pick<SupabaseClient['auth'], 'getSession' | 'signInWithOtp' | 'verifyOtp' | 'signOut' | 'onAuthStateChange'>;
+type Provider = Pick<SupabaseClient['auth'], 'getSession' | 'signInWithOtp' | 'verifyOtp' | 'signOut' | 'onAuthStateChange'> & {
+  studyRpc?: (userId: string, changes: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
+};
 type Config = { url?: string; publishableKey?: string; path?: string };
 type ClientOptions = { url: string; key: string; storageKey: string };
 export type ExamSession = { user: { id: string; email: string } };
@@ -58,9 +60,17 @@ function emailAddress(value: string) {
 
 async function makeProvider(config: ClientOptions): Promise<Provider> {
   const { createClient } = await import('@supabase/supabase-js');
-  return createClient(config.url, config.key, {
+  const client = createClient(config.url, config.key, {
     auth: { storageKey: config.storageKey, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
-  }).auth;
+  });
+  return Object.assign(client.auth, {
+    async studyRpc(userId: string, changes: Record<string, unknown>, signal?: AbortSignal) {
+      const request = client.rpc('exam_sync_v1', { p_user_id: userId, p_changes: changes });
+      const {data, error} = await (signal ? request.abortSignal(signal) : request);
+      if (error) throw error;
+      return data;
+    },
+  });
 }
 
 export function createExamAuth(config: Config, make = makeProvider) {
@@ -76,6 +86,12 @@ export function createExamAuth(config: Config, make = makeProvider) {
   }
   return {
     isConfigured: () => Boolean(options),
+    studyScope: () => options?.storageKey.replace(/:auth-v1$/, ':study-v1') ?? null,
+    async syncStudy(userId: string, changes: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+      const {studyRpc} = await provider();
+      if (!studyRpc) throw new ExamAuthError('request_failed');
+      return studyRpc(userId, changes, signal);
+    },
     async getSession(): Promise<ExamSession | null> {
       if (!options) return null;
       return run(async p => { const {data, error} = await p.getSession(); if (error) throw error; return publicSession(data.session); });

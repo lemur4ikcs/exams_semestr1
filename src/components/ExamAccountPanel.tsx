@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useStudy } from '@/store/useStudyStore';
 import { examAuth } from '@/lib/examAuth';
 
 // The public site and the dev preview share an origin, not pending sign-ins.
@@ -46,6 +47,14 @@ function messageFor(error: unknown) {
 
 export function ExamAccountPanel({ onBack }: { onBack: () => void }) {
   const id = useId();
+  const { syncStatus, refreshSync } = useStudy();
+  const progressStatus = {
+    local: 'Подключаем синхронизацию…',
+    syncing: 'Синхронизируем прогресс…',
+    synced: 'Прогресс синхронизирован.',
+    offline: 'Нет связи. Изменения отправятся, когда сеть появится.',
+    error: 'Не удалось синхронизировать. Попробуйте ещё раз.',
+  }[syncStatus];
   const [pending, setPending] = useState<PendingCode | null>(pendingCode);
   const [address, setAddress] = useState(() => pending?.email ?? '');
   const [code, setCode] = useState('');
@@ -166,6 +175,9 @@ export function ExamAccountPanel({ onBack }: { onBack: () => void }) {
         : loadError ? <><p role="status">Не удалось проверить вход.</p><button className={link} onClick={() => setAttempt(n => n + 1)}>Попробовать ещё раз</button></>
         : session ? <div className="space-y-3">
           <p ref={signedInLine} tabIndex={-1} className="break-words">Вы вошли как <strong className="break-all">{session.user.email}</strong>.</p>
+          <p role="status" className="text-[var(--ink-secondary)]">{progressStatus}</p>
+          {(syncStatus === 'error' || syncStatus === 'offline') && online &&
+            <button type="button" className={link} onClick={refreshSync}>Повторить синхронизацию</button>}
           <button type="button" className={primary} onClick={logout} disabled={busy || !online}>{busy ? 'Выходим…' : 'Выйти из аккаунта'}</button>
         </div> : <form onSubmit={submit} className="space-y-3">
           {pending ? <>

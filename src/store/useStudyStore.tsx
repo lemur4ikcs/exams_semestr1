@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,6 +15,8 @@ import {
   SUBJECT_MAP,
   TOTAL_TICKETS_COUNT,
 } from '@/lib/datasets';
+import { examAuth } from '@/lib/examAuth';
+import { createStudySync, type FieldValues, type SyncStatus } from '@/lib/studySync';
 import type { SubjectId, ThemePreference } from '@/types/study';
 
 // Legacy localStorage keys preserved 1-to-1 so existing student progress never resets
@@ -182,6 +185,116 @@ function loadLastVisit(): LastVisit {
   return { subject: 'physics', ticketId: loadPhysicsActive(), mode: 'notes' };
 }
 
+const progressKeys = {
+  physics: [
+    ...PHYSICS_DATA.tickets.map(({id}) => `physics:ticket:${id}`),
+    ...PHYSICS_DATA.tickets.map(({id}) => `physics:formula:${id}`),
+  ],
+  'analytic-geometry': GEOMETRY_DATA.questions.map(({id}) => `geometry:ticket:${id}`),
+  calculus: [
+    ...CALCULUS_DATA.tickets.map(({id}) => `calculus:ticket:${id}`),
+    ...CALCULUS_DATA.cardItems.map(({id}) => `calculus:card:${id}`),
+    ...CALCULUS_DATA.clozeItems.map(({id}) => `calculus:cloze:${id}`),
+    ...CALCULUS_DATA.proofItems.map(({id}) => `calculus:proof:${id}`),
+  ],
+};
+
+function loadGuestFields(): FieldValues {
+  const values: FieldValues = {};
+  const learned = loadBoolMap(LS_PHYSICS_LEARNED);
+  const repeat = loadBoolMap(LS_PHYSICS_REPEAT);
+  const formulas = new Set(loadNumberList(LS_PHYSICS_FORMULAS));
+  const geo = loadGeometryStore();
+  const c = loadCalculusStore();
+  for (const {id} of PHYSICS_DATA.tickets) {
+    if (learned[id] || repeat[id]) values[`physics:ticket:${id}`] =
+      learned[id] && repeat[id] ? 'both' : learned[id] ? 'learned' : 'repeat';
+    if (formulas.has(id)) values[`physics:formula:${id}`] = true;
+  }
+  for (const {id} of GEOMETRY_DATA.questions) if (geo.statuses[id]) values[`geometry:ticket:${id}`] = geo.statuses[id];
+  for (const {id} of CALCULUS_DATA.tickets) if (c.studiedTickets.includes(id)) values[`calculus:ticket:${id}`] = true;
+  for (const {id} of CALCULUS_DATA.cardItems) {
+    if (c.knownCards.includes(id)) values[`calculus:card:${id}`] = 'known';
+    else if (c.repeatCards.includes(id)) values[`calculus:card:${id}`] = 'repeat';
+  }
+  for (const {id} of CALCULUS_DATA.clozeItems) {
+    if (c.completedCloze.includes(id)) values[`calculus:cloze:${id}`] = 'done';
+    else if (c.repeatCloze.includes(id)) values[`calculus:cloze:${id}`] = 'repeat';
+  }
+  for (const {id} of CALCULUS_DATA.proofItems) if (c.solvedProofs.includes(id)) values[`calculus:proof:${id}`] = true;
+
+  if (safeGet(LS_PHYSICS_ACTIVE)) values['active:physics'] = loadPhysicsActive();
+  if (safeGet(LS_GEOMETRY) || safeGet(LS_GEOMETRY_FALLBACK)) values['active:analytic-geometry'] = geo.activeId;
+  if (safeGet(LS_CALCULUS)) values['active:calculus'] = c.selectedTicketId;
+  if (safeGet(LS_LAST_VISIT)) {
+    const visit = loadLastVisit();
+    const meta = Object.prototype.hasOwnProperty.call(SUBJECT_MAP, visit.subject) && SUBJECT_MAP[visit.subject];
+    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= meta.total &&
+        meta.modes.some(mode => mode.value === visit.mode)) values['visit:last'] = visit;
+  }
+  return values;
+}
+
+function readFields(fields: FieldValues) {
+  function ticketFor(subject: SubjectId, n: unknown) {
+    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= SUBJECT_MAP[subject].total ? n : 1;
+  }
+  const physicsLearned: Record<number, boolean> = {};
+  const physicsRepeat: Record<number, boolean> = {};
+  const geometryStatuses: Record<number, GeometryStatus> = {};
+  for (const {id} of PHYSICS_DATA.tickets) {
+    const v = fields[`physics:ticket:${id}`];
+    if (v === 'learned' || v === 'both') physicsLearned[id] = true;
+    if (v === 'repeat' || v === 'both') physicsRepeat[id] = true;
+  }
+  for (const {id} of GEOMETRY_DATA.questions) {
+    const v = fields[`geometry:ticket:${id}`];
+    if (v === 'learned' || v === 'repeat') geometryStatuses[id] = v;
+  }
+  const physicsActive = ticketFor('physics', fields['active:physics']);
+  const geometryActive = ticketFor('analytic-geometry', fields['active:analytic-geometry']);
+  const raw = fields['visit:last'] as Partial<LastVisit> | undefined;
+  const subject = raw?.subject && Object.prototype.hasOwnProperty.call(SUBJECT_MAP, raw.subject) ? raw.subject : 'physics';
+  const meta = SUBJECT_MAP[subject];
+  const lastVisit = {
+    subject,
+    ticketId: ticketFor(subject, raw?.ticketId ?? physicsActive),
+    mode: meta.modes.some(m => m.value === raw?.mode) ? raw!.mode! : meta.defaultMode,
+  };
+  return {
+    physicsLearned, physicsRepeat, geometryStatuses, physicsActive, geometryActive, lastVisit,
+    physicsFormulasDone: PHYSICS_DATA.tickets.filter(({id}) => fields[`physics:formula:${id}`] === true).map(({id}) => id),
+    calculus: {
+      selectedTicketId: ticketFor('calculus', fields['active:calculus']),
+      studiedTickets: CALCULUS_DATA.tickets.filter(({id}) => fields[`calculus:ticket:${id}`] === true).map(({id}) => id),
+      knownCards: CALCULUS_DATA.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'known').map(({id}) => id),
+      repeatCards: CALCULUS_DATA.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'repeat').map(({id}) => id),
+      completedCloze: CALCULUS_DATA.clozeItems.filter(({id}) => fields[`calculus:cloze:${id}`] === 'done').map(({id}) => id),
+      repeatCloze: CALCULUS_DATA.clozeItems.filter(({id}) => fields[`calculus:cloze:${id}`] === 'repeat').map(({id}) => id),
+      solvedProofs: CALCULUS_DATA.proofItems.filter(({id}) => fields[`calculus:proof:${id}`] === true).map(({id}) => id),
+    } satisfies CalculusProgress,
+  };
+}
+
+function saveGuestFields(fields: FieldValues) {
+  const guest = readFields(fields);
+  safeSet(LS_PHYSICS_LEARNED, JSON.stringify(guest.physicsLearned));
+  safeSet(LS_PHYSICS_REPEAT, JSON.stringify(guest.physicsRepeat));
+  safeSet(LS_PHYSICS_FORMULAS, JSON.stringify(guest.physicsFormulasDone));
+  if (fields['active:physics']) safeSet(LS_PHYSICS_ACTIVE, String(guest.physicsActive));
+  if (fields['visit:last']) safeSet(LS_LAST_VISIT, JSON.stringify(guest.lastVisit));
+  const merge = (key: string, value: object, fallback?: string) => {
+    let old: object = {};
+    try {
+      const raw = JSON.parse(safeGet(key) ?? (fallback ? safeGet(fallback) : null) ?? '{}');
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) old = raw;
+    } catch { /* Invalid legacy extras can be ignored. */ }
+    safeSet(key, JSON.stringify({ ...old, ...value }));
+  };
+  merge(LS_GEOMETRY, { statuses: guest.geometryStatuses, activeId: guest.geometryActive }, LS_GEOMETRY_FALLBACK);
+  merge(LS_CALCULUS, guest.calculus);
+}
+
 function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
   if (!raw || raw === 'home') {
@@ -224,6 +337,8 @@ interface StudyContextValue {
   setMode: (mode: string) => void;
   selectTicket: (ticketId: number) => void;
   lastVisit: LastVisit;
+  syncStatus: SyncStatus;
+  refreshSync: () => void;
 
   // Theme & Appearance
   themePref: ThemePreference;
@@ -271,25 +386,73 @@ interface StudyContextValue {
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: ReactNode }) {
-  const [physicsLearned, setPhysicsLearned] = useState<Record<number, boolean>>(() =>
-    loadBoolMap(LS_PHYSICS_LEARNED),
-  );
-  const [physicsRepeat, setPhysicsRepeat] = useState<Record<number, boolean>>(() =>
-    loadBoolMap(LS_PHYSICS_REPEAT),
-  );
-  const [physicsFormulasDone, setPhysicsFormulasDone] = useState<number[]>(() =>
-    loadNumberList(LS_PHYSICS_FORMULAS),
-  );
-  const [physicsActive, setPhysicsActive] = useState<number>(loadPhysicsActive);
+  const [fields, setFields] = useState<FieldValues>(loadGuestFields);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const currentFields = useRef(fields);
+  const cloud = useRef<ReturnType<typeof createStudySync> | null>(null);
+  const publish = useCallback((next: FieldValues) => {
+    currentFields.current = next;
+    setFields(next);
+  }, []);
+  const refreshSync = useCallback(() => cloud.current?.refresh(), []);
+  const edit = useCallback((changes: FieldValues) => {
+    const next = Object.fromEntries(Object.entries(changes).filter(([key, value]) =>
+      // A clear is meaningful even if the cached cloud state is not here yet.
+      value === null ? cloud.current || currentFields.current[key] != null
+        : JSON.stringify(currentFields.current[key]) !== JSON.stringify(value),
+    ));
+    if (Object.keys(next).length === 0) return;
+    if (cloud.current) {
+      cloud.current.edit(next);
+    } else {
+      const merged = { ...currentFields.current, ...next };
+      publish(merged);
+      saveGuestFields(merged);
+    }
+  }, [publish]);
 
-  const initialGeo = useMemo(loadGeometryStore, []);
-  const [geometryStatuses, setGeometryStatuses] = useState<Record<number, GeometryStatus>>(
-    initialGeo.statuses,
-  );
-  const [geometryActive, setGeometryActive] = useState<number>(initialGeo.activeId);
+  useEffect(() => {
+    const scope = examAuth.studyScope();
+    if (!scope) return;
+    let activeUser: string | null = null;
+    const claimKey = `${scope}:legacy-study-owner`;
+    const unsubscribe = examAuth.subscribe(session => {
+      const id = session?.user.id ?? null;
+      if (id === activeUser) return;
+      cloud.current?.stop();
+      cloud.current = null;
+      activeUser = id;
+      if (!id) {
+        publish(loadGuestFields());
+        setSyncStatus('local');
+        return;
+      }
+      const claim = safeGet(claimKey);
+      let seed: FieldValues | undefined;
+      if (claim === id || !claim) {
+        // Claim only once per browser and only for this account; never restore removed marks.
+        seed = loadGuestFields();
+        if (!claim) safeSet(claimKey, id);
+      }
+      const sync = createStudySync({
+        userId: id,
+        scope,
+        rpc: examAuth.syncStudy,
+        onValues: publish,
+        onStatus: setSyncStatus,
+      });
+      cloud.current = sync;
+      sync.start(seed);
+    });
+    return () => {
+      unsubscribe();
+      cloud.current?.stop();
+      cloud.current = null;
+    };
+  }, [publish]);
 
-  const [calculus, setCalculus] = useState<CalculusProgress>(loadCalculusStore);
-  const [lastVisit, setLastVisit] = useState<LastVisit>(loadLastVisit);
+  const { physicsLearned, physicsRepeat, physicsFormulasDone, physicsActive,
+    geometryStatuses, geometryActive, calculus, lastVisit } = useMemo(() => readFields(fields), [fields]);
 
   const [themePref, setThemePrefState] = useState<ThemePreference>(() => {
     const raw = safeGet(LS_THEME);
@@ -362,53 +525,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('hashchange', onHash);
   }, [activeBySubject]);
 
-  // Persist Physics
-  useEffect(() => {
-    safeSet(LS_PHYSICS_LEARNED, JSON.stringify(physicsLearned));
-  }, [physicsLearned]);
-
-  useEffect(() => {
-    safeSet(LS_PHYSICS_REPEAT, JSON.stringify(physicsRepeat));
-  }, [physicsRepeat]);
-
-  useEffect(() => {
-    safeSet(LS_PHYSICS_FORMULAS, JSON.stringify(physicsFormulasDone));
-  }, [physicsFormulasDone]);
-
-  useEffect(() => {
-    safeSet(LS_PHYSICS_ACTIVE, String(physicsActive));
-  }, [physicsActive]);
-
-  // Persist Geometry
-  useEffect(() => {
-    safeSet(
-      LS_GEOMETRY,
-      JSON.stringify({
-        statuses: geometryStatuses,
-        activeId: geometryActive,
-        theme: resolvedTheme,
-      }),
-    );
-  }, [geometryStatuses, geometryActive, resolvedTheme]);
-
-  // Persist Calculus
-  useEffect(() => {
-    try {
-      const existingRaw = safeGet(LS_CALCULUS);
-      const existing = existingRaw ? JSON.parse(existingRaw) : {};
-      safeSet(
-        LS_CALCULUS,
-        JSON.stringify({
-          ...(existing && typeof existing === 'object' ? existing : {}),
-          ...calculus,
-          theme: resolvedTheme,
-        }),
-      );
-    } catch {
-      safeSet(LS_CALCULUS, JSON.stringify({ ...calculus, theme: resolvedTheme }));
-    }
-  }, [calculus, resolvedTheme]);
-
   // Document title
   useEffect(() => {
     if (route.view === 'hub') {
@@ -420,13 +536,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   }, [route]);
 
   const recordVisit = useCallback((subject: SubjectId, ticketId: number, mode: string) => {
-    const next: LastVisit = { subject, ticketId, mode };
-    setLastVisit(next);
-    safeSet(LS_LAST_VISIT, JSON.stringify(next));
-    if (subject === 'physics') setPhysicsActive(ticketId);
-    else if (subject === 'analytic-geometry') setGeometryActive(ticketId);
-    else setCalculus((prev) => ({ ...prev, selectedTicketId: ticketId }));
-  }, []);
+    edit({ ['active:' + subject]: ticketId, 'visit:last': { subject, ticketId, mode } });
+  }, [edit]);
 
   const navigateHub = useCallback(() => {
     const next: RouteState = { view: 'hub', ticketId: 1, mode: 'notes' };
@@ -494,125 +605,53 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const togglePhysicsLearned = useCallback((id: number, value?: boolean) => {
-    setPhysicsLearned((prev) => {
-      const next = { ...prev };
-      const shouldSet = value !== undefined ? value : !prev[id];
-      if (shouldSet) next[id] = true;
-      else delete next[id];
-      return next;
-    });
-    if (value === true) {
-      setPhysicsRepeat((prev) => {
-        if (!prev[id]) return prev;
-        const copy = { ...prev };
-        delete copy[id];
-        return copy;
-      });
-    }
-  }, []);
+    const key = `physics:ticket:${id}`;
+    const v = currentFields.current[key];
+    const set = value === undefined ? v !== 'learned' && v !== 'both' : value;
+    const remaining = v === 'repeat' || v === 'both' ? 'repeat' : null;
+    edit({ [key]: set ? 'learned' : remaining });
+  }, [edit]);
 
   const togglePhysicsRepeat = useCallback((id: number, value?: boolean) => {
-    setPhysicsRepeat((prev) => {
-      const next = { ...prev };
-      const shouldSet = value !== undefined ? value : !prev[id];
-      if (shouldSet) next[id] = true;
-      else delete next[id];
-      return next;
-    });
-    if (value === true) {
-      setPhysicsLearned((prev) => {
-        if (!prev[id]) return prev;
-        const copy = { ...prev };
-        delete copy[id];
-        return copy;
-      });
-    }
-  }, []);
+    const key = `physics:ticket:${id}`;
+    const v = currentFields.current[key];
+    const set = value === undefined ? v !== 'repeat' && v !== 'both' : value;
+    const remaining = v === 'learned' || v === 'both' ? 'learned' : null;
+    edit({ [key]: set ? 'repeat' : remaining });
+  }, [edit]);
 
   const markPhysicsFormulaDone = useCallback((ticketId: number, done = true) => {
-    setPhysicsFormulasDone((prev) => {
-      const has = prev.includes(ticketId);
-      if (done) return has ? prev : [...prev, ticketId];
-      return prev.filter((x) => x !== ticketId);
-    });
-  }, []);
+    edit({ [`physics:formula:${ticketId}`]: done ? true : null });
+  }, [edit]);
 
-  const resetPhysicsProgress = useCallback(() => {
-    setPhysicsLearned({});
-    setPhysicsRepeat({});
-    setPhysicsFormulasDone([]);
-  }, []);
+  const reset = useCallback((subject: SubjectId) => {
+    edit(Object.fromEntries(progressKeys[subject].map(key => [key, null])));
+  }, [edit]);
+  const resetPhysicsProgress = useCallback(() => reset('physics'), [reset]);
+  const resetGeometryProgress = useCallback(() => reset('analytic-geometry'), [reset]);
+  const resetCalculusProgress = useCallback(() => reset('calculus'), [reset]);
 
   const setGeometryStatus = useCallback((id: number, status: GeometryStatus | null) => {
-    setGeometryStatuses((prev) => {
-      const next = { ...prev };
-      if (!status) delete next[id];
-      else next[id] = status;
-      return next;
-    });
-  }, []);
-
-  const resetGeometryProgress = useCallback(() => {
-    setGeometryStatuses({});
-  }, []);
+    edit({ [`geometry:ticket:${id}`]: status });
+  }, [edit]);
 
   const toggleCalculusStudied = useCallback((id: number, value?: boolean) => {
-    setCalculus((prev) => {
-      const has = prev.studiedTickets.includes(id);
-      const shouldAdd = value !== undefined ? value : !has;
-      const studiedTickets = shouldAdd
-        ? has
-          ? prev.studiedTickets
-          : [...prev.studiedTickets, id]
-        : prev.studiedTickets.filter((x) => x !== id);
-      return { ...prev, studiedTickets };
-    });
-  }, []);
+    const key = `calculus:ticket:${id}`;
+    edit({ [key]: (value ?? currentFields.current[key] !== true) ? true : null });
+  }, [edit]);
 
   const markCalculusCard = useCallback((cardId: string, status: 'known' | 'repeat' | 'clear') => {
-    setCalculus((prev) => {
-      const known = prev.knownCards.filter((id) => id !== cardId);
-      const repeat = prev.repeatCards.filter((id) => id !== cardId);
-      if (status === 'known') known.push(cardId);
-      if (status === 'repeat') repeat.push(cardId);
-      return { ...prev, knownCards: known, repeatCards: repeat };
-    });
-  }, []);
+    edit({ [`calculus:card:${cardId}`]: status === 'clear' ? null : status });
+  }, [edit]);
 
   const markCalculusCloze = useCallback((clozeId: string, status: 'done' | 'repeat' | 'clear') => {
-    setCalculus((prev) => {
-      const done = prev.completedCloze.filter((id) => id !== clozeId);
-      const repeat = prev.repeatCloze.filter((id) => id !== clozeId);
-      if (status === 'done') done.push(clozeId);
-      if (status === 'repeat') repeat.push(clozeId);
-      return { ...prev, completedCloze: done, repeatCloze: repeat };
-    });
-  }, []);
+    edit({ [`calculus:cloze:${clozeId}`]: status === 'clear' ? null : status });
+  }, [edit]);
 
   const toggleCalculusProofSolved = useCallback((proofId: string, solved?: boolean) => {
-    setCalculus((prev) => {
-      const has = prev.solvedProofs.includes(proofId);
-      const shouldAdd = solved !== undefined ? solved : !has;
-      const solvedProofs = shouldAdd
-        ? has
-          ? prev.solvedProofs
-          : [...prev.solvedProofs, proofId]
-        : prev.solvedProofs.filter((id) => id !== proofId);
-      return { ...prev, solvedProofs };
-    });
-  }, []);
-
-  const resetCalculusProgress = useCallback(() => {
-    setCalculus((prev) => ({
-      ...prev,
-      studiedTickets: [],
-      knownCards: [],
-      repeatCards: [],
-      solvedProofs: [],
-      completedCloze: [],
-      repeatCloze: [],
-    }));
-  }, []);
+    const key = `calculus:proof:${proofId}`;
+    edit({ [key]: (solved ?? currentFields.current[key] !== true) ? true : null });
+  }, [edit]);
 
   const subjectProgress = useMemo(() => {
     const pDone = Object.values(physicsLearned).filter(Boolean).length;
@@ -717,6 +756,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setMode,
       selectTicket,
       lastVisit,
+      syncStatus,
+      refreshSync,
       themePref,
       resolvedTheme,
       setThemePref,
@@ -755,6 +796,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setMode,
       selectTicket,
       lastVisit,
+      syncStatus,
+      refreshSync,
       themePref,
       resolvedTheme,
       setThemePref,
