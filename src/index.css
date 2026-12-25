@@ -206,9 +206,16 @@ button,
   transform: scale(0.975);
 }
 
-/* Real ~16% smaller mobile GlassTabBar dimensions (preserves untouched liquid-glass files & WebGL lens coords) */
+/* Size the real host, so the lens and touch targets share the same bounds.
+   Keep the compact tablet layout. Short touch viewports cover landscape phones. */
+@media (width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse) {
+  .in-study-shell {
+    --phone-tabbar-extra: 10.4px;
+  }
+}
+
 .mobile-tabbar-sized [data-glass-host] {
-  height: 52px;
+  height: calc(52px + var(--phone-tabbar-extra, 0px));
 }
 
 .mobile-tabbar-sized [role="tab"] > span:first-child {

@@ -204,11 +204,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         )}
       </AnimatePresence>
 
-      {/* Floating bottom iOS 26 Liquid Glass Tab Bar — ~16% smaller via real dimensions (preserves native animations) */}
+      {/* Floating bottom iOS 26 Liquid Glass Tab Bar (native touch and lens geometry) */}
       <motion.div
         initial={false}
         animate={{
-          y: chromeHidden ? 96 : 0,
+          y: chromeHidden ? 'max(96px, 100%)' : 'max(0px, 0%)',
           opacity: chromeHidden ? 0 : 1,
         }}
         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
