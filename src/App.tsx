@@ -185,7 +185,7 @@ function StudyShell() {
   if (route.view === 'calculus' && route.mode === 'exam') {
     return (
       <Suspense fallback={<p role="status" className="p-6">Открываем вопросы экзамена…</p>}>
-        <CalculusExamReader questionId={route.officialQuestion} legacyTicketId={route.ticketId} />
+        <CalculusExamReader questionId={route.officialQuestion} legacyTicketId={route.ticketId} recall={route.officialRecall} />
       </Suspense>
     );
   }

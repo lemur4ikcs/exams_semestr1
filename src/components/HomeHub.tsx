@@ -222,6 +222,11 @@ export function HomeHub() {
                 );
               })}
             </div>
+            <a href="#/calculus/exam"
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/30 bg-white/15 px-3 text-sm font-semibold text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+              Матанализ: 95 вопросов экзамена
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" />
+            </a>
           </div>
         </section>
 

@@ -65,6 +65,7 @@ export interface LastVisit {
 export interface RouteState {
   /** Separate namespace: never used as a progress/sync ticket ID. */
   officialQuestion?: number;
+  officialRecall?: boolean;
   view: 'hub' | SubjectId;
   ticketId: number;
   mode: string;
@@ -325,9 +326,11 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   const meta = SUBJECT_MAP[maybeSubject];
   if (maybeSubject === 'calculus' && segs[1] === 'exam') {
     // Official numbers can exceed the old 76. Keep the legacy reading position untouched.
-    const from = Number(new URLSearchParams(queryPart ?? '').get('from'));
+    const params = new URLSearchParams(queryPart ?? '');
+    const from = Number(params.get('from'));
     return {
       view: 'calculus', ticketId: Number.isInteger(from) && from >= 1 && from <= meta.total ? from : fallbackActive.calculus, mode: 'exam',
+      officialRecall: params.get('recall') === '1',
       officialQuestion: segs[2] === undefined ? undefined : (/^[1-9]\d*$/.test(segs[2]) ? Number(segs[2]) : -1),
     };
   }
@@ -558,7 +561,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     const onHash = () => {
       const parsed = parseHashRoute(activeBySubject);
       setRoute((prev) =>
-        prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode && prev.officialQuestion === parsed.officialQuestion
+        prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode && prev.officialQuestion === parsed.officialQuestion && prev.officialRecall === parsed.officialRecall
           ? prev
           : parsed,
       );
