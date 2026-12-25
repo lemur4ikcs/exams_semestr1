@@ -186,6 +186,9 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 [data-glass-popup] :is([role=option],[role=menuitem],[data-glass-item])[data-disabled]{--glass-base:.4}
 [data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]){overflow:hidden}
 [data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]){transition:opacity .16s ease}
+@media (prefers-reduced-motion:no-preference){
+[data-glass-popup][data-glass-off][data-open]:not([data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){transition-duration:calc(.16s * var(--glass-open-duration-scale,1))}
+}
 [data-glass-popup][data-glass-off]:is([data-starting-style],[data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:0}
 [data-glass-anchor]>:not(canvas){translate:0 var(--glass-sway-y,0px);scale:var(--glass-sway-sx,1) var(--glass-sway-sy,1);filter:var(--glass-lit,none)}
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
@@ -233,6 +236,7 @@ const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: nu
 
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
 function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom) {
+  let openDurationScale = 1
   /** Its own tempo (the `tempo` prop), if it has one; else the page's (see GlassTempo in engine.ts). */
   let tempo: GlassTempo | undefined
   const quick = () => tempoOf(tempo) === 'quick'
@@ -1144,6 +1148,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const pace = morphs ? QUICK.morph : QUICK.stretch
         dt *= goal ? pace.open : pace.close
       }
+      // Advance the original opening on a faster clock; the recorded timeline is still in
+      // spring time, so rewinding uses the same unscaled rate on close.
+      if (goal) dt /= openDurationScale
       // A morphing surface may stay as it is for a moment before it goes back in (MORPH.closeDelay).
       if (goal) lingered = 0, (rebounding = false)
       else if (morphs && rewind === null && open.x > 0.004 && lingered < MORPH.closeDelay) {
@@ -1688,7 +1695,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (next) host.dataset.glassTempo = next
     else delete host.dataset.glassTempo
   }
-  return { setTrigger, setPanel, setTempo, setSurface }
+  const setOpenDurationScale = (next: number) => {
+    openDurationScale = Number.isFinite(next) && next > 0 ? next : 1
+  }
+  return { setTrigger, setPanel, setTempo, setSurface, setOpenDurationScale }
 }
 
 export type GlassPopup = ReturnType<typeof createMorph>
@@ -1783,10 +1793,11 @@ export function GlassPopupText({ children, delay = 0, className }: { children: s
 export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
 
 /** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
-export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, surface }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; surface?: GlassSurface } = {}): GlassPopup {
+export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, openDurationScale = 1, surface }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; openDurationScale?: number; surface?: GlassSurface } = {}): GlassPopup {
   const popup = useMemo(() => createMorph(matchWidth, opening, from), [matchWidth, opening, from])
   // (Read on every frame: a change takes effect at once, with nothing made again.)
   popup.setTempo(tempo)
+  popup.setOpenDurationScale(openDurationScale)
   popup.setSurface(useGlassSurface(surface, DEFAULT_SURFACE))
   return popup
 }

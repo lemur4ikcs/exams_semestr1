@@ -1,4 +1,4 @@
-import { memo, startTransition, useMemo, useState } from 'react';
+import { memo, startTransition, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPopoverController } from '@ui-sdk/react/popover';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -33,6 +33,16 @@ interface MobileChromeProps {
   chromeHidden: boolean;
 }
 
+// Same phone-only breakpoint as the tab bar sizing in index.css.
+const PHONE_VIEWPORT =
+  '(width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse)';
+const viewportIsPhone = () => window.matchMedia(PHONE_VIEWPORT).matches;
+function subscribeToPhoneViewport(listener: () => void) {
+  const query = window.matchMedia(PHONE_VIEWPORT);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+
 const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   value: s.id,
   label: s.shortTitle,
@@ -57,6 +67,7 @@ function getModeIcon(mode: string) {
 
 export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
   const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudy();
+  const isPhone = useSyncExternalStore(subscribeToPhoneViewport, viewportIsPhone, () => false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const tocController = useMemo(() => createPopoverController(), []);
@@ -110,6 +121,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
                 if (next) navigateSubject(next as SubjectId);
               }}
               options={SUBJECT_OPTIONS}
+              openDurationScale={isPhone ? 0.6 : undefined}
               className="mobile-subject-select !w-[126px] !gap-0"
             />
           </div>
