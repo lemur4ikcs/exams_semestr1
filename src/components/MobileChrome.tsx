@@ -1,4 +1,4 @@
-import { memo, startTransition, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPopoverController } from '@ui-sdk/react/popover';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -74,6 +74,31 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
 
   const subject = route.view === 'hub' ? null : route.view;
   const meta = subject ? SUBJECT_MAP[subject] : null;
+  const showTicketBtn = route.mode === 'notes' || route.mode === 'theory';
+  const [warmSubject, setWarmSubject] = useState<SubjectId | null>(null);
+  const [tocLive, setTocLive] = useState(false);
+  const [tocReset, setTocReset] = useState(0);
+  const keepTickets = isPhone && !!subject && warmSubject === subject;
+  // Prime the native hidden panel (not its glass or any GPU resources) after the reader
+  // has painted. A tap before idle still opens immediately, using the normal mount path.
+  useEffect(() => {
+    if (!isPhone || !subject || !showTicketBtn) return;
+    let idle: number | undefined;
+    const warm = () => startTransition(() => setWarmSubject(subject));
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function')
+        idle = window.requestIdleCallback(warm);
+      else warm();
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+  }, [isPhone, subject, showTicketBtn]);
+  const chooseTicket = useCallback((id: number) => {
+    tocController.close();
+    requestAnimationFrame(() => startTransition(() => selectTicket(id)));
+  }, [tocController, selectTicket]);
   const tabItems: GlassTabBarItem<string>[] = useMemo(
     () =>
       meta
@@ -87,8 +112,6 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
   );
 
   if (!subject || !meta) return null;
-
-  const showTicketBtn = route.mode === 'notes' || route.mode === 'theory';
 
   const subjectControl = (
     <GlassSelect
@@ -107,7 +130,18 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
     />
   );
   const ticketControl = showTicketBtn ? (
-    <GlassPopover key="tickets" controller={tocController} onOpenChange={setTocOpen}>
+    <GlassPopover key="tickets" controller={tocController}
+      onOpenChange={(open) => {
+        setTocOpen(open);
+        if (open) setTocLive(true);
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) {
+          setTocLive(false);
+          setTocReset((n) => n + 1);
+        }
+      }}
+    >
       <GlassPopoverTrigger
         aria-label="Открыть оглавление билетов"
         className={isPhone
@@ -118,6 +152,8 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         <span className="tabular">№{route.ticketId}</span>
       </GlassPopoverTrigger>
       <GlassPopoverContent
+        keepMounted={keepTickets}
+        renderGlass={!keepTickets || tocLive}
         data-glass-viewport-list=""
         over="edge"
         side="bottom"
@@ -137,12 +173,8 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
             insideGlass
             subject={subject}
             activeTicketId={route.ticketId}
-            onSelectTicket={(id) => {
-              tocController.close();
-              requestAnimationFrame(() => {
-                startTransition(() => selectTicket(id));
-              });
-            }}
+            resetAfterClose={tocReset}
+            onSelectTicket={chooseTicket}
           />
         </div>
       </GlassPopoverContent>

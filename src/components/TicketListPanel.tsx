@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
@@ -23,6 +23,8 @@ interface TicketListPanelProps {
   className?: string;
   /** When mounted inside a Liquid Glass popover, use lightweight native pills instead of nested WebGL2 GlassTabs. */
   insideGlass?: boolean;
+  /** Closed, retained mobile panels start the next opening in their original state. */
+  resetAfterClose?: number;
 }
 
 type StatusFilter = 'all' | 'todo' | 'done' | 'repeat';
@@ -41,6 +43,7 @@ export const TicketListPanel = memo(function TicketListPanel({
   onSelectTicket,
   className,
   insideGlass = false,
+  resetAfterClose = 0,
 }: TicketListPanelProps) {
   const {
     physicsLearned,
@@ -52,6 +55,13 @@ export const TicketListPanel = memo(function TicketListPanel({
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setQuery('');
+    setFilter('all');
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [resetAfterClose, subject]);
 
   const meta = SUBJECT_MAP[subject];
   const prog = subjectProgress[subject];
@@ -206,7 +216,7 @@ export const TicketListPanel = memo(function TicketListPanel({
       </div>
 
       {/* Scrollable list */}
-      <div className="apple-scroll min-h-0 flex-1 overflow-y-auto p-2">
+      <div ref={scrollRef} className="apple-scroll min-h-0 flex-1 overflow-y-auto p-2">
         {filtered.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-[var(--ink-secondary)]">
             Ничего не подходит под фильтр.

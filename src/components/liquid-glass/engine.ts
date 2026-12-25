@@ -3091,6 +3091,37 @@ function createEngine(): GlassEngine | null {
    */
   const SHOWN = { pad: 3, most: 0.85 }
   type Shown = { x: number; y: number; w: number; h: number }
+  // The moving, viewport-sized TOC can present the existing WebGL buffer
+  // directly. Its siblings still take their small 2D copies before it is drawn.
+  // Keep the 2D surface for the final still and as the fallback.
+  const touch = matchMedia('(any-pointer: coarse)')
+  let presented: GlassView | undefined
+  let lastDirectSize = ''
+  const retire = (v: GlassView) => {
+    if (presented !== v) return
+    glCanvas.remove()
+    v.canvas.style.visibility = ''
+    presented = undefined
+  }
+  const present = (v: GlassView) => {
+    if (presented !== v) {
+      if (presented) retire(presented)
+      glCanvas.style.cssText = v.canvas.style.cssText
+      glCanvas.setAttribute('aria-hidden', 'true')
+      glCanvas.dataset.glassDirect = ''
+      // A shared buffer with another view's temporary pixels must never become
+      // part of a DOM snapshot for that view.
+      glCanvas.dataset.glassSkip = ''
+      v.canvas.after(glCanvas)
+      v.canvas.style.visibility = 'hidden'
+      presented = v
+    } else {
+      for (const prop of ['left', 'top', 'width', 'height', 'clip-path'] as const) {
+        const value = v.canvas.style.getPropertyValue(prop)
+        if (glCanvas.style.getPropertyValue(prop) !== value) glCanvas.style.setProperty(prop, value)
+      }
+    }
+  }
   const shownOf = (m: GlassLens, dpr: number, devW: number, devH: number, melted: number, halo: boolean): Shown | null => {
     if (melted || halo || m.blob || (m.droplet && m.droplet.r > 0) || m.droplets?.length) return null
     const unit = m.unit
@@ -3126,15 +3157,59 @@ function createEngine(): GlassEngine | null {
     return (x1 - x0) * (y1 - y0) < SHOWN.most * devW * devH ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
   }
 
+  /** Conservative support for the TOC's joined box morph, in device pixels. */
+  const viewportSupportOf = (m: GlassLens, dpr: number, devW: number, devH: number, melted: number, halo: boolean): Shown | null => {
+    const b = m.blob
+    // A wide halo can shade outside this rectangle by design. So can the
+    // other optional topologies: keep the original bounds when present.
+    if (!b || melted || halo || (m.droplet?.r ?? 0) > 0 || m.droplets?.length) return null
+    // Every rounded/squircle box distance is at least the signed distance
+    // to the nearest vertical/horizontal side when beyond its bounding box.
+    // The smooth min cannot grow this union by more than k/4. Neck fade can
+    // only reduce k. A few CSS px cover derivatives and the 2.5 CSS px rim.
+    const inset = Math.max(b.k, 0.001 * m.unit) / 4 + 8
+    const hx = Math.max(m.hx, m.unit / 2)
+    const hy = Math.max(m.hy, m.unit / 2)
+    let side = inset
+    let up = inset
+    let down = inset
+    if (m.face) {
+      // The face's gaussian soft shadow has quantized away well before six
+      // sigma in the 8-bit output buffer. Include its full visible falloff.
+      const reach = 6 * m.face.shadow.sigma + Math.abs(m.face.shadow.y) + 8
+      side = Math.max(side, inset + reach)
+      up = Math.max(up, inset + reach)
+      down = Math.max(down, inset + reach)
+    }
+    if (m.shadow * m.strength > 0) {
+      const softness = m.shadowSoftness * m.unit
+      const offset = m.shadowOffset * m.unit
+      if (!(softness > 0) || !Number.isFinite(offset)) return null
+      side = Math.max(side, inset + 1.5 * softness)
+      up = Math.max(up, inset + softness - offset, inset + 1.5 * softness - 1.6 * offset)
+      down = Math.max(down, inset + softness + offset, inset + 1.5 * softness + 1.6 * offset)
+    }
+    const l = Math.min(m.bodyX - hx, b.x - b.hx)
+    const r = Math.max(m.bodyX + hx, b.x + b.hx)
+    const t = Math.min(-hy, b.y - b.hy)
+    const u = Math.max(hy, b.y + b.hy)
+    const x = Math.max(0, Math.floor((m.cx + l - side) * dpr))
+    const y = Math.max(0, Math.floor((m.cy + t - up) * dpr))
+    const x1 = Math.min(devW, Math.ceil((m.cx + r + side) * dpr))
+    const y1 = Math.min(devH, Math.ceil((m.cy + u + down) * dpr))
+    return x1 > x && y1 > y ? { x, y, w: x1 - x, h: y1 - y } : null
+  }
+
   /**
    * `kept`: nothing asked for this frame but a picture of the surroundings on its way to the next: the page's picture is kept, whatever its age.
    * `lightOnly`: only the light moved; the page's picture is kept too while the pointer is not near (POINTER_NEAR).
    */
-  const draw = (v: GlassView, refresh: boolean, repaint: boolean, read?: GlassLens | null, kept = false, lightOnly = false) => {
+  const draw = (v: GlassView, refresh: boolean, repaint: boolean, read?: GlassLens | null, kept = false, lightOnly = false, useDirect = false) => {
     const m = read !== undefined ? read : v.lens(refresh)
     let on = shown.get(v)
     if (!on) shown.set(v, (on = { sent: [], box: '' }))
     if (!m || m.width < 2 || m.height < 2) {
+      retire(v)
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
       on.sent.length = 0
       return
@@ -3152,7 +3227,11 @@ function createEngine(): GlassEngine | null {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
-    if (v.canvas.width !== devW || v.canvas.height !== devH) {
+    const size = useDirect ? `${devW}:${devH}` : ''
+    // Shrink at most once per panel size (e.g. rotate after a wider surface).
+    // If another view repeatedly needs a larger buffer, leave it reusable.
+    const direct = useDirect && (size !== lastDirectSize || (glCanvas.width <= devW && glCanvas.height <= devH))
+    if (!direct && (v.canvas.width !== devW || v.canvas.height !== devH)) {
       v.canvas.width = devW
       v.canvas.height = devH
       on.sent.length = 0
@@ -3525,12 +3604,18 @@ function createEngine(): GlassEngine | null {
     const clipKey = clip && [clip.left, clip.top, clip.right, clip.bottom].join(':')
     const sameClip = on.clip === clipKey
     on.clip = clipKey
-    if (sameClip && fresh && on.sent.length === sent.length && sent.every((value, i) => value === on.sent[i])) return
+    // The directly presented buffer is transient: another view may have
+    // drawn into it this tick. Repaint it last even if our own uniforms match.
+    if (!direct && presented !== v && sameClip && fresh && on.sent.length === sent.length && sent.every((value, i) => value === on.sent[i])) return
     on.sent = sent.slice()
     // The shared GL canvas only grows; each view is drawn into its bottom-left corner.
-    if (glCanvas.width < devW || glCanvas.height < devH) {
-      glCanvas.width = Math.max(glCanvas.width, devW)
-      glCanvas.height = Math.max(glCanvas.height, devH)
+    if (direct) {
+      if (glCanvas.width !== devW) glCanvas.width = devW
+      if (glCanvas.height !== devH) glCanvas.height = devH
+      lastDirectSize = size
+    } else {
+      if (glCanvas.width < devW) glCanvas.width = devW
+      if (glCanvas.height < devH) glCanvas.height = devH
     }
     gl.viewport(0, 0, devW, devH)
     // What lies beneath, what rides on top and what surrounds the glass: the pictures taken on
@@ -3594,6 +3679,7 @@ function createEngine(): GlassEngine | null {
     // Only where this frame is anything but empty (see `shownOf`): the rest of the canvas is cleared.
     let only = shownOf(m, dpr, devW, devH, count, !!glow?.halo)
     if (clip) {
+      only ??= viewportSupportOf(m, dpr, devW, devH, count, !!glow?.halo && glow.halo.amount > 0 && glow.amount > 0)
       const x = Math.max(only?.x ?? 0, Math.floor(clip.left * dpr))
       const y = Math.max(only?.y ?? 0, Math.floor(clip.top * dpr))
       const x1 = Math.min(only ? only.x + only.w : devW, Math.ceil(clip.right * dpr))
@@ -3601,15 +3687,21 @@ function createEngine(): GlassEngine | null {
       if (x1 > x && y1 > y) only = { x, y, w: x1 - x, h: y1 - y }
     }
     if (only) {
+      // Unlike a cropped copy, direct presentation exposes the full buffer.
+      // Clear outside the scissor instead of exposing the preceding control.
+      if (direct) gl.clear(gl.COLOR_BUFFER_BIT)
       gl.enable(gl.SCISSOR_TEST)
       gl.scissor(only.x, devH - only.y - only.h, only.w, only.h)
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    v.ctx.clearRect(0, 0, devW, devH)
-    if (only) {
-      gl.disable(gl.SCISSOR_TEST)
-      v.ctx.drawImage(glCanvas, only.x, glCanvas.height - devH + only.y, only.w, only.h, only.x, only.y, only.w, only.h)
-    } else v.ctx.drawImage(glCanvas, 0, glCanvas.height - devH, devW, devH, 0, 0, devW, devH)
+    if (only) gl.disable(gl.SCISSOR_TEST)
+    if (direct) present(v)
+    else {
+      v.ctx.clearRect(0, 0, devW, devH)
+      if (only) v.ctx.drawImage(glCanvas, only.x, glCanvas.height - devH + only.y, only.w, only.h, only.x, only.y, only.w, only.h)
+      else v.ctx.drawImage(glCanvas, 0, glCanvas.height - devH, devW, devH, 0, 0, devW, devH)
+      retire(v)
+    }
     v.drawn?.()
   }
 
@@ -3669,6 +3761,9 @@ function createEngine(): GlassEngine | null {
       nears.clear()
     }
     const due: { v: GlassView; refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean }[] = []
+    // A fullscreen panel draws last, after all users of the shared scratch
+    // buffer, including the cohesive buttons handled in the second pass.
+    let panel: { v: GlassView; refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean; moving: boolean } | undefined
     /** A picture of the surroundings was asked for on this frame (`around`), and other glass waits for the next frame to ask for its own. */
     let walked = false
     let waiting = false
@@ -3690,7 +3785,10 @@ function createEngine(): GlassEngine | null {
       // this frame too, and puts itself back for as long as that lasts. (Glass out of sight is
       // not drawn: its fade is over by the time it is seen again.)
       let fading = turning.delete(v)
-      if (!v.visible) continue
+      if (!v.visible) {
+        retire(v)
+        continue
+      }
       const again = v.repaint === true
       // What surrounds it has changed (`around`): its picture of that is due, and the glass is
       // drawn for it as for a fade, with the layers it has. Glass that mirrors nothing has none.
@@ -3705,7 +3803,7 @@ function createEngine(): GlassEngine | null {
           if (a) walked = fading = a.due = true
         }
       }
-      if (moving || glowing || v.dirty || again || relight || fading) {
+      if (moving || glowing || v.dirty || again || relight || fading || presented === v) {
         // Nothing but that fade: the page's picture is not read again for it.
         const kept = !(moving || glowing || v.dirty || again || relight)
         const refresh = v.dirty
@@ -3713,8 +3811,12 @@ function createEngine(): GlassEngine | null {
         v.repaint = false
         // Only the light moved: the layers are as they were, so they are not painted again.
         const lightOnly = !(moving || glowing || refresh || again)
-        if (melts) due.push({ v, refresh, repaint: moving || refresh || again, kept, lightOnly })
-        else draw(v, refresh, moving || refresh || again, undefined, kept, lightOnly)
+        const repaint = moving || refresh || again
+        if (melts) due.push({ v, refresh, repaint, kept, lightOnly })
+        else if (presented === v || (!panel && touch.matches && moving && v.canvas.parentElement?.hasAttribute('data-glass-viewport-list'))) {
+          if (panel) draw(panel.v, panel.refresh, panel.repaint, undefined, panel.kept, panel.lightOnly)
+          panel = { v, refresh, repaint, kept, lightOnly, moving }
+        } else draw(v, refresh, repaint, undefined, kept, lightOnly)
       }
     }
     if (melting && (due.length || regroup)) {
@@ -3726,6 +3828,7 @@ function createEngine(): GlassEngine | null {
       for (const d of due) draw(d.v, d.refresh, d.repaint || regrouped.has(d.v), lensOf.get(d.v), d.kept, d.lightOnly && !changed.has(d.v) && !regrouped.has(d.v))
       for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v))
     }
+    if (panel) draw(panel.v, panel.refresh, panel.repaint, undefined, panel.kept, panel.lightOnly, panel.moving)
     // A view may have woken the engine during this frame (a popup that has just gone back in
     // does): the next frame is then already asked for, and asking again would start a second
     // loop beside this one, for as long as anything on the page moves.
@@ -4041,6 +4144,7 @@ function createEngine(): GlassEngine | null {
   glCanvas.addEventListener('webglcontextlost', () => {
     dead = true
     for (const v of views) {
+      retire(v)
       v.lost()
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
     }
@@ -4064,6 +4168,7 @@ function createEngine(): GlassEngine | null {
       wake()
     },
     remove: (v) => {
+      retire(v)
       views.delete(v)
       lights.delete(v)
       flashes.delete(v)
