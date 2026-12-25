@@ -135,11 +135,10 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       const accent = st.color
       pillColor = st.backgroundColor
       const lc = fit(labels.canvas, size.w, size.h)
-      const none = document.createElement('canvas').getContext('2d')!
       // The tabs are read as they are laid out, not as the bar is stretched on this frame.
       const { translate, scale } = host.style
       host.style.translate = host.style.scale = ''
-      paintOptions(lc, none, host, accent, () => accent, () => {
+      paintOptions(lc, null, host, accent, () => accent, () => {
         labels.stale = true
         again()
       })
@@ -187,8 +186,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       pill.style.height = `${h.toFixed(2)}px`
       pill.style.opacity = (1 - up).toFixed(3)
       canvas.style.opacity = Math.min(1, up / COVERS).toFixed(3)
-      if (up >= COVERS) host.dataset.glassMoving = ''
-      else delete host.dataset.glassMoving
+      host.toggleAttribute('data-glass-moving', up >= COVERS)
       return true
     }
     const pillHeight = (f: TabBarFrame) => (size.h - 2 * PILL_OVER + f.lens.grow) * f.lens.sy

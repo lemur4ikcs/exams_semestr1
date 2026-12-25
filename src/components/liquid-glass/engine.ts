@@ -146,13 +146,19 @@ export type GlassLens = {
   /** An outline: a second flat line on the very edge of the glass, `width` CSS px wide. The border line, if any, then lies just inside it. */
   outline?: { color: Rgb; alpha: number; width: number }
   /** Textured lens: paints what lies beneath and bends it. */
-  refraction?: {
-    /**
-     * Return `false` when both layers came out exactly as the last time, colours included: they
-     * are not uploaded again, not even on a frame that re-read sizes and colours.
-     * A painter that declares only `back` has no front layer (none is cleared or uploaded).
-     */
+  refraction?: ({
+    /** A painter with only one argument has no front layer. */
     paint: (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D) => void | boolean
+    cachedBack?: never
+  } | {
+    paint?: never
+    /**
+     * A back-only painter which knows whether its image changed. The context has the
+     * usual transform; clear() clears the whole staging buffer without changing it.
+     * With a reusable GPU texture, unchanged pixels need no staging work at all.
+     */
+    cachedBack: (back: CanvasRenderingContext2D, clear: () => void, reusable: boolean) => boolean
+  }) & {
     refract: number
     magnify: number
     dispersion: number
@@ -3160,7 +3166,7 @@ function createEngine(): GlassEngine | null {
     /** The layers painted on this frame, to upload. */
     let layers: Layers | undefined
     // A painter that takes only `back` has no front layer: none is cleared or uploaded.
-    const fronted = !!r && r.paint.length > 1
+    const fronted = !!r?.paint && r.paint.length > 1
     const skip = backSkipOf(m, dpr)
     /** What of the page's picture the glass reads (`refraction.part`): null = all of it. */
     const part = r?.part ? partOf(v, m, dpr, devW, devH, skip) : null
@@ -3180,17 +3186,31 @@ function createEngine(): GlassEngine | null {
         const bw = skip ? Math.max(2, Math.ceil(devW / 2 ** skip)) : devW
         const bh = skip ? Math.max(2, Math.ceil(devH / 2 ** skip)) : devH
         const l = layersFor(bw, bh, fronted ? devW : 0, fronted ? devH : 0)
-        l.back.ctx!.setTransform(1, 0, 0, 1, 0, 0)
-        l.back.ctx!.clearRect(0, 0, bw, bh)
-        if (skip) l.back.ctx!.setTransform(bw / m.width, 0, 0, bh / m.height, 0, 0)
-        else l.back.ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
-        if (fronted && l.front) {
-          l.front.ctx!.setTransform(1, 0, 0, 1, 0, 0)
-          l.front.ctx!.clearRect(0, 0, devW, devH)
-          l.front.ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
+        const backCtx = l.back.ctx!
+        // A cache-aware painter may retain the existing texture. Don't even clear the
+        // reusable staging canvas for a frame whose pixels will never be uploaded.
+        const sx = skip ? bw / m.width : dpr
+        const sy = skip ? bh / m.height : dpr
+        if (r.cachedBack) {
+          backCtx.setTransform(sx, 0, 0, sy, 0, 0)
+          const clear = () => {
+            backCtx.save()
+            backCtx.setTransform(1, 0, 0, 1, 0, 0)
+            backCtx.clearRect(0, 0, bw, bh)
+            backCtx.restore()
+          }
+          fresh = r.cachedBack(backCtx, clear, sized && held) === false && sized && held
+        } else {
+          backCtx.setTransform(1, 0, 0, 1, 0, 0)
+          backCtx.clearRect(0, 0, bw, bh)
+          backCtx.setTransform(sx, 0, 0, sy, 0, 0)
+          if (fronted && l.front) {
+            l.front.ctx!.setTransform(1, 0, 0, 1, 0, 0)
+            l.front.ctx!.clearRect(0, 0, devW, devH)
+            l.front.ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
+          }
+          fresh = r.paint(backCtx, (l.front ?? front).ctx!) === false && sized && held
         }
-        // A painter that says nothing changed keeps the textures it already has.
-        fresh = r.paint(l.back.ctx!, (l.front ?? front).ctx!) === false && sized && held
         if (!fresh) {
           layers = l
           p.w = devW

@@ -365,6 +365,14 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let out = 0
   let lastPlace = -1
   let placed = -1
+  // The reveal reads the same option membership on every frame. Re-query only when
+  // a node enters/leaves the panel or changes a selector attribute. No layout reads.
+  let itemsCache: NodeListOf<HTMLElement> | null = null
+  let itemsObserver: MutationObserver | null = null
+  const itemsOf = () => {
+    if (itemsObserver?.takeRecords().length) itemsCache = null
+    return (itemsCache ??= content?.querySelectorAll<HTMLElement>(ITEMS) ?? null)
+  }
   const stepItems = (goal: number, dt: number, still: boolean, fixed?: number) => {
     if (!content) return false
     if (grows) {
@@ -398,7 +406,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const put = (name: string, value: string) => {
       if (st.getPropertyValue(name) !== value) st.setProperty(name, value)
     }
-    const items = content.querySelectorAll<HTMLElement>(ITEMS)
+    const items = itemsOf()!
     const count = items.length
     // The last place in the queue (--glass-i), read once per opening: past it the list is all
     // in, and the value stops changing. Every change of it restyles the whole list.
@@ -916,12 +924,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // The light may spill past the surface's edge, never past the control's.
       glow: s.lit && (s.blob && !s.parted && s.lit.blob ? { ...s.lit, halo: { around: 'blob' as const, amount: s.out * s.lit.spill } } : s.lit),
       refraction: {
-        paint: (back) => {
+        cachedBack: (back, clear, reusable) => {
           const fill = rgbCss(surface)
           const recoloured = fill !== page.fill
           page.fill = fill
-          back.fillStyle = fill
-          back.fillRect(0, 0, box.W, box.H)
           const target = back.canvas
           const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`
           const now = performance.now()
@@ -992,13 +998,17 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.pinned = found.pinned
             page.rigid = !found.loose && !found.touched
           }
+          if (reusable && !again && !recoloured) return false
+          clear()
+          back.fillStyle = fill
+          back.fillRect(0, 0, box.W, box.H)
           back.save()
           back.setTransform(1, 0, 0, 1, 0, 0)
           back.drawImage(page.canvas, 0, 0)
           back.restore()
           // The same picture of the page as last time: the engine keeps its texture, so an
           // opening uploads the page once and not on every frame.
-          return again || recoloured
+          return true
         },
         refract: 44,
         magnify: 0,
@@ -1162,7 +1172,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       const soft = morphs && MORPH.closeSoft > 0.5
       if (!goal && rewind === null && rec.length > 1 && open.x > 0.004 && !soft) {
         // Skip the settled tail, where nothing visible is left to undo.
-        const shown = itemRevealEnd(Math.max(lastPlace, content?.querySelectorAll(ITEMS).length ?? 0))
+        const shown = itemRevealEnd(Math.max(lastPlace, itemsOf()?.length ?? 0))
         let i = rec.length - 1
         // (A morph landed past the surface and came back: that swell is undone too, only its rest is skipped.)
         const rested = (f: (typeof rec)[number]) =>
@@ -1534,6 +1544,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     engine = e
     content = el
+    itemsCache = null
+    itemsObserver = new MutationObserver(() => { itemsCache = null })
+    itemsObserver.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['role', 'data-glass-item'] })
     holdEl = hold
     const page = (panelPage = newPage())
     const view: GlassView = {
@@ -1676,6 +1689,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       clearTimeout(page.timer)
       panelPage = null
       panelDrawn = false
+      itemsObserver?.disconnect()
+      itemsObserver = null
+      itemsCache = null
       content = null
       holdEl = null
       dirty()

@@ -1174,13 +1174,11 @@ export function GlassLayer({
           },
           refraction: clear
             ? {
-                paint: (back) => {
+                cachedBack: (back, clear, reusable) => {
                   back.translate(padX, padTop)
                   const fill = rgbCss(surface)
                   const recoloured = fill !== page.fill
                   page.fill = fill
-                  back.fillStyle = fill
-                  back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
                   const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
                   const r = host.getBoundingClientRect()
                   const lx = r.left + (r.width - w) / 2
@@ -1302,14 +1300,10 @@ export function GlassLayer({
                       page.pins.push({ left: b.left - lx, top: b.top - ly, right: b.right - lx, bottom: b.bottom - ly })
                     }
                   }
-                  back.save()
-                  back.setTransform(1, 0, 0, 1, 0, 0)
                   // Whole device pixels: the picture is not resampled on the way.
                   const kept = holds && !again
                   const ox = kept ? -Math.round(page.ex + page.a * dx + page.e - at.e) : -page.ex
                   const oy = kept ? -Math.round(page.ey + page.d * dy + page.f - at.f) : -page.ey
-                  back.drawImage(page.canvas, ox, oy)
-                  back.restore()
                   // Away from where the picture was taken, or asked to draw again with one that has
                   // aged: once the glass has been still for a moment it takes a picture of its own,
                   // where it rests. One glass at a time (SETTLE). A scroll is no reason for glass with
@@ -1330,7 +1324,15 @@ export function GlassLayer({
                   const shifted = read !== page.read
                   page.read = read
                   if (kept && shifted) movedAt = now
-                  return again || recoloured || shifted
+                  if (reusable && !again && !recoloured && !shifted) return false
+                  clear()
+                  back.fillStyle = fill
+                  back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
+                  back.save()
+                  back.setTransform(1, 0, 0, 1, 0, 0)
+                  back.drawImage(page.canvas, ox, oy)
+                  back.restore()
+                  return true
                 },
                 refract: lerp(44, 37, pc) * Math.max(0, o?.refraction ?? 1),
                 magnify: Math.max(0, o?.magnify ?? 0),

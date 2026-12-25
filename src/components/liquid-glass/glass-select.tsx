@@ -154,7 +154,8 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
         >
           <GlassPopupAnchor popup={popup} />
           <SelectValue />
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 opacity-60">
+          {/* The compact viewBox trims only empty inline margins, not the arrow or its scale. */}
+          <svg aria-hidden viewBox={compactCentered ? "4.5 0 15 24" : "0 0 24 24"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 opacity-60">
             <path d="m6 9 6 6 6-6" />
           </svg>
         </SelectTrigger>

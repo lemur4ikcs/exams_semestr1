@@ -242,18 +242,18 @@ button,
   font-size: 13.5px;
 }
 
-/* Reserve equal gutters so the title, not the title + chevron, is centered.
-   The chevron sits in the end gutter without changing intrinsic width. */
+/* Center the visible title and arrow as one row. 2×13px padding + 6px gap
+   + 10px arrow keeps the original title + 42px intrinsic button width. */
 .mobile-subject-select [data-glass-host][data-compact-centered] {
   width: max-content;
-  padding-inline: 21px;
+  padding-inline: 13px;
+  column-gap: 6px;
   justify-content: center;
   text-align: center;
   white-space: nowrap;
 }
 .mobile-subject-select [data-compact-centered] > svg {
-  position: absolute;
-  inset-inline-end: 4px;
+  width: 10px;
   pointer-events: none;
 }
 
