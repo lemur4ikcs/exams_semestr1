@@ -85,7 +85,7 @@ export function HomeHub() {
   const remainingTotal = Math.max(0, totalCount - totalDone);
 
   return (
-    <div className="apple-ambient-bg min-h-dvh overflow-x-clip pb-16">
+    <div className="apple-ambient-bg relative min-h-dvh overflow-x-clip pb-16">
       <div className="mx-auto max-w-[1160px] px-3 pt-safe sm:px-6 lg:px-8">
         {/* Top bar */}
         <header className="flex h-16 items-center justify-between gap-3 py-2.5">

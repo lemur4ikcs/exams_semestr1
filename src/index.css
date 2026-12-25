@@ -99,6 +99,21 @@ html {
   overflow-x: clip;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+html.in-study-shell,
+html.in-study-shell body {
+  height: 100dvh;
+  overflow: hidden;
 }
 
 body {
@@ -109,6 +124,8 @@ body {
   overscroll-behavior: none;
   overflow-x: clip;
   caret-color: var(--accent);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 ::selection {
@@ -530,9 +547,15 @@ button,
   }
 }
 
-/* Contained smooth scrolling inside panels & sheets */
+/* Contained smooth scrolling inside panels & sheets without scrollbar layout shift */
 .apple-scroll {
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.apple-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
