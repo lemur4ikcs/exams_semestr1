@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudySyncStatus } from '@/store/useStudyStore';
 import { examAuth } from '@/lib/examAuth';
 
 // The public site and the dev preview share an origin, not pending sign-ins.
@@ -47,7 +47,7 @@ function messageFor(error: unknown) {
 
 export function ExamAccountPanel({ onBack }: { onBack: () => void }) {
   const id = useId();
-  const { syncStatus, refreshSync } = useStudy();
+  const { syncStatus, refreshSync } = useStudySyncStatus();
   const progressStatus = {
     local: 'Подключаем синхронизацию…',
     syncing: 'Синхронизируем прогресс…',

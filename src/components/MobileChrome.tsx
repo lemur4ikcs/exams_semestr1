@@ -26,7 +26,7 @@ import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { TicketListPanel } from '@/components/TicketListPanel';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
 interface MobileChromeProps {
@@ -66,7 +66,7 @@ function getModeIcon(mode: string) {
 }
 
 export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
-  const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudy();
+  const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudyNavigation();
   const isPhone = useSyncExternalStore(subscribeToPhoneViewport, viewportIsPhone, () => false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);

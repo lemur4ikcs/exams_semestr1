@@ -21,30 +21,76 @@ const DELIMITERS = [
   { left: '\\(', right: '\\)', display: false },
 ];
 
-export function renderMathInContainer(el: HTMLElement | null): void {
-  if (!el) return;
-  const run = () => {
-    if (typeof window.renderMathInElement !== 'function') return false;
-    try {
-      window.renderMathInElement(el, {
-        delimiters: DELIMITERS,
-        throwOnError: false,
-        strict: 'ignore',
-      });
-    } catch {
-      // keep raw text fallback if an isolated formula fails
-    }
+// Only immutable authored course markup, not DOM nodes, handlers or study state.
+// Bound both the LRU's number of entries and its combined UTF-16 code units.
+const cache = new Map<string, string>();
+const maxChars = 1_000_000;
+let chars = 0;
+const pending = new Map<HTMLElement, number>();
+let timer: number | undefined;
+
+function render(el: HTMLElement) {
+  try {
+    window.renderMathInElement!(el, {
+      delimiters: DELIMITERS, throwOnError: false, strict: 'ignore',
+    });
     return true;
-  };
+  } catch {
+    return false; // Preserve the original raw-text fallback. Never cache failure.
+  }
+}
 
-  if (run()) return;
+function stopIfIdle() {
+  if (!pending.size && timer !== undefined) {
+    window.clearInterval(timer);
+    timer = undefined;
+  }
+}
 
-  // Retry briefly if defer katex script is still loading
-  let attempts = 0;
-  const timer = window.setInterval(() => {
-    attempts += 1;
-    if (run() || attempts >= 40) {
-      window.clearInterval(timer);
+export function setStudyMath(el: HTMLElement, html: string): void | (() => void) {
+  const warm = cache.get(html);
+  if (warm !== undefined) {
+    cache.delete(html);
+    cache.set(html, warm);
+    el.innerHTML = warm;
+    return;
+  }
+
+  el.innerHTML = html;
+  // An entity can encode a delimiter, so retain the normal renderer for '&'.
+  if (!/[$\\&]/.test(html)) return;
+  if (typeof window.renderMathInElement === 'function') {
+    if (render(el) && el.querySelector('.katex')) {
+      // Take the snapshot before React applies collapsed proofs or a user interacts.
+      const markup = el.innerHTML;
+      const size = html.length + markup.length;
+      if (size <= maxChars / 2) {
+        while (cache.size && (cache.size >= 96 || chars + size > maxChars)) {
+          const first = cache.keys().next().value!;
+          chars -= first.length + cache.get(first)!.length;
+          cache.delete(first);
+        }
+        cache.set(html, markup);
+        chars += size;
+      }
     }
-  }, 120);
+    return;
+  }
+
+  // Deferred script not ready. Share one clock rather than starting a timer for
+  // each proof step; cleanup prevents late work on an old ticket or detached node.
+  pending.set(el, 0);
+  if (timer === undefined) {
+    timer = window.setInterval(() => {
+      for (const [node, attempts] of pending) {
+        if (typeof window.renderMathInElement === 'function') {
+          render(node);
+          pending.delete(node);
+        } else if (attempts + 1 >= 40) pending.delete(node);
+        else pending.set(node, attempts + 1);
+      }
+      stopIfIdle();
+    }, 120);
+  }
+  return () => { pending.delete(el); stopIfIdle(); };
 }

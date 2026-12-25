@@ -11,7 +11,7 @@ import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
 const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
@@ -27,7 +27,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
     setMode,
     sidebarOpen,
     setSidebarOpen,
-  } = useStudy();
+  } = useStudyNavigation();
   const [searchModalOpen, setSearchModalOpen] = useState(false);
 
   const subject = route.view === 'hub' ? null : route.view;

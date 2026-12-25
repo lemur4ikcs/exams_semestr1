@@ -16,7 +16,7 @@ import { CalculusTrainers } from '@/components/trainers/CalculusTrainers';
 import { GeometryTrainer } from '@/components/trainers/GeometryTrainer';
 import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
-import { StudyProvider, useStudy } from '@/store/useStudyStore';
+import { StudyProvider, useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
 function useIsDesktop(): boolean {
@@ -103,7 +103,7 @@ function StudyShell() {
     route,
     selectTicket,
     sidebarOpen,
-  } = useStudy();
+  } = useStudyNavigation();
 
   const isDesktop = useIsDesktop();
   const [chromeHidden, setChromeHidden] = useState(false);

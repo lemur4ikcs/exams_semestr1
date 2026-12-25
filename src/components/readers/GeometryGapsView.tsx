@@ -7,7 +7,7 @@ import {
 } from '@/components/liquid-glass/glass-accordion';
 import { MathHtml } from '@/components/MathHtml';
 import { GEOMETRY_DATA } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useChooseStudySubject } from '@/store/useStudyStore';
 
 const NOTATION_HTML = `
 <p><strong>Литература:</strong> (осн.) учебное пособие «Основы АГ и ЛА»; (доп.) Беклемишев «Курс АГ и ЛА»; Ильин, Позняк «АГ».</p>
@@ -15,7 +15,7 @@ const NOTATION_HTML = `
 `;
 
 export function GeometryGapsView() {
-  const { navigateSubject } = useStudy();
+  const { navigateSubject } = useChooseStudySubject();
   const aiQuestions = GEOMETRY_DATA.questions.filter((q) => q.aiAdded);
 
   return (

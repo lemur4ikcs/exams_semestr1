@@ -8,7 +8,7 @@ import {
 } from '@/components/liquid-glass/glass-accordion';
 import { MathHtml } from '@/components/MathHtml';
 import { PHYSICS_DATA } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useChooseStudySubject } from '@/store/useStudyStore';
 
 const SHORT_SECTION_LABELS: Record<string, string> = {
   kinematics: 'Кинематика',
@@ -20,7 +20,7 @@ const SHORT_SECTION_LABELS: Record<string, string> = {
 };
 
 export function PhysicsLogView() {
-  const { navigateSubject } = useStudy();
+  const { navigateSubject } = useChooseStudySubject();
   const [sectionFilter, setSectionFilter] = useState<string>('all');
 
   const sectionOptions = useMemo(

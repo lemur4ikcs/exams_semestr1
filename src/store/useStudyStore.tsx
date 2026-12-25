@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Context,
 } from 'react';
 import {
   CALCULUS_DATA,
@@ -276,13 +277,13 @@ function readFields(fields: FieldValues) {
   };
 }
 
-function saveGuestFields(fields: FieldValues) {
-  const guest = readFields(fields);
-  safeSet(LS_PHYSICS_LEARNED, JSON.stringify(guest.physicsLearned));
-  safeSet(LS_PHYSICS_REPEAT, JSON.stringify(guest.physicsRepeat));
-  safeSet(LS_PHYSICS_FORMULAS, JSON.stringify(guest.physicsFormulasDone));
-  if (fields['active:physics']) safeSet(LS_PHYSICS_ACTIVE, String(guest.physicsActive));
-  if (fields['visit:last']) safeSet(LS_LAST_VISIT, JSON.stringify(guest.lastVisit));
+function saveGuestFields(fields: FieldValues, changes: FieldValues) {
+  const keys = Object.keys(changes);
+  const hasPrefix = (prefix: string) => keys.some(key => key.startsWith(prefix));
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(changes, key);
+  // Navigation is the common path: save just the route, not every subject or its marks.
+  if (has('active:physics')) safeSet(LS_PHYSICS_ACTIVE, String(fields['active:physics']));
+  if (has('visit:last')) safeSet(LS_LAST_VISIT, JSON.stringify(fields['visit:last']));
   const merge = (key: string, value: object, fallback?: string) => {
     let old: object = {};
     try {
@@ -291,8 +292,21 @@ function saveGuestFields(fields: FieldValues) {
     } catch { /* Invalid legacy extras can be ignored. */ }
     safeSet(key, JSON.stringify({ ...old, ...value }));
   };
-  merge(LS_GEOMETRY, { statuses: guest.geometryStatuses, activeId: guest.geometryActive }, LS_GEOMETRY_FALLBACK);
-  merge(LS_CALCULUS, guest.calculus);
+  if (has('active:analytic-geometry')) merge(LS_GEOMETRY, { activeId: fields['active:analytic-geometry'] }, LS_GEOMETRY_FALLBACK);
+  if (has('active:calculus')) merge(LS_CALCULUS, { selectedTicketId: fields['active:calculus'] });
+  const physTicket = hasPrefix('physics:ticket:');
+  const physFormula = hasPrefix('physics:formula:');
+  const geometry = hasPrefix('geometry:');
+  const calculus = hasPrefix('calculus:');
+  if (!physTicket && !physFormula && !geometry && !calculus) return;
+  const guest = readFields(fields);
+  if (physTicket) {
+    safeSet(LS_PHYSICS_LEARNED, JSON.stringify(guest.physicsLearned));
+    safeSet(LS_PHYSICS_REPEAT, JSON.stringify(guest.physicsRepeat));
+  }
+  if (physFormula) safeSet(LS_PHYSICS_FORMULAS, JSON.stringify(guest.physicsFormulasDone));
+  if (geometry) merge(LS_GEOMETRY, { statuses: guest.geometryStatuses, activeId: guest.geometryActive }, LS_GEOMETRY_FALLBACK);
+  if (calculus) merge(LS_CALCULUS, guest.calculus);
 }
 
 function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
@@ -383,7 +397,28 @@ interface StudyContextValue {
   closeLightbox: () => void;
 }
 
-const StudyContext = createContext<StudyContextValue | null>(null);
+type NavigationValue = Pick<StudyContextValue, 'route' | 'navigateHub' | 'navigateSubject' |
+  'selectTicket' | 'setMode' | 'sidebarOpen' | 'setSidebarOpen'>;
+type AppearanceValue = Pick<StudyContextValue, 'route' | 'themePref' | 'setThemePref' |
+  'fontSize' | 'setFontSize' | 'resetPhysicsProgress' | 'resetGeometryProgress' | 'resetCalculusProgress'>;
+type SyncValue = Pick<StudyContextValue, 'syncStatus' | 'refreshSync'>;
+type LightboxActions = Pick<StudyContextValue, 'openLightbox' | 'closeLightbox'>;
+type LightboxValue = LightboxActions & Pick<StudyContextValue, 'lightboxSvg'>;
+type ProgressValue = Omit<StudyContextValue,
+  'syncStatus' | 'refreshSync' | 'lightboxSvg' | 'openLightbox' | 'closeLightbox'>;
+const StudyContext = createContext<ProgressValue | null>(null);
+const NavigationContext = createContext<NavigationValue | null>(null);
+const ChooseSubjectContext = createContext<Pick<StudyContextValue, 'navigateSubject'> | null>(null);
+const AppearanceContext = createContext<AppearanceValue | null>(null);
+const SyncContext = createContext<SyncValue | null>(null);
+const LightboxContext = createContext<LightboxValue | null>(null);
+const LightboxActionsContext = createContext<LightboxActions | null>(null);
+
+// Resolve immediately to a ticket ID without scanning up to 309 records per review mark.
+const cardTicketById = new Map(CALCULUS_DATA.cardItems.map(item => [item.id, item.ticketId]));
+const clozeTicketById = new Map(CALCULUS_DATA.clozeItems.map(item => [item.id, item.ticketId]));
+const calculusTicketById = new Map(CALCULUS_DATA.tickets.map(item => [item.id, item]));
+
 
 export function StudyProvider({ children }: { children: ReactNode }) {
   const [fields, setFields] = useState<FieldValues>(loadGuestFields);
@@ -407,7 +442,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     } else {
       const merged = { ...currentFields.current, ...next };
       publish(merged);
-      saveGuestFields(merged);
+      saveGuestFields(merged, next);
     }
   }, [publish]);
 
@@ -548,7 +583,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const navigateSubject = useCallback(
     (subject: SubjectId, ticketId?: number, mode?: string) => {
       const meta = SUBJECT_MAP[subject];
-      const nextTicket = ticketId ?? activeBySubject[subject] ?? 1;
+      const saved = currentFields.current[`active:${subject}`];
+      const nextTicket = ticketId ?? (typeof saved === 'number' && Number.isInteger(saved) ? saved : 1);
       const clampedTicket = Math.max(1, Math.min(meta.total, nextTicket));
       const nextMode =
         mode && meta.modes.some((m) => m.value === mode) ? mode : meta.defaultMode;
@@ -561,7 +597,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         setSidebarOpen(true);
       }
     },
-    [activeBySubject, recordVisit],
+    [recordVisit],
   );
 
   const setMode = useCallback(
@@ -709,21 +745,21 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     // Calculus repeat cards & cloze grouped by ticket
     const calcTickets = new Map<number, Set<string>>();
     for (const cardId of calculus.repeatCards) {
-      const card = CALCULUS_DATA.cardItems.find((c) => c.id === cardId);
-      if (card) {
-        if (!calcTickets.has(card.ticketId)) calcTickets.set(card.ticketId, new Set());
-        calcTickets.get(card.ticketId)!.add('карточки');
+      const ticketId = cardTicketById.get(cardId);
+      if (ticketId !== undefined) {
+        if (!calcTickets.has(ticketId)) calcTickets.set(ticketId, new Set());
+        calcTickets.get(ticketId)!.add('карточки');
       }
     }
     for (const clozeId of calculus.repeatCloze) {
-      const cl = CALCULUS_DATA.clozeItems.find((c) => c.id === clozeId);
-      if (cl) {
-        if (!calcTickets.has(cl.ticketId)) calcTickets.set(cl.ticketId, new Set());
-        calcTickets.get(cl.ticketId)!.add('пропуски');
+      const ticketId = clozeTicketById.get(clozeId);
+      if (ticketId !== undefined) {
+        if (!calcTickets.has(ticketId)) calcTickets.set(ticketId, new Set());
+        calcTickets.get(ticketId)!.add('пропуски');
       }
     }
     for (const [ticketId, sources] of calcTickets.entries()) {
-      const t = CALCULUS_DATA.tickets.find((x) => x.id === ticketId);
+      const t = calculusTicketById.get(ticketId);
       if (t) {
         list.push({
           key: `calc-${ticketId}`,
@@ -748,7 +784,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     setLightboxSvg(null);
   }, []);
 
-  const value = useMemo<StudyContextValue>(
+  const value = useMemo<ProgressValue>(
     () => ({
       route,
       navigateHub,
@@ -756,8 +792,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setMode,
       selectTicket,
       lastVisit,
-      syncStatus,
-      refreshSync,
       themePref,
       resolvedTheme,
       setThemePref,
@@ -785,9 +819,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       totalDone,
       totalCount: TOTAL_TICKETS_COUNT,
       reviewItems,
-      lightboxSvg,
-      openLightbox,
-      closeLightbox,
     }),
     [
       route,
@@ -796,8 +827,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setMode,
       selectTicket,
       lastVisit,
-      syncStatus,
-      refreshSync,
       themePref,
       resolvedTheme,
       setThemePref,
@@ -823,17 +852,51 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       subjectProgress,
       totalDone,
       reviewItems,
-      lightboxSvg,
-      openLightbox,
-      closeLightbox,
     ],
   );
 
-  return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
+  // Keep status polling, a diagram lightbox and progress edits from invalidating the
+  // navigation/glass tree. Math blocks only need a stable open-lightbox action.
+  const navigation = useMemo<NavigationValue>(() => ({
+    route, navigateHub, navigateSubject, selectTicket, setMode, sidebarOpen, setSidebarOpen,
+  }), [route, navigateHub, navigateSubject, selectTicket, setMode, sidebarOpen]);
+  const chooseSubject = useMemo(() => ({ navigateSubject }), [navigateSubject]);
+  const appearance = useMemo<AppearanceValue>(() => ({
+    route, themePref, setThemePref, fontSize, setFontSize,
+    resetPhysicsProgress, resetGeometryProgress, resetCalculusProgress,
+  }), [route, themePref, setThemePref, fontSize, setFontSize,
+    resetPhysicsProgress, resetGeometryProgress, resetCalculusProgress]);
+  const sync = useMemo(() => ({ syncStatus, refreshSync }), [syncStatus, refreshSync]);
+  const lightboxActions = useMemo(() => ({ openLightbox, closeLightbox }), [openLightbox, closeLightbox]);
+  const lightbox = useMemo(() => ({ ...lightboxActions, lightboxSvg }), [lightboxActions, lightboxSvg]);
+
+  return (
+    <StudyContext.Provider value={value}>
+      <NavigationContext.Provider value={navigation}>
+        <ChooseSubjectContext.Provider value={chooseSubject}>
+          <AppearanceContext.Provider value={appearance}>
+            <SyncContext.Provider value={sync}>
+              <LightboxActionsContext.Provider value={lightboxActions}>
+                <LightboxContext.Provider value={lightbox}>{children}</LightboxContext.Provider>
+              </LightboxActionsContext.Provider>
+            </SyncContext.Provider>
+          </AppearanceContext.Provider>
+        </ChooseSubjectContext.Provider>
+      </NavigationContext.Provider>
+    </StudyContext.Provider>
+  );
 }
 
-export function useStudy() {
-  const ctx = useContext(StudyContext);
-  if (!ctx) throw new Error('useStudy must be used within StudyProvider');
-  return ctx;
+function useStudyContext<T>(context: Context<T | null>): T {
+  const value = useContext(context);
+  if (!value) throw new Error('useStudy must be used within StudyProvider');
+  return value;
 }
+
+export const useStudy = () => useStudyContext(StudyContext);
+export const useStudyNavigation = () => useStudyContext(NavigationContext);
+export const useChooseStudySubject = () => useStudyContext(ChooseSubjectContext);
+export const useStudyAppearance = () => useStudyContext(AppearanceContext);
+export const useStudySyncStatus = () => useStudyContext(SyncContext);
+export const useStudyLightbox = () => useStudyContext(LightboxContext);
+export const useStudyLightboxActions = () => useStudyContext(LightboxActionsContext);

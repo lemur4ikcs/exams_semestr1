@@ -33,7 +33,7 @@ import {
 import { ExamAccountPanel } from '@/components/ExamAccountPanel';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { SUBJECT_MAP } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudyAppearance } from '@/store/useStudyStore';
 import type { ThemePreference } from '@/types/study';
 
 interface AppearancePopoverProps {
@@ -56,7 +56,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
     resetPhysicsProgress,
     resetGeometryProgress,
     resetCalculusProgress,
-  } = useStudy();
+  } = useStudyAppearance();
 
   const [accountView, setAccountView] = useState(false);
   const accountEntryId = useId();

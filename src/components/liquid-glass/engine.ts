@@ -2929,13 +2929,11 @@ function createEngine(): GlassEngine | null {
       du: m.unit * g,
     }
   }
-  /** A host's own z-index (0 when it has none): read for the glasses that melt only, two a pair. */
-  const stackOf = (host: Element) => Number.parseInt(getComputedStyle(host).zIndex) || 0
   /**
    * What glass `a` takes for its neighbour `b` (see uNear… in FRAGMENT), in a's design units, at
    * bridge softness `k` (screen px), the two `join`ed this much (0 = apart, 1 = one body for the light).
    */
-  const nearValues = (a: Melt, b: Melt, k: number, join: number, out: number[]) => {
+  const nearValues = (a: Melt, b: Melt, k: number, join: number, out: number[], stackOf: (host: Element) => number) => {
     const to = 1 / a.du
     const m = b.m
     const r = m.refraction
@@ -2968,6 +2966,14 @@ function createEngine(): GlassEngine | null {
    * shaders take them) changed, and those whose `near` changed, which must paint what lies behind again.
    */
   const cohere = (lensOf: Map<GlassView, GlassLens | null>) => {
+    // All neighbour values are calculated before draw() writes to the page. A host
+    // touching several others only needs one computed stack order in this pass.
+    const stacks = new Map<Element, number>()
+    const stackOf = (host: Element) => {
+      let value = stacks.get(host)
+      if (value === undefined) stacks.set(host, (value = Number.parseInt(getComputedStyle(host).zIndex) || 0))
+      return value
+    }
     const pool: Melt[] = []
     const showing = new Set<GlassView>()
     for (const v of views) {
@@ -2986,7 +2992,7 @@ function createEngine(): GlassEngine | null {
       const found: { b: Melt; gap: number; k: number; join: number }[] = []
       for (const b of pool) {
         // Buttons behind a dialog can share its screen coordinates, but not its glass.
-        if (b === a || a.dialog !== b.dialog || a.host.contains(b.host) || b.host.contains(a.host)) continue
+        if (b === a || a.dialog !== b.dialog) continue
         const soft = cohesionSoftness(Math.min(a.rest, b.rest))
         if (soft <= 0) continue
         const gap = Math.max(Math.abs(b.x - a.x) - a.hx - b.hx, Math.abs(b.y - a.y) - a.hy - b.hy)
@@ -2994,13 +3000,13 @@ function createEngine(): GlassEngine | null {
         const k = soft * (1 - smooth(0.5, 1, gap / soft))
         // Joined from the moment the bridge forms (half of `soft` apart), fully once it has some body
         // (a quarter of `soft` apart); for the light, by as much as COHESION.light lets it run on.
-        if (k > 0.05) found.push({ b, gap, k, join: (1 - smooth(soft / 4, soft / 2, gap)) * clamp(COHESION.light) })
+        if (k > 0.05 && !a.host.contains(b.host) && !b.host.contains(a.host)) found.push({ b, gap, k, join: (1 - smooth(soft / 4, soft / 2, gap)) * clamp(COHESION.light) })
       }
       found.sort((p, q) => p.gap - q.gap)
       const values: number[] = []
       const hosts: Element[] = []
       for (const { b, k, join } of found.slice(0, NEAR)) {
-        nearValues(a, b, k, join, values)
+        nearValues(a, b, k, join, values, stackOf)
         hosts.push(b.host)
       }
       const was = nears.get(a.v)

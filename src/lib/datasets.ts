@@ -5,7 +5,6 @@ import type {
   CalculusDataset,
   GeometryDataset,
   PhysicsDataset,
-  SearchTicketEntry,
   SubjectId,
 } from '@/types/study';
 
@@ -78,38 +77,3 @@ export const TOTAL_TICKETS_COUNT =
   PHYSICS_DATA.tickets.length +
   GEOMETRY_DATA.questions.length +
   CALCULUS_DATA.tickets.length;
-
-function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-export const ALL_SEARCH_ENTRIES: SearchTicketEntry[] = [
-  ...PHYSICS_DATA.tickets.map((t) => ({
-    id: `physics:${t.id}`,
-    subject: 'physics' as const,
-    ticketId: t.id,
-    title: `Билет ${t.id}. ${t.title}`,
-    subtitle: `Физика · ${t.pages}`,
-    searchText: `${t.id} физика ${t.title} ${t.search}`.toLowerCase(),
-  })),
-  ...GEOMETRY_DATA.questions.map((q) => ({
-    id: `analytic-geometry:${q.id}`,
-    subject: 'analytic-geometry' as const,
-    ticketId: q.id,
-    title: `Вопрос ${q.id}. ${q.title}`,
-    subtitle: `Аналитическая геометрия · ${q.section}`,
-    searchText: `${q.id} ангем геометрия ${q.section} ${q.title} ${q.blocks
-      .map((b) => stripHtml(b.label + ' ' + b.html))
-      .join(' ')}`.toLowerCase(),
-  })),
-  ...CALCULUS_DATA.tickets.map((t) => ({
-    id: `calculus:${t.id}`,
-    subject: 'calculus' as const,
-    ticketId: t.id,
-    title: t.title,
-    subtitle: `Матанализ · ${t.pages}`,
-    searchText: `${t.id} матан матанализ ${t.title} ${t.blocks
-      .map((b) => stripHtml((b.label ?? '') + ' ' + (b.html ?? '')))
-      .join(' ')}`.toLowerCase(),
-  })),
-];
