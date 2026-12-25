@@ -1,0 +1,247 @@
+import { useMemo, useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  Search01Icon,
+} from '@hugeicons/core-free-icons';
+import { GlassTabs } from '@/components/liquid-glass';
+import {
+  CALCULUS_DATA,
+  GEOMETRY_DATA,
+  PHYSICS_DATA,
+  SUBJECT_MAP,
+} from '@/lib/datasets';
+import { useStudy } from '@/store/useStudyStore';
+import type { SubjectId } from '@/types/study';
+import { cn } from '@/lib/utils';
+
+interface TicketListPanelProps {
+  subject: SubjectId;
+  activeTicketId: number;
+  onSelectTicket: (id: number) => void;
+  className?: string;
+}
+
+type StatusFilter = 'all' | 'todo' | 'done' | 'repeat';
+
+interface UnifiedRow {
+  id: number;
+  title: string;
+  section?: string;
+  searchBlob: string;
+  status: 'none' | 'done' | 'repeat';
+  badge?: string;
+}
+
+export function TicketListPanel({
+  subject,
+  activeTicketId,
+  onSelectTicket,
+  className,
+}: TicketListPanelProps) {
+  const {
+    physicsLearned,
+    geometryStatuses,
+    calculus,
+    subjectProgress,
+  } = useStudy();
+
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<StatusFilter>('all');
+
+  const meta = SUBJECT_MAP[subject];
+  const prog = subjectProgress[subject];
+
+  const rows: UnifiedRow[] = useMemo(() => {
+    if (subject === 'physics') {
+      const secTitles = new Map(PHYSICS_DATA.sections.map((s) => [s.id, s.title]));
+      return PHYSICS_DATA.tickets.map((t) => ({
+        id: t.id,
+        title: t.title,
+        section: secTitles.get(t.section) ?? t.section,
+        searchBlob: `${t.id} ${t.title} ${t.search}`.toLowerCase(),
+        status: physicsLearned[t.id] ? 'done' : 'none',
+        badge: t.status === 'extended' ? 'Доп.' : undefined,
+      }));
+    }
+    if (subject === 'analytic-geometry') {
+      return GEOMETRY_DATA.questions.map((q) => {
+        const st = geometryStatuses[q.id];
+        return {
+          id: q.id,
+          title: q.title,
+          section: q.section,
+          searchBlob: `${q.id} ${q.section} ${q.title}`.toLowerCase(),
+          status: st === 'learned' ? 'done' : st === 'repeat' ? 'repeat' : 'none',
+          badge: q.aiAdded ? 'Доп.' : undefined,
+        };
+      });
+    }
+    const studied = new Set(calculus.studiedTickets);
+    return CALCULUS_DATA.tickets.map((t) => ({
+      id: t.id,
+      title: t.title.replace(/^\d+\.\s*/, ''),
+      section: t.pages,
+      searchBlob: `${t.id} ${t.title} ${t.pages}`.toLowerCase(),
+      status: studied.has(t.id) ? 'done' : 'none',
+    }));
+  }, [subject, physicsLearned, geometryStatuses, calculus.studiedTickets]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (filter === 'todo' && r.status === 'done') return false;
+      if (filter === 'done' && r.status !== 'done') return false;
+      if (filter === 'repeat' && r.status !== 'repeat') return false;
+      if (!q) return true;
+      return r.searchBlob.includes(q);
+    });
+  }, [rows, filter, query]);
+
+  const filterOptions = useMemo(() => {
+    if (subject === 'analytic-geometry') {
+      return [
+        { value: 'all', label: 'Все' },
+        { value: 'todo', label: 'Новые' },
+        { value: 'repeat', label: 'Повтор' },
+        { value: 'done', label: 'Готово' },
+      ];
+    }
+    return [
+      { value: 'all', label: 'Все' },
+      { value: 'todo', label: 'Осталось' },
+      { value: 'done', label: 'Изучено' },
+    ];
+  }, [subject]);
+
+  let lastSection = '';
+
+  return (
+    <div className={cn('flex h-full min-h-0 flex-col', className)}>
+      {/* Header & progress */}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border-hairline)] p-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
+              {meta.title}
+            </h2>
+            <p className="truncate text-xs text-[var(--ink-secondary)]">{meta.lecturer}</p>
+          </div>
+          <span className="tabular shrink-0 text-xs font-semibold text-[var(--accent-ink)]">
+            {prog.done} / {prog.total}
+          </span>
+        </div>
+
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+          <div
+            className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300 ease-out"
+            style={{ width: `${prog.pct}%` }}
+          />
+        </div>
+
+        {/* Local filter search */}
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[var(--ink-tertiary)]">
+            <HugeiconsIcon icon={Search01Icon} size={16} />
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Фильтр по номеру или теме…"
+            aria-label="Фильтр списка билетов"
+            className="min-h-[42px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-sheet)] pl-9 pr-9 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:border-[var(--accent)] focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Очистить фильтр"
+              className="absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
+            >
+              <HugeiconsIcon icon={Cancel01Icon} size={15} />
+            </button>
+          )}
+        </div>
+
+        <GlassTabs
+          aria-label="Фильтр по статусу"
+          size="sm"
+          value={filter}
+          onValueChange={(v) => setFilter(v as StatusFilter)}
+          options={filterOptions}
+        />
+      </div>
+
+      {/* Scrollable list */}
+      <div className="apple-scroll min-h-0 flex-1 overflow-y-auto p-2">
+        {filtered.length === 0 ? (
+          <div className="px-4 py-10 text-center text-sm text-[var(--ink-secondary)]">
+            Ничего не подходит под фильтр.
+          </div>
+        ) : (
+          <div className="space-y-0.5">
+            {filtered.map((item) => {
+              const showSection =
+                subject !== 'calculus' &&
+                item.section &&
+                item.section !== lastSection;
+              if (item.section) lastSection = item.section;
+              const isActive = item.id === activeTicketId;
+
+              return (
+                <div key={item.id}>
+                  {showSection && (
+                    <div className="px-2.5 pb-1 pt-3 text-[11px] font-semibold tracking-wide text-[var(--ink-tertiary)]">
+                      {item.section}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onSelectTicket(item.id)}
+                    aria-current={isActive ? 'true' : undefined}
+                    className={cn(
+                      'apple-press flex min-h-[46px] w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors',
+                      isActive
+                        ? 'bg-[var(--accent-soft)] text-[var(--ink-primary)] ring-1 ring-inset ring-[var(--accent-border)]'
+                        : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'tabular mt-0.5 flex h-6 min-w-[28px] shrink-0 items-center justify-center rounded-lg px-1.5 text-xs font-semibold',
+                        isActive
+                          ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                          : item.status === 'done'
+                            ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                            : item.status === 'repeat'
+                              ? 'bg-[var(--warning-soft)] text-[var(--warning)]'
+                              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]',
+                      )}
+                    >
+                      {item.id}
+                    </span>
+
+                    <span className="min-w-0 flex-1 text-[13.5px] leading-snug font-medium">
+                      {item.title}
+                    </span>
+
+                    {item.status === 'done' && (
+                      <span
+                        className="mt-1 shrink-0 text-[var(--success)]"
+                        aria-label="Изучено"
+                      >
+                        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} />
+                      </span>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

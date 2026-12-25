@@ -1,49 +1,36 @@
 <!doctype html>
-<html lang="ru" data-atlas-shell>
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141619">
-<title>Экзамены · Учебный атлас</title>
-<link rel="stylesheet" href="assets/cover.css">
-<link rel="stylesheet" href="assets/glass/atlas-tabs.css">
-<script defer src="assets/glass/atlas-tabs.js"></script>
-<script defer src="assets/shell.js"></script>
-</head>
-<body>
-<main id="home" class="home">
-  <header class="mast" data-glass-skip>
-    <span class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none"><path d="M5 8h10a4 4 0 0 1 4 4v14H9a4 4 0 0 1-4-4zM19 11h8v11a4 4 0 0 1-4 4h-4M9 13h6m-6 4h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Учебный атлас</span>
-    <span class="build">Экзаменационная серия <span>v5</span></span>
-  </header>
-  <div class="catalog">
-    <div class="cover" data-glass-skip>
-      <div class="cover-index"><span>Читальный зал</span><span>01–03</span></div>
-      <h1>Мои<br>экзамены<span>.</span></h1>
-      <p>Выбери предмет. Теория, билеты и тренажёры уже внутри.</p>
-      <a class="cover-link" href="#course-heading">К списку предметов <span aria-hidden="true">↓</span></a>
-      <svg class="cover-art" aria-hidden="true" viewBox="0 0 480 142" fill="none" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="track" x1="0" x2="480" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#90afdb" stop-opacity=".12"/><stop offset=".48" stop-color="#c1d9ff" stop-opacity=".8"/><stop offset="1" stop-color="#90afdb" stop-opacity=".16"/></linearGradient></defs><path d="M0 104H480M0 71H480M0 38H480M80 0V142m80-142v142m80-142v142m80-142v142m80-142v142" stroke="#a9c5e7" stroke-opacity=".14"/><path d="M0 108c37 0 49 19 80 19 31 0 48-23 80-50 30-25 46-48 80-48 34 0 52 24 80 46 29 22 51 24 80 9 28-14 54-22 80-24M0 81c32 1 55 18 80 18 25 0 49-18 80-36 32-19 48-23 80-16 32 7 52 28 80 40 29 12 49 11 80 0 30-10 50-16 80-18M0 64c35 0 50 9 80 10 29 0 50-10 80-24 32-14 48-14 80-5 34 10 49 19 80 24 32 5 49 3 80-5 31-8 46-13 80-14" stroke="url(#track)" stroke-width="1.25"/><circle cx="240" cy="29" r="4" fill="#b5d3ff"/></svg>
-    </div>
-    <section class="subject-list" aria-labelledby="course-heading">
-      <header class="list-title"><h2 id="course-heading" tabindex="-1">Предметы</h2><span>208 билетов и вопросов</span></header>
-      <div id="atlas-glass-catalog" data-atlas-tabs-label="Быстрый выбор предмета"></div>
-      <nav class="deck" data-glass-skip aria-label="Выбор предмета">
-        <a class="card" data-id="physics" href="subjects/physics.html"><span class="card-num">01</span><span class="card-label"><strong>Физика</strong><small>58 билетов</small></span><span class="arrow" aria-hidden="true">↗</span></a>
-        <a class="card" data-id="analytic-geometry" href="subjects/analytic-geometry.html"><span class="card-num">02</span><span class="card-label"><strong>Аналитическая геометрия</strong><small>74 вопроса</small></span><span class="arrow" aria-hidden="true">↗</span></a>
-        <a class="card" data-id="calculus" href="subjects/calculus.html"><span class="card-num">03</span><span class="card-label"><strong>Математический анализ</strong><small>76 билетов</small></span><span class="arrow" aria-hidden="true">↗</span></a>
-      </nav>
-    </section>
-  </div>
-</main>
-<section id="viewer" class="viewer" aria-label="Занятие" hidden>
-<nav class="toolbar" aria-label="Навигация по предметам">
-  <a id="goHome" data-glass-skip class="homeLink" href="#home" aria-label="Все предметы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m10 5-7 7 7 7M4 12h17"/></svg><span>Все предметы</span></a>
-  <div class="subject-switch">
-    <div id="atlas-glass-switch" aria-label="Предметы"></div>
-    <label class="subject-native"><select id="picker" aria-label="Сменить предмет"><option value="physics">Физика</option><option value="analytic-geometry">Аналитическая геометрия</option><option value="calculus">Математический анализ</option></select></label>
-  </div>
-  <a class="external" data-glass-skip id="direct" href="subjects/physics.html" target="_blank" rel="noopener" aria-label="Открыть предмет в новой вкладке" title="Открыть предмет в новой вкладке"><span>В отдельной вкладке</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M13 4h7v7m0-7L10 14m-1-8H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></a>
-</nav>
-<div class="stage" id="stage" data-glass-skip></div>
-</section>
-</body></html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0f14" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Экзамены" />
+    <title>Сайт для подготовки к экзамену</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./katex/katex.min.css" />
+    <script defer src="./katex/katex.min.js"></script>
+    <script defer src="./katex/contrib/auto-render.min.js"></script>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('exam_prep_theme_v1') || 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
