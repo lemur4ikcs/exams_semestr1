@@ -486,6 +486,7 @@ function drawText(
   lang: string | undefined,
   isVisible: (rect: DOMRect) => boolean,
   range: Range,
+  fonts: Map<string, TextMetrics>,
 ): DOMRect[] | undefined {
   const raw = node.textContent ?? ''
   let text = raw.replace(/\s+/g, ' ').trim()
@@ -507,10 +508,13 @@ function drawText(
   ctx.textAlign = 'left'
   ctx.fillStyle = style.color
   ctx.textBaseline = 'alphabetic'
-  const metrics = ctx.measureText('Hgİş')
+  // Only for this synchronous snapshot: the same glyph reference is measured once per
+  // resolved font/direction/spacing, never across a font load or a style change.
+  const key = ctx.font + '\n' + ctx.direction + '\n' + ctx.letterSpacing
+  let metrics = fonts.get(key)
+  if (!metrics) fonts.set(key, (metrics = ctx.measureText('Hgİş')))
   const ascent = metrics.fontBoundingBoxAscent
   const descent = metrics.fontBoundingBoxDescent
-  const space = ctx.measureText(' ').width
   // Fill each line with as many words as fit (a single line takes them all).
   const words = text.split(' ')
   let next = 0
@@ -528,7 +532,11 @@ function drawText(
     if (!line || !isVisible(rect)) return
     // A leading space takes room only after an inline neighbour (not at the start of a
     // block): then the line box is wider than its words, and the text starts further in.
-    const lead = i === 0 && !rtl && /^\s/.test(raw) && rect.width - ctx.measureText(line).width > space * 0.5 ? space : 0
+    let lead = 0
+    if (i === 0 && !rtl && /^\s/.test(raw)) {
+      const space = ctx.measureText(' ').width
+      if (rect.width - ctx.measureText(line).width > space * 0.5) lead = space
+    }
     const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent
     ctx.fillText(line, rect.left - originX + lead, baseline)
   })
@@ -771,17 +779,20 @@ const TEXT_IN = 4
 
 /** Whether a line of the page's text lies behind `host` (its own is left out). A walk of what is under it: ask when it has come to rest. */
 export function textBehind(host: Element) {
-  const ctx = (probe ??= document.createElement('canvas')).getContext('2d')
+  if (!probe) {
+    probe = document.createElement('canvas')
+    probe.width = probe.height = 1
+  }
+  const ctx = probe.getContext('2d')
   if (!ctx) return false
-  probe.width = probe.height = 1
   const r = host.getBoundingClientRect()
   const found = { pinned: [] as Element[], touched: false, loose: false, text: false, within: r }
-  drawDom(ctx, document.body, { origin: r, region: r, skip: (el) => el === host || el.hasAttribute('data-glass-skip'), found })
+  drawDom(ctx, document.body, { origin: r, region: r, skip: (el) => el === host || el.hasAttribute('data-glass-skip'), found }, true)
   return found.text
 }
 let probe: HTMLCanvasElement | undefined
 
-export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
+export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions, textOnly = false) {
   const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options
   const originX = origin.left
   const originY = origin.top
@@ -790,6 +801,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     !region || (rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom)
   const lang = localeOf(document.documentElement.lang)
   const range = document.createRange()
+  const fonts = new Map<string, TextMetrics>()
 
   const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
     if (skip?.(element)) return
@@ -811,6 +823,21 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       // none of it is painted (of a closed <details>, only its summary shows).
       if (style.contentVisibility === 'hidden') return
       const summary = element instanceof HTMLDetailsElement && !element.open ? element.querySelector(':scope > summary') : undefined
+      if (textOnly && found?.within) {
+        // For a presence test, sibling paint order, glyph rasterization and texture
+        // uploads cannot affect the answer. Preserve visibility and exact line rectangles.
+        const area = found.within
+        for (const node of element.childNodes) {
+          if (summary !== undefined && node !== summary) continue
+          if (node instanceof Element) walk(node, opacity)
+          else if (node.nodeType === Node.TEXT_NODE && /\S/.test(node.textContent ?? '') && isVisibleColor(style.color)) {
+            range.selectNodeContents(node)
+            found.text = [...range.getClientRects()].some((l) => Math.min(l.right, area.right) - Math.max(l.left, area.left) > TEXT_IN && Math.min(l.bottom, area.bottom) - Math.max(l.top, area.top) > TEXT_IN)
+          }
+          if (found.text) break
+        }
+        return
+      }
       for (const node of element.childNodes) {
         if (summary !== undefined && node !== summary) continue
         if (!(node instanceof Element)) {
@@ -838,7 +865,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         if (childStyle) walk(node as Element, opacity, false, childStyle, rect)
         else if (node.nodeType === Node.TEXT_NODE) {
           ctx.globalAlpha = opacity
-          const lines = drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)
+          const lines = drawText(ctx, node as Text, style, originX, originY, lang, intersects, range, fonts)
           const area = found?.within
           if (area && !found.text && lines && isVisibleColor(style.color)) found.text = lines.some((l) => Math.min(l.right, area.right) - Math.max(l.left, area.left) > TEXT_IN && Math.min(l.bottom, area.bottom) - Math.max(l.top, area.top) > TEXT_IN)
         }
@@ -853,6 +880,15 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     // Screen-reader-only text (a 1 px square) and empty boxes are not painted, a hairline is;
     // nothing outside the region is visited.
     if (isEmpty(rect) || !intersects(rect)) return
+    if (textOnly) {
+      // The old 1×1 probe never descended into replaced media or a gradient mask
+      // not intersecting its one-pixel canvas. Keep these cases, without painting.
+      if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return
+      const box = { x: rect.left - originX, y: rect.top - originY, w: rect.width, h: rect.height }
+      if ((box.x >= 1 || box.y >= 1 || box.x + box.w <= 0 || box.y + box.h <= 0) && maskOf(style, box)) return
+      drawChildren()
+      return
+    }
     if (found) {
       if (isDeferred) found.touched = true
       else if (!found.loose) {
@@ -1020,7 +1056,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     if (clips) ctx.restore()
   }
   walk(root, 1)
-  for (let i = 0; i < deferred.length; i++) {
+  for (let i = 0; i < deferred.length && !(textOnly && found?.text); i++) {
     if (pinnedIn) {
       const rect = deferred[i].element.getBoundingClientRect()
       if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue

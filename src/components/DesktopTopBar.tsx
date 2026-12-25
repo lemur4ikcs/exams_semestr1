@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -7,19 +7,19 @@ import {
   Search01Icon,
   SidebarLeft01Icon,
 } from '@hugeicons/core-free-icons';
-import {
-  GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassTabs,
-} from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
-export function DesktopTopBar() {
+const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
+  value: s.id,
+  label: s.shortTitle,
+}));
+
+export const DesktopTopBar = memo(function DesktopTopBar() {
   const {
     route,
     navigateHub,
@@ -27,83 +27,89 @@ export function DesktopTopBar() {
     setMode,
     sidebarOpen,
     setSidebarOpen,
-  } = useStudy();
+  } = useStudyNavigation();
   const [searchModalOpen, setSearchModalOpen] = useState(false);
 
-  if (route.view === 'hub') return null;
+  const subject = route.view === 'hub' ? null : route.view;
+  const meta = subject ? SUBJECT_MAP[subject] : null;
+  const modeOptions = useMemo(
+    () => (meta ? meta.modes.map((m) => ({ value: m.value, label: m.label })) : []),
+    [meta],
+  );
 
-  const subject = route.view;
-  const meta = SUBJECT_MAP[subject];
+  if (!subject || !meta) return null;
+
+  const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
 
   return (
     <>
-      <header className="sticky top-0 z-30 hidden shrink-0 px-4 pt-3 pb-2 lg:block">
-        {/* One uniform 48px control row (all lg + 48px GlassSearch) with >=8px gaps between glass controls */}
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-          {/* Left: Home & Sidebar toggle in one GlassButtonGroup */}
-          <GlassButtonGroup size="lg" aria-label="Навигация и панель билетов">
-            <GlassButtonGroupItem
-              aria-label="На рабочий стол"
+      <header className="sticky top-0 z-30 hidden shrink-0 px-3 pt-3 pb-2 lg:block">
+        {/* Uniform 48px control row with centered subjects and >=8px (gap-2) separation */}
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+          {/* Column 1: Home and Sidebar toggle pinned to the left */}
+          <div className="flex items-center gap-2 justify-self-start">
+            <GlassButton
+              size="lg"
+              aria-label="На главный экран"
+              icon={<HugeiconsIcon icon={Home01Icon} />}
+              className="w-12 !px-0"
               onClick={navigateHub}
-            >
-              <HugeiconsIcon icon={Home01Icon} />
-            </GlassButtonGroupItem>
-            <GlassButtonGroupItem
-              aria-label={sidebarOpen ? 'Свернуть список билетов' : 'Показать список билетов'}
-              aria-pressed={sidebarOpen}
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-            >
-              <HugeiconsIcon icon={SidebarLeft01Icon} />
-            </GlassButtonGroupItem>
-          </GlassButtonGroup>
+            />
 
-          {/* Center: Subject switcher + Current subject modes */}
-          <div className="flex min-w-0 items-center gap-2">
+            <GlassButton
+              size="lg"
+              disabled={!isTheoryMode}
+              aria-label={sidebarOpen ? 'Скрыть оглавление' : 'Показать оглавление'}
+              aria-pressed={isTheoryMode && sidebarOpen}
+              icon={<HugeiconsIcon icon={SidebarLeft01Icon} />}
+              className="w-12 !px-0"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+            />
+          </div>
+
+          {/* Column 2: Subject switcher strictly centered and anchored */}
+          <div className="justify-self-center">
             <GlassTabs
               aria-label="Предметы"
               size="lg"
               value={subject}
               onValueChange={(next) => navigateSubject(next as SubjectId)}
-              options={SUBJECTS.map((s) => ({
-                value: s.id,
-                label: s.shortTitle,
-              }))}
+              options={SUBJECT_OPTIONS}
             />
+          </div>
 
+          {/* Column 3: Modes immediately right of subjects + Search & Settings at far right */}
+          <div className="flex w-full min-w-0 items-center justify-between gap-2">
             <GlassTabs
               aria-label={`Режимы: ${meta.title}`}
               size="lg"
               value={route.mode}
               onValueChange={setMode}
-              options={meta.modes.map((m) => ({
-                value: m.value,
-                label: m.label,
-              }))}
+              options={modeOptions}
             />
-          </div>
 
-          {/* Right: Inline GlassSearch on xl, Search trigger button on lg, + AppearancePopover */}
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden w-[264px] xl:block 2xl:w-[310px]">
-              <GlobalSearch placeholder="Поиск билетов…" />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[270px]">
+                <GlobalSearch placeholder="Поиск…" />
+              </div>
+
+              <div className="min-[1520px]:hidden">
+                <GlassButton
+                  size="lg"
+                  aria-label="Поиск по всем билетам"
+                  icon={<HugeiconsIcon icon={Search01Icon} />}
+                  className="w-12 !px-0"
+                  onClick={() => setSearchModalOpen(true)}
+                />
+              </div>
+
+              <AppearancePopover />
             </div>
-
-            <div className="xl:hidden">
-              <GlassButton
-                size="lg"
-                aria-label="Поиск по всем билетам"
-                icon={<HugeiconsIcon icon={Search01Icon} />}
-                className="w-12 !px-0"
-                onClick={() => setSearchModalOpen(true)}
-              />
-            </div>
-
-            <AppearancePopover />
           </div>
         </div>
       </header>
 
-      {/* Spotlight overlay for 1024-1279px screens */}
+      {/* Spotlight overlay for 1024-1519px screens */}
       <AnimatePresence>
         {searchModalOpen && (
           <motion.div
@@ -112,7 +118,7 @@ export function DesktopTopBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setSearchModalOpen(false)}
-            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex xl:hidden"
+            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex min-[1520px]:hidden"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -136,4 +142,4 @@ export function DesktopTopBar() {
       </AnimatePresence>
     </>
   );
-}
+});

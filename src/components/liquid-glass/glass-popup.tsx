@@ -186,6 +186,9 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 [data-glass-popup] :is([role=option],[role=menuitem],[data-glass-item])[data-disabled]{--glass-base:.4}
 [data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]){overflow:hidden}
 [data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]){transition:opacity .16s ease}
+@media (prefers-reduced-motion:no-preference){
+[data-glass-popup][data-glass-off][data-open]:not([data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){transition-duration:calc(.16s * var(--glass-open-duration-scale,1))}
+}
 [data-glass-popup][data-glass-off]:is([data-starting-style],[data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:0}
 [data-glass-anchor]>:not(canvas){translate:0 var(--glass-sway-y,0px);scale:var(--glass-sway-sx,1) var(--glass-sway-sy,1);filter:var(--glass-lit,none)}
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
@@ -233,6 +236,7 @@ const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: nu
 
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
 function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom) {
+  let openDurationScale = 1
   /** Its own tempo (the `tempo` prop), if it has one; else the page's (see GlassTempo in engine.ts). */
   let tempo: GlassTempo | undefined
   const quick = () => tempoOf(tempo) === 'quick'
@@ -247,6 +251,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let holdEl: HTMLElement | null = null
   let triggerView: GlassView | null = null
   let panelView: GlassView | null = null
+  let viewportList = false
 
   const open: Spring = { x: 0, v: 0 }
   const bridge: Spring = { x: 0, v: 0 }
@@ -361,6 +366,14 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let out = 0
   let lastPlace = -1
   let placed = -1
+  // The reveal reads the same option membership on every frame. Re-query only when
+  // a node enters/leaves the panel or changes a selector attribute. No layout reads.
+  let itemsCache: NodeListOf<HTMLElement> | null = null
+  let itemsObserver: MutationObserver | null = null
+  const itemsOf = () => {
+    if (itemsObserver?.takeRecords().length) itemsCache = null
+    return (itemsCache ??= content?.querySelectorAll<HTMLElement>(ITEMS) ?? null)
+  }
   const stepItems = (goal: number, dt: number, still: boolean, fixed?: number) => {
     if (!content) return false
     if (grows) {
@@ -389,12 +402,21 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       out = Math.max(0, out - dt / LIST_OUT)
       if (!out) reveal = 0
     }
+    // A fullscreen reader list reveals as one group, not as staggered menu items.
+    // The identical opacity belongs on its carrier: don't inherit per-frame
+    // custom properties through every ticket, title and status badge.
+    if (viewportList && morphs) {
+      const list = listOf()
+      const opacity = out.toFixed(3)
+      if (list && list.style.opacity !== opacity) list.style.opacity = opacity
+      return false
+    }
     // Written only when a value changes: each write restyles the whole list.
     const st = content.style
     const put = (name: string, value: string) => {
       if (st.getPropertyValue(name) !== value) st.setProperty(name, value)
     }
-    const items = content.querySelectorAll<HTMLElement>(ITEMS)
+    const items = itemsOf()!
     const count = items.length
     // The last place in the queue (--glass-i), read once per opening: past it the list is all
     // in, and the value stops changing. Every change of it restyles the whole list.
@@ -912,12 +934,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // The light may spill past the surface's edge, never past the control's.
       glow: s.lit && (s.blob && !s.parted && s.lit.blob ? { ...s.lit, halo: { around: 'blob' as const, amount: s.out * s.lit.spill } } : s.lit),
       refraction: {
-        paint: (back) => {
+        cachedBack: (back, clear, reusable) => {
           const fill = rgbCss(surface)
           const recoloured = fill !== page.fill
           page.fill = fill
-          back.fillStyle = fill
-          back.fillRect(0, 0, box.W, box.H)
           const target = back.canvas
           const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`
           const now = performance.now()
@@ -988,13 +1008,17 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.pinned = found.pinned
             page.rigid = !found.loose && !found.touched
           }
+          if (reusable && !again && !recoloured) return false
+          clear()
+          back.fillStyle = fill
+          back.fillRect(0, 0, box.W, box.H)
           back.save()
           back.setTransform(1, 0, 0, 1, 0, 0)
           back.drawImage(page.canvas, 0, 0)
           back.restore()
           // The same picture of the page as last time: the engine keeps its texture, so an
           // opening uploads the page once and not on every frame.
-          return again || recoloured
+          return true
         },
         refract: 44,
         magnify: 0,
@@ -1144,6 +1168,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const pace = morphs ? QUICK.morph : QUICK.stretch
         dt *= goal ? pace.open : pace.close
       }
+      // Advance the original opening on a faster clock; the recorded timeline is still in
+      // spring time, so rewinding uses the same unscaled rate on close.
+      if (goal) dt /= openDurationScale
       // A morphing surface may stay as it is for a moment before it goes back in (MORPH.closeDelay).
       if (goal) lingered = 0, (rebounding = false)
       else if (morphs && rewind === null && open.x > 0.004 && lingered < MORPH.closeDelay) {
@@ -1155,7 +1182,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       const soft = morphs && MORPH.closeSoft > 0.5
       if (!goal && rewind === null && rec.length > 1 && open.x > 0.004 && !soft) {
         // Skip the settled tail, where nothing visible is left to undo.
-        const shown = itemRevealEnd(Math.max(lastPlace, content?.querySelectorAll(ITEMS).length ?? 0))
+        const shown = itemRevealEnd(Math.max(lastPlace, itemsOf()?.length ?? 0))
         let i = rec.length - 1
         // (A morph landed past the surface and came back: that swell is undone too, only its rest is skipped.)
         const rested = (f: (typeof rec)[number]) =>
@@ -1527,6 +1554,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     engine = e
     content = el
+    viewportList = el.hasAttribute('data-glass-viewport-list')
+    itemsCache = null
+    itemsObserver = new MutationObserver(() => { itemsCache = null })
+    itemsObserver.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['role', 'data-glass-item'] })
     holdEl = hold
     const page = (panelPage = newPage())
     const view: GlassView = {
@@ -1596,8 +1627,15 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // While the two canvases draw one shape, this one takes the control's light of a press
         // (LIGHT) rather than none of its own: lit on one side of the seam only, the control's box showed as a lighter square.
         const lightOf = !s.parted && !s.morph && triggerView ? triggerView : undefined
+        // The large, fixed-position TOC has a motion/shadow canvas extending
+        // outside the layout viewport. Keep its full source texture (including
+        // offscreen texels used by refraction); only its *final* shaded output
+        // can be clipped. The extra pixels protect the filtered page edge.
+        const outputClip = viewportList && (window.visualViewport?.scale ?? 1) === 1
+          ? { left: -L - 2, top: -T - 2, right: innerWidth - L + 2, bottom: innerHeight - T + 2 }
+          : undefined
         if (s.grow) return { ...lensFor(box, s, page, dirty, s.card), ...single(s, box), reflection: s.parted ? undefined : mirrorOf(box, a.height), lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
-        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), ...alone, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
+        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), outputClip, ...alone, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
       },
       drawn: () => {
         if (panelDrawn) return
@@ -1605,6 +1643,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         if (triggerView) triggerView.dirty = true
       },
       lost: () => {
+        if (viewportList) listOf()?.style.removeProperty('opacity')
         el.dataset.glassOff = ''
       },
     }
@@ -1669,6 +1708,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       clearTimeout(page.timer)
       panelPage = null
       panelDrawn = false
+      if (viewportList) listOf()?.style.removeProperty('opacity')
+      viewportList = false
+      itemsObserver?.disconnect()
+      itemsObserver = null
+      itemsCache = null
       content = null
       holdEl = null
       dirty()
@@ -1688,7 +1732,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (next) host.dataset.glassTempo = next
     else delete host.dataset.glassTempo
   }
-  return { setTrigger, setPanel, setTempo, setSurface }
+  const setOpenDurationScale = (next: number) => {
+    openDurationScale = Number.isFinite(next) && next > 0 ? next : 1
+  }
+  return { setTrigger, setPanel, setTempo, setSurface, setOpenDurationScale }
 }
 
 export type GlassPopup = ReturnType<typeof createMorph>
@@ -1783,10 +1830,11 @@ export function GlassPopupText({ children, delay = 0, className }: { children: s
 export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
 
 /** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
-export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, surface }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; surface?: GlassSurface } = {}): GlassPopup {
+export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, openDurationScale = 1, surface }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; openDurationScale?: number; surface?: GlassSurface } = {}): GlassPopup {
   const popup = useMemo(() => createMorph(matchWidth, opening, from), [matchWidth, opening, from])
   // (Read on every frame: a change takes effect at once, with nothing made again.)
   popup.setTempo(tempo)
+  popup.setOpenDurationScale(openDurationScale)
   popup.setSurface(useGlassSurface(surface, DEFAULT_SURFACE))
   return popup
 }

@@ -2,49 +2,129 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  ArrowRight01Icon,
   BookOpen01Icon,
   CheckmarkCircle02Icon,
   EyeIcon,
   RefreshIcon,
+  Timer01Icon,
 } from '@hugeicons/core-free-icons';
-import { GlassButton } from '@/components/liquid-glass';
-import { Switch } from '@/components/liquid-glass/controls/Switch';
+import {
+  GlassButton,
+  GlassSlideToConfirm,
+  GlassTabs,
+} from '@/components/liquid-glass';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
+import {
+  SessionProgressHeader,
+  SessionSummaryCard,
+} from '@/components/trainers/TrainerSessionChrome';
 import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
+import { cn } from '@/lib/utils';
+
+type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak';
+
+interface FormulaSegment {
+  type: 'html' | 'blank';
+  content: string;
+  blankIdx?: number;
+}
+
+/** Splits Physics ticket answer HTML into prose + up to 3 interactive masked formula blanks. */
+function buildPhysicsFormulaCloze(answerHtml: string): {
+  segments: FormulaSegment[];
+  blankCount: number;
+} {
+  const segments: FormulaSegment[] = [];
+  const mathRe = /(\$\$[\s\S]+?\$\$|\$[^$\n]{5,180}?\$)/g;
+  let last = 0;
+  let blankIdx = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = mathRe.exec(answerHtml)) !== null) {
+    const raw = m[1];
+    const isDisplay = raw.startsWith('$$');
+    const inner = isDisplay ? raw.slice(2, -2).trim() : raw.slice(1, -1).trim();
+    const isSubstantive =
+      blankIdx < 3 &&
+      (isDisplay ||
+        inner.includes('=') ||
+        inner.includes('\\frac') ||
+        inner.includes('\\int') ||
+        inner.includes('\\sum') ||
+        inner.includes('\\Delta') ||
+        inner.length >= 14);
+
+    if (isSubstantive) {
+      if (m.index > last) {
+        segments.push({ type: 'html', content: answerHtml.slice(last, m.index) });
+      }
+      segments.push({ type: 'blank', content: raw, blankIdx: blankIdx++ });
+      last = mathRe.lastIndex;
+    }
+  }
+
+  if (last < answerHtml.length) {
+    segments.push({ type: 'html', content: answerHtml.slice(last) });
+  }
+
+  return { segments, blankCount: blankIdx };
+}
+
+function shuffleIds(ids: number[]): number[] {
+  const copy = [...ids];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function formatSeconds(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export function PhysicsCardsTrainer() {
-  const { physicsLearned, togglePhysicsLearned, navigateSubject } = useStudy();
-  const [section, setSection] = useState<string>('all');
-  const [onlyUnlearned, setOnlyUnlearned] = useState<boolean>(false);
-  const [queue, setQueue] = useState<number[]>(() => PHYSICS_DATA.tickets.map((t) => t.id));
-  const [revealed, setRevealed] = useState<boolean>(false);
+  const {
+    physicsLearned,
+    physicsRepeat,
+    togglePhysicsLearned,
+    togglePhysicsRepeat,
+    markPhysicsFormulaDone,
+    navigateSubject,
+  } = useStudy();
 
-  const filteredIds = useMemo(() => {
-    return PHYSICS_DATA.tickets
-      .filter((t) => (section === 'all' ? true : t.section === section))
-      .filter((t) => (onlyUnlearned ? !physicsLearned[t.id] : true))
-      .map((t) => t.id);
-  }, [section, onlyUnlearned, physicsLearned]);
+  const [mode, setMode] = useState<PhysicsTrainerMode>('formulas');
+  const [section, setSection] = useState<string>('all');
+  const [roundSize, setRoundSize] = useState<'5' | '10' | 'all'>('10');
+
+  // Session state for Formulas & Weak-spots
+  const [sessionIds, setSessionIds] = useState<number[] | null>(null);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [missedIds, setMissedIds] = useState<number[]>([]);
+  const [sessionDone, setSessionDone] = useState(false);
+
+  // Per-question reveal states
+  const [revealedBlanks, setRevealedBlanks] = useState<Record<number, boolean>>({});
+  const [weakRevealed, setWeakRevealed] = useState(false);
+
+  // Exam simulator state
+  const [examStarted, setExamStarted] = useState(false);
+  const [examTicketId, setExamTicketId] = useState<number | null>(null);
+  const [examSeconds, setExamSeconds] = useState(0);
+  const [examPaused, setExamPaused] = useState(false);
+  const [examAnswerOpen, setExamAnswerOpen] = useState(false);
 
   useEffect(() => {
-    setQueue(filteredIds);
-    setRevealed(false);
-  }, [section, onlyUnlearned]);
-
-  // Keep queue in sync if learned filter removes items
-  const activeQueue = useMemo(() => {
-    const allowed = new Set(filteredIds);
-    const kept = queue.filter((id) => allowed.has(id));
-    if (kept.length > 0) return kept;
-    return filteredIds;
-  }, [queue, filteredIds]);
-
-  const currentId = activeQueue[0];
-  const ticket = PHYSICS_DATA.tickets.find((t) => t.id === currentId);
+    if (!examStarted || examPaused || mode !== 'exam') return;
+    const id = window.setInterval(() => setExamSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [examStarted, examPaused, mode]);
 
   const sectionOptions = useMemo(
     () => [
@@ -54,190 +134,551 @@ export function PhysicsCardsTrainer() {
     [],
   );
 
-  const handleShuffle = () => {
-    const copy = [...activeQueue];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
+  const scopedTickets = useMemo(() => {
+    return PHYSICS_DATA.tickets.filter((t) =>
+      section === 'all' ? true : t.section === section,
+    );
+  }, [section]);
+
+  const weakTickets = useMemo(() => {
+    const repeated = scopedTickets.filter((t) => physicsRepeat[t.id]);
+    const unlearned = scopedTickets.filter((t) => !physicsRepeat[t.id] && !physicsLearned[t.id]);
+    return [...repeated, ...unlearned];
+  }, [scopedTickets, physicsRepeat, physicsLearned]);
+
+  const resetSession = () => {
+    setSessionIds(null);
+    setStepIdx(0);
+    setCorrectCount(0);
+    setMissedIds([]);
+    setSessionDone(false);
+    setRevealedBlanks({});
+    setWeakRevealed(false);
+  };
+
+  const startSession = (customIds?: number[]) => {
+    const source =
+      customIds ??
+      (mode === 'weak'
+        ? weakTickets.map((t) => t.id)
+        : shuffleIds(scopedTickets.map((t) => t.id)));
+
+    if (source.length === 0) {
+      toast.info('В выбранном разделе нет подходящих билетов');
+      return;
     }
-    setQueue(copy);
-    setRevealed(false);
-    toast.info('Колода перемешана');
+
+    const limit =
+      customIds !== undefined || roundSize === 'all'
+        ? source.length
+        : Math.min(Number(roundSize), source.length);
+    setSessionIds(source.slice(0, limit));
+    setStepIdx(0);
+    setCorrectCount(0);
+    setMissedIds([]);
+    setSessionDone(false);
+    setRevealedBlanks({});
+    setWeakRevealed(false);
   };
 
-  const handleKnow = () => {
-    if (!ticket) return;
-    togglePhysicsLearned(ticket.id, true);
-    setQueue((prev) => {
-      const rest = prev.filter((id) => id !== ticket.id);
-      return rest.length > 0 ? [...rest, ticket.id] : [ticket.id];
-    });
-    setRevealed(false);
+  const currentTicket = useMemo(() => {
+    if (!sessionIds || sessionDone) return null;
+    const id = sessionIds[stepIdx];
+    return PHYSICS_DATA.tickets.find((t) => t.id === id) ?? null;
+  }, [sessionIds, sessionDone, stepIdx]);
+
+  const formulaCloze = useMemo(
+    () =>
+      currentTicket
+        ? buildPhysicsFormulaCloze(currentTicket.cardAnswerHtml)
+        : { segments: [], blankCount: 0 },
+    [currentTicket],
+  );
+
+  const handleGradeStep = (ticketId: number, passed: boolean) => {
+    if (passed) {
+      setCorrectCount((c) => c + 1);
+      if (mode === 'formulas') {
+        markPhysicsFormulaDone(ticketId, true);
+      } else {
+        togglePhysicsLearned(ticketId, true);
+      }
+    } else {
+      setMissedIds((prev) => (prev.includes(ticketId) ? prev : [...prev, ticketId]));
+      togglePhysicsRepeat(ticketId, true);
+    }
+
+    setRevealedBlanks({});
+    setWeakRevealed(false);
+
+    if (sessionIds && stepIdx + 1 >= sessionIds.length) {
+      setSessionDone(true);
+    } else {
+      setStepIdx((i) => i + 1);
+    }
   };
 
-  const handleRepeat = () => {
-    if (!ticket) return;
-    togglePhysicsLearned(ticket.id, false);
-    setQueue((prev) => {
-      const rest = prev.filter((id) => id !== ticket.id);
-      return [...rest, ticket.id];
-    });
-    setRevealed(false);
+  // Exam helpers
+  const drawExamTicket = (excludeId?: number | null) => {
+    const pool = scopedTickets;
+    if (pool.length === 0) return null;
+    const candidates =
+      pool.length > 1 && excludeId ? pool.filter((t) => t.id !== excludeId) : pool;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    setExamTicketId(pick.id);
+    setExamSeconds(0);
+    setExamPaused(false);
+    setExamAnswerOpen(false);
+    return pick;
   };
 
-  const learnedInScope = filteredIds.filter((id) => physicsLearned[id]).length;
+  const handleStartExam = async () => {
+    const picked = drawExamTicket(null);
+    if (!picked) {
+      toast.warning('В выбранном разделе нет билетов');
+      throw new Error('empty');
+    }
+    setExamStarted(true);
+    toast.success(`Вытянут билет №${picked.id}. Таймер запущен`);
+  };
+
+  const examTicket =
+    PHYSICS_DATA.tickets.find((t) => t.id === examTicketId) ?? scopedTickets[0] ?? null;
+
+  const modeDescriptions: Record<PhysicsTrainerMode, string> = {
+    formulas:
+      'Ключевые формулы в билете скрыты. Вспомните запись, откройте пропуск для сверки и оцените себя.',
+    exam:
+      'Симулятор реального экзамена: случайный билет, таймер, чек-лист пунктов и сверка с эталоном.',
+    weak:
+      'Очередь из билетов, отмеченных на повторение и ещё не изученных в выбранном разделе.',
+  };
 
   return (
-    <section className="mx-auto w-full max-w-[820px] space-y-5">
-      {/* Controls bar: uniform 48px row since GlassSelect is present */}
-      <div className="rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:p-5">
+    <section className="mx-auto w-full max-w-[1240px] space-y-4">
+      {/* Mode & Scope Header */}
+      <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassTabs
+            aria-label="Режим тренажёра по физике"
+            size="lg"
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v as PhysicsTrainerMode);
+              resetSession();
+            }}
+            options={[
+              { value: 'formulas', label: 'Формулы' },
+              { value: 'exam', label: 'Экзамен' },
+              { value: 'weak', label: `Слабые (${weakTickets.length})` },
+            ]}
+          />
+
           <GlassSelect
             label="Раздел физики"
             value={section}
-            onValueChange={(v) => setSection(v ?? 'all')}
+            onValueChange={(v) => {
+              setSection(v ?? 'all');
+              resetSession();
+            }}
             options={sectionOptions}
-            className="w-full sm:w-[290px]"
+            className="w-full sm:w-[270px]"
           />
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Switch
-              size="sm"
-              label="Только неизученные"
-              checked={onlyUnlearned}
-              onChange={setOnlyUnlearned}
-            />
-
-            <GlassButton
-              size="lg"
-              iconPosition="start"
-              icon={<HugeiconsIcon icon={RefreshIcon} />}
-              onClick={handleShuffle}
-            >
-              Перемешать
-            </GlassButton>
-          </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between text-xs text-[var(--ink-secondary)]">
-          <span>Карточки по физике</span>
-          <span className="tabular font-semibold text-[var(--accent-ink)]">
-            В колоде: {activeQueue.length} · Изучено: {learnedInScope}
-          </span>
-        </div>
+        <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
+          {modeDescriptions[mode]}
+        </p>
       </div>
 
-      {!ticket ? (
-        <div className="rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-10 text-center shadow-[var(--sheet-shadow)]">
-          <p className="text-base font-semibold text-[var(--ink-primary)]">
-            Все билеты в этом разделе уже изучены
-          </p>
-          <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-            Выключите фильтр «Только неизученные», чтобы повторить весь раздел.
-          </p>
-          <div className="mt-5 flex justify-center">
-            <GlassButton
-              size="md"
-              material="tinted"
-              className="bg-[#0071e3] text-white"
-              onClick={() => setOnlyUnlearned(false)}
-            >
-              Показать все карточки
-            </GlassButton>
-          </div>
-        </div>
-      ) : (
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={ticket.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
-            className="rounded-[28px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-5 shadow-[var(--sheet-shadow)] sm:p-8"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
-              <span className="tabular rounded-full bg-[var(--accent-soft)] px-2.5 py-1 font-semibold text-[var(--accent-ink)]">
-                Билет №{ticket.id}
-              </span>
-              <span className="tabular">{ticket.pages}</span>
-            </div>
-
-            <h2 className="type-title mt-3 text-xl font-semibold text-[var(--ink-primary)] sm:text-2xl">
-              {ticket.title}
-            </h2>
-
-            {ticket.cardQuestionHtml && (
-              <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4">
-                <div className="mb-2 text-xs font-semibold text-[var(--ink-secondary)]">
-                  Что нужно вспомнить
+      {/* MODE 1 & 3: FORMULAS CLOZE & WEAK-SPOTS SESSION */}
+      {(mode === 'formulas' || mode === 'weak') && (
+        <>
+          {!sessionIds ? (
+            <div className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-5 shadow-[var(--sheet-shadow)] sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="type-title text-lg font-semibold text-[var(--ink-primary)]">
+                    {mode === 'formulas'
+                      ? 'Раунд по формулам и определениям'
+                      : 'Разбор слабых мест'}
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                    {mode === 'formulas'
+                      ? `Доступно билетов в разделе: ${scopedTickets.length}`
+                      : `В очереди: ${weakTickets.length} (сначала отмеченные «Повторить», затем неизученные)`}
+                  </p>
                 </div>
-                <MathHtml html={ticket.cardQuestionHtml} />
+
+                <GlassTabs
+                  aria-label="Длина раунда"
+                  size="sm"
+                  value={roundSize}
+                  onValueChange={(v) => setRoundSize(v as '5' | '10' | 'all')}
+                  options={[
+                    { value: '5', label: '5 шт.' },
+                    { value: '10', label: '10 шт.' },
+                    { value: 'all', label: 'Все' },
+                  ]}
+                />
               </div>
-            )}
 
-            <AnimatePresence initial={false}>
-              {revealed && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ type: 'spring', bounce: 0, duration: 0.34 }}
-                  className="overflow-hidden"
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <GlassButton
+                  size="lg"
+                  material="tinted"
+                  className="w-full justify-center bg-[#0071e3] text-white sm:w-auto"
+                  disabled={mode === 'weak' && weakTickets.length === 0}
+                  onClick={() => startSession()}
                 >
-                  <div className="mt-5 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/55 p-4 sm:p-5">
-                    <div className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">
-                      Ключевой ответ и формулы
-                    </div>
-                    <MathHtml html={ticket.cardAnswerHtml} />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  {mode === 'weak' && weakTickets.length === 0
+                    ? 'Все билеты раздела изучены'
+                    : 'Начать раунд'}
+                </GlassButton>
+              </div>
+            </div>
+          ) : sessionDone ? (
+            <SessionSummaryCard
+              title={
+                mode === 'formulas'
+                  ? 'Раунд «Формулы и определения» завершён'
+                  : 'Разбор слабых мест завершён'
+              }
+              correctCount={correctCount}
+              totalCount={sessionIds.length}
+              missedCount={missedIds.length}
+              onRetryMissed={
+                missedIds.length > 0 ? () => startSession(missedIds) : undefined
+              }
+              onRestart={() => startSession()}
+              onBackToSetup={resetSession}
+            />
+          ) : (
+            currentTicket && (
+              <div className="space-y-4">
+                <SessionProgressHeader
+                  current={stepIdx}
+                  total={sessionIds.length}
+                  correctCount={correctCount}
+                  label={
+                    mode === 'formulas'
+                      ? 'Физика · Формулы и определения'
+                      : 'Физика · Разбор слабых мест'
+                  }
+                  onExit={resetSession}
+                />
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-5">
-              {!revealed ? (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${mode}-${currentTicket.id}-${stepIdx}`}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-4 py-5 shadow-[var(--sheet-shadow)] sm:rounded-[26px] sm:p-7"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
+                      <span className="tabular rounded-full bg-[var(--accent-soft)] px-2.5 py-1 font-semibold text-[var(--accent-ink)]">
+                        Билет №{currentTicket.id}
+                      </span>
+                      <span className="tabular">{currentTicket.pages}</span>
+                    </div>
+
+                    <h2 className="type-title mt-3 text-lg font-semibold text-[var(--ink-primary)] sm:text-xl">
+                      {currentTicket.title}
+                    </h2>
+
+                    {mode === 'formulas' ? (
+                      <div className="mt-4 space-y-4">
+                        {currentTicket.cardQuestionHtml && (
+                          <div className="rounded-2xl bg-[var(--surface-subtle)] p-3.5 text-sm">
+                            <div className="mb-1.5 text-xs font-semibold text-[var(--ink-secondary)]">
+                              Подсказка — что входит в билет
+                            </div>
+                            <MathHtml
+                              html={currentTicket.cardQuestionHtml}
+                              zoomableDiagrams={false}
+                            />
+                          </div>
+                        )}
+
+                        <div className="rounded-2xl border border-[var(--border-hairline)] p-3.5 sm:p-4">
+                          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              Нажмите на пропуск, чтобы проверить формулу
+                            </span>
+                            {formulaCloze.blankCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const openAll: Record<number, boolean> = {};
+                                  for (let i = 0; i < formulaCloze.blankCount; i++) {
+                                    openAll[i] = true;
+                                  }
+                                  setRevealedBlanks(openAll);
+                                }}
+                                className="font-semibold text-[var(--accent-ink)]"
+                              >
+                                Открыть все ({formulaCloze.blankCount})
+                              </button>
+                            )}
+                          </div>
+
+                          {formulaCloze.blankCount > 0 ? (
+                            <div className="study-prose leading-[1.95]">
+                              {formulaCloze.segments.map((seg, i) => {
+                                if (seg.type === 'html') {
+                                  return (
+                                    <MathHtml
+                                      key={i}
+                                      html={seg.content}
+                                      className="inline [&>p]:inline"
+                                      zoomableDiagrams={false}
+                                    />
+                                  );
+                                }
+                                const bIdx = seg.blankIdx ?? i;
+                                const isOpen = Boolean(revealedBlanks[bIdx]);
+                                return (
+                                  <button
+                                    key={i}
+                                    type="button"
+                                    onClick={() =>
+                                      setRevealedBlanks((prev) => ({
+                                        ...prev,
+                                        [bIdx]: !prev[bIdx],
+                                      }))
+                                    }
+                                    className={cn(
+                                      'apple-press mx-1 my-1 inline-flex min-h-[38px] max-w-full items-center rounded-xl border px-3 py-1 align-middle text-[0.95em] font-medium transition-colors',
+                                      isOpen
+                                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                                        : 'border-dashed border-[var(--accent)] bg-[var(--surface-subtle)] text-[var(--accent-ink)]',
+                                    )}
+                                  >
+                                    {isOpen ? (
+                                      <MathHtml
+                                        html={seg.content}
+                                        className="inline [&>p]:inline"
+                                        zoomableDiagrams={false}
+                                      />
+                                    ) : (
+                                      <span>Формула {bIdx + 1} · показать</span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <MathHtml html={currentTicket.cardAnswerHtml} />
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-4 space-y-4">
+                        <div className="rounded-2xl bg-[var(--surface-subtle)] p-4">
+                          <div className="mb-1.5 text-xs font-semibold text-[var(--ink-secondary)]">
+                            Проверьте себя по пунктам билета
+                          </div>
+                          <MathHtml html={currentTicket.cardQuestionHtml} />
+                        </div>
+
+                        {weakRevealed && (
+                          <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-4">
+                            <div className="mb-1.5 text-xs font-semibold text-[var(--accent-ink)]">
+                              Эталонные формулы и вывод
+                            </div>
+                            <MathHtml html={currentTicket.cardAnswerHtml} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Thumb-friendly action bar */}
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+                      {mode === 'weak' && !weakRevealed ? (
+                        <GlassButton
+                          size="lg"
+                          material="tinted"
+                          className="w-full justify-center bg-[#0071e3] text-white sm:w-auto"
+                          iconPosition="start"
+                          icon={<HugeiconsIcon icon={EyeIcon} />}
+                          onClick={() => setWeakRevealed(true)}
+                        >
+                          Показать эталон
+                        </GlassButton>
+                      ) : (
+                        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                          <GlassButton
+                            size="lg"
+                            material="tinted"
+                            className="justify-center bg-[#a34800] text-white"
+                            iconPosition="start"
+                            icon={<HugeiconsIcon icon={RefreshIcon} />}
+                            onClick={() => handleGradeStep(currentTicket.id, false)}
+                          >
+                            На повтор
+                          </GlassButton>
+                          <GlassButton
+                            size="lg"
+                            material="tinted"
+                            className="justify-center bg-[#1f7a36] text-white"
+                            iconPosition="start"
+                            icon={<HugeiconsIcon icon={CheckmarkCircle02Icon} />}
+                            onClick={() => handleGradeStep(currentTicket.id, true)}
+                          >
+                            Вспомнил
+                          </GlassButton>
+                        </div>
+                      )}
+
+                      <GlassButton
+                        size="md"
+                        iconPosition="start"
+                        icon={<HugeiconsIcon icon={BookOpen01Icon} />}
+                        onClick={() => navigateSubject('physics', currentTicket.id, 'notes')}
+                      >
+                        Теория
+                      </GlassButton>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            )
+          )}
+        </>
+      )}
+
+      {/* MODE 2: EXAM SIMULATOR */}
+      {mode === 'exam' && (
+        <div className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-4 py-5 shadow-[var(--sheet-shadow)] sm:rounded-[26px] sm:p-8">
+          {!examStarted || !examTicket ? (
+            <div className="mx-auto max-w-md space-y-5 py-3 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <HugeiconsIcon icon={Timer01Icon} size={28} />
+              </div>
+              <div>
+                <h2 className="type-title text-xl font-semibold text-[var(--ink-primary)]">
+                  Экзамен по билету (Физика)
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Вытяните случайный билет из {scopedTickets.length} доступных. Ответьте по чек-листу на время, затем сверьтесь с эталонными формулами.
+                </p>
+              </div>
+
+              <GlassSlideToConfirm
+                size="md"
+                pendingLabel="Тянем билет…"
+                successLabel="Билет вытянут"
+                fillClassName="bg-[#0071e3]"
+                onConfirm={handleStartExam}
+              >
+                Сдвиньте, чтобы вытянуть билет
+              </GlassSlideToConfirm>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
+                <div className="flex items-center gap-2">
+                  <span className="tabular rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-ink)]">
+                    Билет №{examTicket.id}
+                  </span>
+                  <span className="tabular inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-subtle)] px-3 py-1 text-xs font-semibold text-[var(--ink-primary)]">
+                    <HugeiconsIcon icon={Timer01Icon} size={14} />
+                    {formatSeconds(examSeconds)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <GlassButton size="sm" onClick={() => setExamPaused((p) => !p)}>
+                    {examPaused ? 'Продолжить' : 'Пауза'}
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
+                    iconPosition="start"
+                    icon={<HugeiconsIcon icon={RefreshIcon} />}
+                    onClick={() => drawExamTicket(examTicket.id)}
+                  >
+                    Другой билет
+                  </GlassButton>
+                </div>
+              </div>
+
+              <h2 className="type-title text-lg font-semibold text-[var(--ink-primary)] sm:text-2xl">
+                {examTicket.title}
+              </h2>
+
+              <div className="rounded-2xl bg-[var(--surface-subtle)] p-4">
+                <div className="mb-2 text-xs font-semibold text-[var(--ink-secondary)]">
+                  Чек-лист обязательных пунктов ответа
+                </div>
+                <MathHtml html={examTicket.cardQuestionHtml} />
+              </div>
+
+              {examAnswerOpen && (
+                <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-4">
+                  <div className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">
+                    Эталон для самопроверки
+                  </div>
+                  <MathHtml html={examTicket.cardAnswerHtml} />
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+                {!examAnswerOpen ? (
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    className="w-full justify-center bg-[#0071e3] text-white sm:w-auto"
+                    iconPosition="start"
+                    icon={<HugeiconsIcon icon={EyeIcon} />}
+                    onClick={() => setExamAnswerOpen(true)}
+                  >
+                    Сверить с эталоном
+                  </GlassButton>
+                ) : (
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                    <GlassButton
+                      size="lg"
+                      material="tinted"
+                      className="justify-center bg-[#a34800] text-white"
+                      onClick={() => {
+                        togglePhysicsRepeat(examTicket.id, true);
+                        toast.info(`Билет №${examTicket.id} добавлен на повторение`);
+                        drawExamTicket(examTicket.id);
+                      }}
+                    >
+                      Доучить
+                    </GlassButton>
+                    <GlassButton
+                      size="lg"
+                      material="tinted"
+                      className="justify-center bg-[#1f7a36] text-white"
+                      iconPosition="start"
+                      icon={<HugeiconsIcon icon={CheckmarkCircle02Icon} />}
+                      onClick={() => {
+                        togglePhysicsLearned(examTicket.id, true);
+                        toast.success(`Билет №${examTicket.id} засчитан!`);
+                        drawExamTicket(examTicket.id);
+                      }}
+                    >
+                      Сдал · новый
+                    </GlassButton>
+                  </div>
+                )}
+
                 <GlassButton
                   size="md"
-                  material="tinted"
-                  className="bg-[#0071e3] text-white"
-                  icon={<HugeiconsIcon icon={EyeIcon} />}
-                  onClick={() => setRevealed(true)}
+                  iconPosition="start"
+                  icon={<HugeiconsIcon icon={BookOpen01Icon} />}
+                  onClick={() => navigateSubject('physics', examTicket.id, 'notes')}
                 >
-                  Показать ответ
+                  Полный конспект
                 </GlassButton>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <GlassButton
-                    size="md"
-                    material="tinted"
-                    className="bg-[#248a3d] text-white"
-                    icon={<HugeiconsIcon icon={CheckmarkCircle02Icon} />}
-                    onClick={handleKnow}
-                  >
-                    Знаю
-                  </GlassButton>
-                  <GlassButton
-                    size="md"
-                    icon={<HugeiconsIcon icon={ArrowRight01Icon} />}
-                    iconPosition="end"
-                    onClick={handleRepeat}
-                  >
-                    Повторить позже
-                  </GlassButton>
-                </div>
-              )}
-
-              <GlassButton
-                size="md"
-                icon={<HugeiconsIcon icon={BookOpen01Icon} />}
-                onClick={() => navigateSubject('physics', ticket.id, 'notes')}
-              >
-                К конспекту
-              </GlassButton>
+              </div>
             </div>
-          </motion.div>
-        </AnimatePresence>
+          )}
+        </div>
       )}
     </section>
   );

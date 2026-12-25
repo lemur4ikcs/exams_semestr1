@@ -3,10 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { GlassButton } from '@/components/liquid-glass';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudyLightbox } from '@/store/useStudyStore';
 
 export function SvgLightbox() {
-  const { lightboxSvg, closeLightbox } = useStudy();
+  const { lightboxSvg, closeLightbox } = useStudyLightbox();
 
   useEffect(() => {
     if (!lightboxSvg) return;

@@ -51,11 +51,11 @@ const visible = (c: string) => !!c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/
 /**
  * Paints the container into `back` (everything beneath the lens) and the labels into `front` in
  * the selected colour. `through` is the colour a label has beneath the clear lens. (GlassTabBar
- * paints its tabs with it too.)
+ * paints its tabs with it too.) A null layer is not displayed: do not rasterize it.
  */
 export function paintOptions(
-  back: CanvasRenderingContext2D,
-  front: CanvasRenderingContext2D,
+  back: CanvasRenderingContext2D | null,
+  front: CanvasRenderingContext2D | null,
   root: HTMLElement,
   selectedColor: string,
   through: (own: string) => string,
@@ -77,11 +77,11 @@ export function paintOptions(
     const y = r.top - o.top
     if (el instanceof SVGSVGElement) {
       if (r.width < 1 || r.height < 1) return
-      drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
-      drawSvg(front, el, selectedColor, x, y, r.width, r.height, redraw)
+      if (back) drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
+      if (front) drawSvg(front, el, selectedColor, x, y, r.width, r.height, redraw)
       return
     }
-    if (st.display !== 'contents' && r.width > 1 && r.height > 1) {
+    if (back && st.display !== 'contents' && r.width > 1 && r.height > 1) {
       const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, r.width / 2, r.height / 2)
       if (visible(st.backgroundColor)) {
         back.beginPath()
@@ -108,10 +108,7 @@ export function paintOptions(
         // Labels are drawn as the page shows them (`uppercase` tabs).
         const raw = n.textContent.trim()
         const text = st.textTransform === 'uppercase' ? raw.toLocaleUpperCase(lang) : st.textTransform === 'lowercase' ? raw.toLocaleLowerCase(lang) : raw
-        for (const [ctx, color] of [
-          [back, through(st.color)],
-          [front, selectedColor],
-        ] as const) {
+        const paintText = (ctx: CanvasRenderingContext2D, color: string) => {
           ctx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`
           ctx.letterSpacing = st.letterSpacing === 'normal' ? '0px' : st.letterSpacing
           ctx.textAlign = 'left'
@@ -120,6 +117,8 @@ export function paintOptions(
           ctx.fillStyle = color
           ctx.fillText(text, m.left - o.left, m.top - o.top + (m.height - mt.fontBoundingBoxAscent - mt.fontBoundingBoxDescent) / 2 + mt.fontBoundingBoxAscent)
         }
+        if (back) paintText(back, through(st.color))
+        if (front) paintText(front, selectedColor)
       }
     }
   }
@@ -208,12 +207,13 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       mr.x = b.r ?? Math.min(b.w, b.h) / 2
       mx.v = my.v = mw.v = mh.v = mr.v = 0
     }
-    const options = () =>
-      [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
-        const a = root.getBoundingClientRect()
+    const options = () => {
+      const a = root.getBoundingClientRect()
+      return [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
         const b = el.getBoundingClientRect()
         return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
       })
+    }
     const isColumn = (list: ReturnType<typeof options>) =>
       list.length >= 2 &&
       Math.min(...list.map((o) => o.x + o.w / 2)) > Math.max(...list.map((o) => o.x - o.w / 2)) &&
@@ -276,7 +276,6 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
 
     // A lens over a track of glass: the page behind the track, pictured once for each place the track is seen at.
     const page = { canvas: document.createElement('canvas'), key: '', stale: true }
-    const unseen = document.createElement('canvas').getContext('2d')
     const again = () => {
       view.dirty = true
       engine.wake()
@@ -354,8 +353,8 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         wasTraveling = traveling
         // Glass apart from the selection stays clear, on its way out too.
         const open = pressed || traveling || apart
-        if (!open || leaving) delete root.dataset.glassTraveling
-        else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
+        if (!open || leaving) root.toggleAttribute('data-glass-traveling', false)
+        else if ('glassMoving' in root.dataset) root.toggleAttribute('data-glass-traveling', true)
         const e = stepSpring(press, open ? 1 : 0, SPRINGS.press, dt)
         const g = stepSpring(bud, leaving ? 0 : 1, SPRINGS.press, dt)
         if (leaving && bud.x < 0.02) {
@@ -422,13 +421,13 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
             paint: (back, front) => {
               back.translate(padX, padTop)
               front.translate(padX, padTop)
-              if (overGlass && unseen) {
+              if (overGlass) {
                 const pillShape = new Path2D()
                 pillShape.roundRect(mx.x - hx, my.x - hy, 2 * hx, 2 * hy, radius)
                 paintTrack(back, { x: padX, top: padTop, bottom: padBottom }, pillShape, pc)
                 // The clear lens bends the labels with the track, as it does over a plain one.
                 // The frosted lens bends them by themselves: it magnifies them, and not the track. It reads them about its own middle.
-                paintOptions(frosted ? unseen : back, front, root, selectedColor, through, again)
+                paintOptions(frosted ? null : back, front, root, selectedColor, through, again)
                 return
               }
               paintOptions(back, front, root, selectedColor, through, () => {
@@ -538,8 +537,6 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     let downX = 0
     let downY = 0
     let moved = false
-    const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left
-    const localY = (e: PointerEvent) => e.clientY - root.getBoundingClientRect().top
     // Glass appears under a press held on another option: it grows out of the press, already
     // clear, while the selected highlight fades. Nothing is chosen until the press is let go.
     const appear = () => {
@@ -573,8 +570,9 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== finger) return
-      const x = localX(e)
-      const y = localY(e)
+      const r = root.getBoundingClientRect()
+      const x = e.clientX - r.left
+      const y = e.clientY - r.top
       if (!moved && Math.abs(vertical ? y - downY : x - downX) < 4) return
       moved = true
       if (vertical) dragY = y
@@ -624,8 +622,9 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       pressed = true
       finger = e.pointerId
       moved = false
-      downX = localX(e)
-      downY = localY(e)
+      const r = root.getBoundingClientRect()
+      downX = e.clientX - r.left
+      downY = e.clientY - r.top
       // The glass opens where the press lands. On the selected option the lens opens in place,
       // at once. On another, a quick click sends the lens travelling as ever; held (HOLD) or
       // dragged, the press has glass appear under it.

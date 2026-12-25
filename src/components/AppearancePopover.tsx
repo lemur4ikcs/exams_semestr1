@@ -1,9 +1,11 @@
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
   Delete02Icon,
   SlidersHorizontalIcon,
+  ArrowRight01Icon,
+  Mail01Icon,
 } from '@hugeicons/core-free-icons';
 import {
   GlassButton,
@@ -28,9 +30,10 @@ import {
   GlassPopoverTitle,
   GlassPopoverTrigger,
 } from '@/components/liquid-glass/glass-popover';
+import { ExamAccountPanel } from '@/components/ExamAccountPanel';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { SUBJECT_MAP } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useStudyAppearance } from '@/store/useStudyStore';
 import type { ThemePreference } from '@/types/study';
 
 interface AppearancePopoverProps {
@@ -53,8 +56,14 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
     resetPhysicsProgress,
     resetGeometryProgress,
     resetCalculusProgress,
-  } = useStudy();
+  } = useStudyAppearance();
 
+  const [accountView, setAccountView] = useState(false);
+  const accountEntryId = useId();
+  const backToSettings = () => {
+    setAccountView(false);
+    requestAnimationFrame(() => document.getElementById(accountEntryId)?.focus());
+  };
   const resetDialog = useMemo(() => createAlertDialogController(), []);
   const activeSubjectMeta = route.view !== 'hub' ? SUBJECT_MAP[route.view] : null;
 
@@ -79,9 +88,9 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
 
   return (
     <>
-      <GlassPopover>
+      <GlassPopover onOpenChange={(open) => { if (!open) setAccountView(false); }}>
         <GlassPopoverTrigger
-          aria-label="Настройки чтения и темы"
+          aria-label="Настройки: аккаунт, чтение и тема"
           className={className ? `w-12 !px-0 ${className}` : 'w-12 !px-0'}
         >
           <HugeiconsIcon icon={SlidersHorizontalIcon} />
@@ -90,23 +99,33 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
           over="edge"
           side="bottom"
           align="end"
-          className="w-[310px] max-w-[calc(100vw-24px)] p-4"
+          className="w-[330px] max-w-[calc(100vw-24px)] p-4"
         >
+          <div className="apple-scroll max-h-[calc(100dvh-96px)] overflow-y-auto overscroll-contain px-0.5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <GlassPopoverTitle className="text-[15px] font-semibold">
-                Вид и чтение
+                {accountView ? 'Аккаунт' : 'Настройки'}
               </GlassPopoverTitle>
               <GlassPopoverDescription className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                Единые настройки для всех трёх предметов
+                {accountView ? 'Сайт для подготовки к экзамену' : 'Единые настройки для всех трёх предметов'}
               </GlassPopoverDescription>
             </div>
-            <GlassPopoverClose aria-label="Закрыть настройки" className="h-8 w-8 !p-0">
+            <GlassPopoverClose aria-label="Закрыть настройки" className="min-h-11 w-11 !p-0">
               <HugeiconsIcon icon={Cancel01Icon} size={16} />
             </GlassPopoverClose>
           </div>
 
+          {accountView ? <ExamAccountPanel onBack={backToSettings} /> : (
           <div className="mt-4 space-y-4">
+            <button type="button" id={accountEntryId} onClick={() => setAccountView(true)}
+              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-left text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+              <HugeiconsIcon icon={Mail01Icon} size={20} className="shrink-0 text-[var(--accent-ink)]" />
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Аккаунт</span>
+                <span className="block text-xs text-[var(--ink-secondary)]">Вход по коду из письма</span>
+              </span>
+              <HugeiconsIcon icon={ArrowRight01Icon} size={17} className="shrink-0 text-[var(--ink-secondary)]" />
+            </button>
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--ink-secondary)]">
                 <span>Оформление</span>
@@ -153,6 +172,8 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
                   : 'Сбросить весь прогресс'}
               </GlassButton>
             </div>
+          </div>
+          )}
           </div>
         </GlassPopoverContent>
       </GlassPopover>

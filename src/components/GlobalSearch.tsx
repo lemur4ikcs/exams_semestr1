@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Atom01Icon, Compass01Icon, FunctionIcon } from '@hugeicons/core-free-icons';
 import { GlassSearch, type GlassSearchLayer } from '@/components/liquid-glass/glass-search';
 import { CALCULUS_DATA, GEOMETRY_DATA, PHYSICS_DATA } from '@/lib/datasets';
-import { useStudy } from '@/store/useStudyStore';
+import { useChooseStudySubject } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +20,7 @@ export function GlobalSearch({
   onSelectComplete,
   arrive = false,
 }: GlobalSearchProps) {
-  const { navigateSubject } = useStudy();
+  const { navigateSubject } = useChooseStudySubject();
 
   const layers: GlassSearchLayer[] = useMemo(
     () => [
@@ -66,7 +66,6 @@ export function GlobalSearch({
       label="Сквозной поиск по всем 208 билетам"
       placeholder={placeholder}
       layers={layers}
-      tempo="quick"
       tint={0.88}
       blur={6}
       arrive={arrive}

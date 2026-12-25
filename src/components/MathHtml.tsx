@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
-import { renderMathInContainer } from '@/lib/math';
-import { useStudy } from '@/store/useStudyStore';
+import { setStudyMath } from '@/lib/math';
+import { useStudyLightboxActions } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
 interface MathHtmlProps {
@@ -19,15 +19,18 @@ export const MathHtml = memo(function MathHtml({
   zoomableDiagrams = true,
 }: MathHtmlProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const { openLightbox } = useStudy();
+  const { openLightbox } = useStudyLightboxActions();
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.innerHTML = html;
-    renderMathInContainer(el);
+    return setStudyMath(el, html);
+  }, [html]);
 
-    // Wire native physics .proof-block reveal buttons if present
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Wire native physics .proof-block reveal buttons without re-parsing KaTeX
     const proofBlocks = el.querySelectorAll<HTMLElement>('.proof-block');
     proofBlocks.forEach((block) => {
       const btn = block.querySelector<HTMLButtonElement>('.proof-reveal-btn');

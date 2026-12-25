@@ -20,6 +20,8 @@ export type GlassPopoverProps = PopoverProps & {
 export type GlassPopoverTriggerProps = { children?: ReactNode; className?: string } & Omit<ComponentProps<typeof PopoverTrigger>, 'children' | 'className' | 'render'>
 
 export type GlassPopoverContentProps = {
+  /** A kept, hidden contents list needs no WebGL view until it opens. */
+  renderGlass?: boolean
   children?: ReactNode
   className?: string
   /**
@@ -75,7 +77,7 @@ export function GlassPopoverTrigger({ children, className = '', ...rest }: Glass
 }
 
 /** The popover, around its button (`over="edge"`: from its edge) and centred on it unless `align` says otherwise. Its children are yours. Pass `sideOffset` to place it yourself. */
-export function GlassPopoverContent({ children, className = '', over = 'center', side = 'bottom', align = 'center', sideOffset, ...rest }: GlassPopoverContentProps) {
+export function GlassPopoverContent({ children, className = '', renderGlass = true, over = 'center', side = 'bottom', align = 'center', sideOffset, ...rest }: GlassPopoverContentProps) {
   const popup = useContext(GlassPopupContext)
   return (
     <PopoverContent
@@ -87,7 +89,7 @@ export function GlassPopoverContent({ children, className = '', over = 'center',
       className={`group/glass w-72 max-w-[calc(100vw-1rem)] rounded-[26px] p-4 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900 ${sideOffset === undefined ? OVER[over] : ''} ${className}`}
       {...rest}
     >
-      {popup && <GlassPopupSurface popup={popup} />}
+      {renderGlass && popup && <GlassPopupSurface popup={popup} />}
       {/* A group or a menu of your own inside the popover is not this popover's anchor. */}
       <GlassPopupContext.Provider value={null}>
         <div data-glass-list="" className="flex flex-col gap-3">
