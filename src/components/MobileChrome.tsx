@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, startTransition, useMemo, useState } from 'react';
 import { createPopoverController } from '@ui-sdk/react/popover';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -33,6 +33,11 @@ interface MobileChromeProps {
   chromeHidden: boolean;
 }
 
+const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
+  value: s.id,
+  label: s.shortTitle,
+}));
+
 function getModeIcon(mode: string) {
   switch (mode) {
     case 'notes':
@@ -50,21 +55,27 @@ function getModeIcon(mode: string) {
   }
 }
 
-export function MobileChrome({ chromeHidden }: MobileChromeProps) {
+export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
   const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudy();
   const [searchOpen, setSearchOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const tocController = useMemo(() => createPopoverController(), []);
 
-  if (route.view === 'hub') return null;
+  const subject = route.view === 'hub' ? null : route.view;
+  const meta = subject ? SUBJECT_MAP[subject] : null;
+  const tabItems: GlassTabBarItem<string>[] = useMemo(
+    () =>
+      meta
+        ? meta.modes.map((m) => ({
+            value: m.value,
+            label: m.label,
+            icon: getModeIcon(m.value),
+          }))
+        : [],
+    [meta],
+  );
 
-  const subject = route.view;
-  const meta = SUBJECT_MAP[subject];
-  const tabItems: GlassTabBarItem<string>[] = meta.modes.map((m) => ({
-    value: m.value,
-    label: m.label,
-    icon: getModeIcon(m.value),
-  }));
+  if (!subject || !meta) return null;
 
   const showTicketBtn = route.mode === 'notes' || route.mode === 'theory';
 
@@ -98,10 +109,7 @@ export function MobileChrome({ chromeHidden }: MobileChromeProps) {
               onValueChange={(next) => {
                 if (next) navigateSubject(next as SubjectId);
               }}
-              options={SUBJECTS.map((s) => ({
-                value: s.id,
-                label: s.shortTitle,
-              }))}
+              options={SUBJECT_OPTIONS}
               className="mobile-subject-select !w-[126px] !gap-0"
             />
           </div>
@@ -121,7 +129,7 @@ export function MobileChrome({ chromeHidden }: MobileChromeProps) {
                   over="edge"
                   side="bottom"
                   align="center"
-                  className="mobile-toc-popover h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-16px)] !w-[calc(100vw-12px)] !max-w-[calc(100vw-12px)] overflow-hidden !rounded-[28px] !p-3"
+                  className="mobile-toc-popover h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-16px)] !w-[calc(100vw-12px)] !max-w-[calc(100vw-12px)] !rounded-[28px] !p-3"
                 >
                   <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] pb-2">
                     <GlassPopoverTitle className="text-[15px] font-semibold">
@@ -137,8 +145,10 @@ export function MobileChrome({ chromeHidden }: MobileChromeProps) {
                       subject={subject}
                       activeTicketId={route.ticketId}
                       onSelectTicket={(id) => {
-                        selectTicket(id);
                         tocController.close();
+                        requestAnimationFrame(() => {
+                          startTransition(() => selectTicket(id));
+                        });
                       }}
                     />
                   </div>
@@ -217,4 +227,4 @@ export function MobileChrome({ chromeHidden }: MobileChromeProps) {
       </motion.div>
     </>
   );
-}
+});

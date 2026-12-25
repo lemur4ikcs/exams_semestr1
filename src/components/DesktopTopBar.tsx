@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -14,7 +14,12 @@ import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
-export function DesktopTopBar() {
+const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
+  value: s.id,
+  label: s.shortTitle,
+}));
+
+export const DesktopTopBar = memo(function DesktopTopBar() {
   const {
     route,
     navigateHub,
@@ -25,10 +30,15 @@ export function DesktopTopBar() {
   } = useStudy();
   const [searchModalOpen, setSearchModalOpen] = useState(false);
 
-  if (route.view === 'hub') return null;
+  const subject = route.view === 'hub' ? null : route.view;
+  const meta = subject ? SUBJECT_MAP[subject] : null;
+  const modeOptions = useMemo(
+    () => (meta ? meta.modes.map((m) => ({ value: m.value, label: m.label })) : []),
+    [meta],
+  );
 
-  const subject = route.view;
-  const meta = SUBJECT_MAP[subject];
+  if (!subject || !meta) return null;
+
   const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
 
   return (
@@ -64,10 +74,7 @@ export function DesktopTopBar() {
               size="lg"
               value={subject}
               onValueChange={(next) => navigateSubject(next as SubjectId)}
-              options={SUBJECTS.map((s) => ({
-                value: s.id,
-                label: s.shortTitle,
-              }))}
+              options={SUBJECT_OPTIONS}
             />
           </div>
 
@@ -78,18 +85,15 @@ export function DesktopTopBar() {
               size="lg"
               value={route.mode}
               onValueChange={setMode}
-              options={meta.modes.map((m) => ({
-                value: m.value,
-                label: m.label,
-              }))}
+              options={modeOptions}
             />
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <div className="hidden w-[185px] min-[1360px]:block min-[1480px]:w-[240px] 2xl:w-[290px]">
+              <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[270px]">
                 <GlobalSearch placeholder="Поиск…" />
               </div>
 
-              <div className="min-[1360px]:hidden">
+              <div className="min-[1520px]:hidden">
                 <GlassButton
                   size="lg"
                   aria-label="Поиск по всем билетам"
@@ -105,7 +109,7 @@ export function DesktopTopBar() {
         </div>
       </header>
 
-      {/* Spotlight overlay for 1024-1359px screens */}
+      {/* Spotlight overlay for 1024-1519px screens */}
       <AnimatePresence>
         {searchModalOpen && (
           <motion.div
@@ -114,7 +118,7 @@ export function DesktopTopBar() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setSearchModalOpen(false)}
-            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex min-[1360px]:hidden"
+            className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex min-[1520px]:hidden"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -138,4 +142,4 @@ export function DesktopTopBar() {
       </AnimatePresence>
     </>
   );
-}
+});

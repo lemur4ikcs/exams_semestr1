@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
@@ -35,7 +35,7 @@ interface UnifiedRow {
   status: 'none' | 'done' | 'repeat';
 }
 
-export function TicketListPanel({
+export const TicketListPanel = memo(function TicketListPanel({
   subject,
   activeTicketId,
   onSelectTicket,
@@ -121,7 +121,7 @@ export function TicketListPanel({
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       {/* Header & progress */}
-      <div className="shrink-0 space-y-3 border-b border-[var(--border-hairline)] p-3.5">
+      <div className="shrink-0 space-y-3 border-b border-[var(--border-hairline)] p-3">
         <div className="flex items-baseline justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -275,4 +275,4 @@ export function TicketListPanel({
       </div>
     </div>
   );
-}
+});

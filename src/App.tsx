@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -17,6 +17,46 @@ import { GeometryTrainer } from '@/components/trainers/GeometryTrainer';
 import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { StudyProvider, useStudy } from '@/store/useStudyStore';
+import type { SubjectId } from '@/types/study';
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
+const StudyMainContent = memo(function StudyMainContent({
+  subject,
+  mode,
+}: {
+  subject: SubjectId;
+  mode: string;
+}) {
+  if (subject === 'physics') {
+    if (mode === 'cards') return <PhysicsCardsTrainer />;
+    if (mode === 'log') return <PhysicsLogView />;
+    return <PhysicsReader />;
+  }
+  if (subject === 'analytic-geometry') {
+    if (mode === 'trainer') return <GeometryTrainer />;
+    if (mode === 'gaps') return <GeometryGapsView />;
+    return <GeometryReader />;
+  }
+  if (mode === 'trainers') return <CalculusTrainers />;
+  return <CalculusReader />;
+});
 
 class AppErrorBoundary extends Component<
   { children: ReactNode },
@@ -65,6 +105,7 @@ function StudyShell() {
     sidebarOpen,
   } = useStudy();
 
+  const isDesktop = useIsDesktop();
   const [chromeHidden, setChromeHidden] = useState(false);
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
@@ -80,9 +121,9 @@ function StudyShell() {
     }
   }, [route.view, route.mode, route.ticketId]);
 
-  // Safari-style mobile auto-hide chrome on scroll down, show on scroll up
+  // Safari-style mobile auto-hide chrome on scroll down, show on scroll up (mobile only)
   useEffect(() => {
-    if (route.view === 'hub') return;
+    if (isDesktop || route.view === 'hub') return;
     const scroller = contentScrollRef.current;
     if (!scroller) return;
 
@@ -101,7 +142,7 @@ function StudyShell() {
 
     scroller.addEventListener('scroll', onScroll, { passive: true });
     return () => scroller.removeEventListener('scroll', onScroll);
-  }, [route.view]);
+  }, [isDesktop, route.view]);
 
   // Desktop keyboard prev/next ticket shortcuts (ArrowLeft/Right outside inputs)
   useEffect(() => {
@@ -149,30 +190,12 @@ function StudyShell() {
 
   const subject = route.view;
   const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
-  const showSidebar = isTheoryMode && sidebarOpen;
-
-  const renderMainContent = () => {
-    if (subject === 'physics') {
-      if (route.mode === 'cards') return <PhysicsCardsTrainer />;
-      if (route.mode === 'log') return <PhysicsLogView />;
-      return <PhysicsReader />;
-    }
-    if (subject === 'analytic-geometry') {
-      if (route.mode === 'trainer') return <GeometryTrainer />;
-      if (route.mode === 'gaps') return <GeometryGapsView />;
-      return <GeometryReader />;
-    }
-    if (route.mode === 'trainers') return <CalculusTrainers />;
-    return <CalculusReader />;
-  };
+  const showSidebar = isDesktop && isTheoryMode && sidebarOpen;
 
   return (
     <div className="apple-ambient-bg relative flex h-dvh flex-col overflow-hidden">
-      {/* Desktop Top Floating Liquid Glass Bar */}
-      <DesktopTopBar />
-
-      {/* Mobile Safari-style Top Bar, Liquid Glass Morph TOC, & Compact Bottom GlassTabBar */}
-      <MobileChrome chromeHidden={chromeHidden} />
+      {/* Mount only active viewport chrome to avoid duplicate hidden WebGL2 canvases */}
+      {isDesktop ? <DesktopTopBar /> : <MobileChrome chromeHidden={chromeHidden} />}
 
       {/* Main Split Workspace: relative + overflow containers trap absolute children & prevent html scroll bleed */}
       <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:pb-4">
@@ -182,7 +205,7 @@ function StudyShell() {
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative hidden min-h-0 w-[296px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mr-4 lg:flex lg:flex-col"
+            className="relative hidden min-h-0 w-[312px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mr-4 lg:flex lg:flex-col"
           >
             <TicketListPanel
               subject={subject}
@@ -203,7 +226,7 @@ function StudyShell() {
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="relative min-w-0"
           >
-            {renderMainContent()}
+            <StudyMainContent subject={subject} mode={route.mode} />
           </motion.div>
         </main>
       </div>

@@ -10,6 +10,15 @@ import { MathHtml } from '@/components/MathHtml';
 import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 
+const SHORT_SECTION_LABELS: Record<string, string> = {
+  kinematics: 'Кинематика',
+  dynamics: 'Динамика',
+  energy: 'Энергия и импульс',
+  rigid: 'Твёрдое тело',
+  sto: 'СТО',
+  hydro: 'Гидродинамика',
+};
+
 export function PhysicsLogView() {
   const { navigateSubject } = useStudy();
   const [sectionFilter, setSectionFilter] = useState<string>('all');
@@ -17,7 +26,12 @@ export function PhysicsLogView() {
   const sectionOptions = useMemo(
     () => [
       { value: 'all', label: 'Все' },
-      ...PHYSICS_DATA.sections.map((sec) => ({ value: sec.id, label: sec.title })),
+      ...PHYSICS_DATA.sections.map((sec) => ({
+        value: sec.id,
+        label:
+          SHORT_SECTION_LABELS[sec.id] ??
+          sec.title.replace(/^[IVXLCDM]+\.\s*/i, '').replace(/\s*\([^)]*\)\s*$/, ''),
+      })),
     ],
     [],
   );
