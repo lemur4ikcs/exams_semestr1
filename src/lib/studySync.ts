@@ -173,6 +173,19 @@ export function createStudySync(o:Options) {
       poll=setInterval(()=>{if(visible()&&!failures)schedule(0)},20000)
       refresh()
     },
+    seedOnce(tag:string,values:FieldValues){
+      if(!active||!tag)return
+      const tagKey=`${ns}seed:${encodeURIComponent(tag)}`
+      if(get(tagKey))return
+      if(Object.keys(values).length){
+        readJournal()
+        const added=append(values,true)
+        set(tagKey,'1')
+        if(added){publish();changeStatus(isOffline()?'offline':'syncing');schedule(0)}
+      } else {
+        set(tagKey,'1')
+      }
+    },
     edit(changes:FieldValues){
       if(!active)return
       readJournal()

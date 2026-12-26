@@ -75,7 +75,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
       resetGeometryProgress();
       toast.success('Прогресс по аналитической геометрии сброшен');
     } else if (route.view === 'calculus') {
-      if (resetCalculusProgress()) toast.success('На этом устройстве отметки по матану сброшены');
+      if (resetCalculusProgress()) toast.success('Прогресс по математическому анализу сброшен');
       else toast.error('Не удалось сбросить отметки по матану в этом браузере');
     } else {
       resetPhysicsProgress();

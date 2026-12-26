@@ -13,7 +13,7 @@ import { editorialById, EditorialAddition } from './CalculusOfficialNotes';
 import { TicketPager } from '@/components/TicketPager';
 import questions from '@/data/calculus-exam-questions.json';
 import { CALCULUS_DATA } from '@/lib/calculusData';
-import { writeOfficialRatings, type OfficialRating } from '@/lib/calculusOfficialProgress';
+import { type OfficialRating } from '@/lib/calculusOfficialProgress';
 import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
 import { useStudy } from '@/store/useStudyStore';
 import type { CalculusBlock } from '@/types/study';
@@ -156,7 +156,7 @@ function Gap({text}: {text: string}) {
 type ReaderProps = { questionId?: number; legacySource?: number; recall?: boolean };
 
 export default function CalculusExamReader({ questionId, legacySource, recall = false }: ReaderProps) {
-  const { officialRatings, selectTicket } = useStudy();
+  const { officialRatings, setOfficialRating, selectTicket } = useStudy();
   const [hideProofs, setHideProofs] = useState(false);
   const q = byId.get(questionId ?? 1);
   if (legacySource !== undefined && questionId === undefined) {
@@ -180,12 +180,10 @@ export default function CalculusExamReader({ questionId, legacySource, recall = 
 
   const status = officialRatings[q.id];
   const rate = (value: OfficialRating) => {
-    const updated = { ...officialRatings };
-    if (status === value) delete updated[q.id];
-    else updated[q.id] = value;
-    if (!writeOfficialRatings(updated)) { toast.error('Не удалось сохранить отметку в этом браузере'); return; }
-    if (updated[q.id] === 'known') toast.success(`Вопрос №${q.id} отмечен изученным`);
-    else if (updated[q.id] === 'repeat') toast.info(`Вопрос №${q.id} добавлен в «Требует повторения»`);
+    const next = status === value ? null : value;
+    setOfficialRating(q.id, next);
+    if (next === 'known') toast.success(`Вопрос №${q.id} отмечен изученным`);
+    else if (next === 'repeat') toast.info(`Вопрос №${q.id} добавлен в «Требует повторения»`);
   };
   return <article className={sheet}>
     <header className="border-b border-[var(--border-hairline)] pb-5">
