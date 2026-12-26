@@ -43,11 +43,11 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 hidden shrink-0 px-3 pt-3 pb-2 lg:block">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
         {/* Uniform 48px control row with centered subjects and >=8px (gap-2) separation */}
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           {/* Column 1: Home and Sidebar toggle pinned to the left */}
-          <div className="flex items-center gap-2 justify-self-start">
+          <div className="pointer-events-auto flex items-center gap-2 justify-self-start">
             <GlassButton
               size="lg"
               aria-label="На главный экран"
@@ -68,7 +68,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
           </div>
 
           {/* Column 2: Subject switcher strictly centered and anchored */}
-          <div className="justify-self-center">
+          <div className="pointer-events-auto justify-self-center">
             <GlassTabs
               aria-label="Предметы"
               size="lg"
@@ -79,7 +79,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
           </div>
 
           {/* Column 3: Modes immediately right of subjects + Search & Settings at far right */}
-          <div className="flex w-full min-w-0 items-center justify-between gap-2">
+          <div className="flex w-full min-w-0 items-center justify-between gap-2 [&>*]:pointer-events-auto">
             <GlassTabs
               aria-label={`Режимы: ${meta.title}`}
               size="lg"
