@@ -1,4 +1,3 @@
-import { observeReaderActions } from './observeReaderActions';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -80,7 +79,7 @@ export function PhysicsReader() {
           </div>
         )}
 
-        <div ref={observeReaderActions} className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <GlassButton
               size="md"

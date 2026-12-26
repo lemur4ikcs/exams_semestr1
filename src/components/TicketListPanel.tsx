@@ -127,7 +127,7 @@ export const TicketListPanel = memo(function TicketListPanel({
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       {/* Header & progress */}
-      <div className="shrink-0 space-y-3 border-b border-[var(--border-hairline)] p-3">
+      <div className={cn('shrink-0 space-y-3 p-3', !insideGlass && 'border-b border-[var(--border-hairline)]')}>
         <div className="flex items-baseline justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -218,7 +218,7 @@ export const TicketListPanel = memo(function TicketListPanel({
             Ничего не подходит под фильтр.
           </div>
         ) : (
-          <div className={cn('space-y-0.5', insideGlass && 'divide-y divide-[var(--border-strong)]')}>
+          <div className={insideGlass ? 'space-y-1.5' : 'space-y-0.5'}>
             {filtered.map((item) => {
               const showSection =
                 item.section &&
@@ -239,6 +239,7 @@ export const TicketListPanel = memo(function TicketListPanel({
                     aria-current={isActive ? 'true' : undefined}
                     className={cn(
                       'apple-press flex min-h-[46px] w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors',
+                      insideGlass && 'items-center gap-3.5',
                       isActive
                         ? 'bg-[var(--accent-soft)] text-[var(--ink-primary)] ring-1 ring-inset ring-[var(--accent-border)]'
                         : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
@@ -247,13 +248,16 @@ export const TicketListPanel = memo(function TicketListPanel({
                     <span
                       className={cn(
                         'tabular mt-0.5 flex h-6 min-w-[28px] shrink-0 items-center justify-center rounded-lg px-1.5 text-xs font-semibold',
+                        insideGlass && 'mt-0 size-8 text-sm',
                         isActive
                           ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                           : item.status === 'done'
                             ? 'bg-[var(--success-soft)] text-[var(--success)]'
                             : item.status === 'repeat'
                               ? 'bg-[var(--warning-soft)] text-[var(--warning)]'
-                              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]',
+                              : insideGlass
+                                ? 'bg-neutral-500/15 text-[var(--ink-primary)]'
+                                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]',
                       )}
                     >
                       {item.id}

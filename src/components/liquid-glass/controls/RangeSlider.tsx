@@ -1,7 +1,4 @@
-import { scrubTo } from '@ui-sdk/core/number'
-import { Field, FieldLabel } from '@ui-sdk/react/field'
-import { Slider, SliderThumb, SliderTrack } from '@ui-sdk/react/slider'
-import { useRef, type PointerEvent } from 'react'
+import { useId, useRef } from 'react'
 
 import { GlassCounter } from '../glass-counter'
 import { drawTrack, scaleOptics } from './glass/draw'
@@ -85,8 +82,7 @@ export function RangeSlider({
   const fraction = max > min ? saturate((current - min) / (max - min)) : 0
 
   const sim = useRef({ value: { x: fraction, v: 0 } as Spring, press: { x: 0, v: 0 } as Spring, stretch: 0, pressed: false })
-  // One pointer at a time (a second finger changes nothing). `before`: the value the press found, put back if the browser takes the touch for a scroll before it has moved the thumb.
-  const drag = useRef<{ id: number; startX: number; startFraction: number; before: number; moved: boolean } | null>(null)
+  const id = useId()
   const scale = Math.min(1, Math.max(MIN_LENS, lensScale)) || 1
   const full = { ...sliderOptics, refraction, dispersion, rimIntensity, magnification }
   // At 1 nothing is scaled: the lens and its optics are the ones the slider has always had.
@@ -103,7 +99,7 @@ export function RangeSlider({
     return { lens, x: Math.min(length - inset, Math.max(inset, s.value.x * length - PRESS_LEAD * scale * pc)) }
   }
 
-  const { canvasRef, failed } = useGlassCanvas({
+  const { canvasRef, failed, invalidate } = useGlassCanvas({
     width: areaW + MARGIN.x * 2 * unit,
     height: (MARGIN.top + MARGIN.bottom) * unit,
     unit,
@@ -152,68 +148,24 @@ export function RangeSlider({
     },
   })
 
-  const setFraction = (f: number) => {
-    const raw = min + saturate(f) * (max - min)
-    setCurrent(scrubTo(raw, { min, max, step }).value)
-  }
-  const localX = (e: PointerEvent<HTMLDivElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
-
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || drag.current) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    sim.current.pressed = true
-    const x = localX(e)
-    const { lens, x: gx } = glassCenter()
-    let start = fraction
-    // Clicked the track rather than the glass: jump there, then drag relative to it.
-    if (Math.abs(x / unit - gx) > lens.hx + 8) {
-      start = x / areaW
-      setFraction(start)
-    }
-    drag.current = { id: e.pointerId, startX: x, startFraction: start, before: current, moved: false }
-    e.preventDefault()
-  }
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    if (!d || e.pointerId !== d.id) return
-    const dx = localX(e) - d.startX
-    if (Math.abs(dx) > 3) d.moved = true
-    setFraction(d.startFraction + dx / areaW)
-  }
-  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    if (d && e.pointerId !== d.id) return
-    // A touch the page took for a scroll leaves the value as it found it.
-    if (d && e.type === 'pointercancel' && !d.moved) setCurrent(d.before)
-    drag.current = null
-    sim.current.pressed = false
+  const setPressed = (pressed: boolean) => {
+    sim.current.pressed = pressed
+    invalidate()
   }
 
   return (
-    <Field data-theme={theme} className="flex w-full max-w-md flex-col gap-2">
+    <div data-theme={theme} className="flex w-full max-w-md flex-col gap-2">
       {(label || showValue) && (
         <div className="flex items-center justify-between px-1 text-[13px] font-medium">
-          <FieldLabel className="text-neutral-900 dark:text-white">{label}</FieldLabel>
+          <label htmlFor={id} className="text-neutral-900 dark:text-white">{label}</label>
           {showValue && <GlassCounter value={current} format={{ maximumFractionDigits: 20 }} follow className="text-neutral-500" />}
         </div>
       )}
-      <Slider
-        value={current}
-        onValueChange={(next) => setCurrent(next as number)}
-        min={min}
-        max={max}
-        step={step}
-        largeStep={(max - min) / 10}
-        name={name}
-        className="flex items-center gap-4 text-neutral-500"
-      >
+      <div className="flex items-center gap-4 text-neutral-500">
         {startIcon !== 'none' && <Icon name={startIcon} size={Math.max(14, trackHeights[size] + 4)} className="relative z-10" />}
-        <SliderTrack
+        <div
+          data-slot="slider-track"
           ref={areaRef}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
           className="relative flex-1 cursor-grab touch-pan-y [-webkit-tap-highlight-color:transparent] rounded-full select-none active:cursor-grabbing has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-[#3291FF]"
           style={{ height: areaH }}
         >
@@ -241,12 +193,29 @@ export function RangeSlider({
               />
             </span>
           )}
-          {/* The thumb carries the input that takes focus; the canvas draws the glass. */}
-          <SliderThumb className="pointer-events-none size-px" />
-        </SliderTrack>
+          <input
+            id={id}
+            type="range"
+            name={name}
+            min={min}
+            max={max}
+            step={step}
+            value={current}
+            className="absolute inset-0 m-0 h-full w-full cursor-grab touch-pan-y opacity-0 active:cursor-grabbing"
+            onChange={event => setCurrent(event.currentTarget.valueAsNumber)}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return
+              setPressed(true)
+            }}
+            onPointerUp={() => setPressed(false)}
+            onPointerCancel={() => setPressed(false)}
+            onLostPointerCapture={() => setPressed(false)}
+            onBlur={() => setPressed(false)}
+          />
+        </div>
         {endIcon !== 'none' && <Icon name={endIcon} size={Math.max(14, trackHeights[size] + 4)} className="relative z-10" />}
-      </Slider>
-    </Field>
+      </div>
+    </div>
   )
 }
 

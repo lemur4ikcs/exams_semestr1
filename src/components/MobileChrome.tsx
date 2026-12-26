@@ -129,11 +129,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         align="center"
         className="mobile-toc-popover h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-16px)] !w-[calc(100vw-12px)] !max-w-[calc(100vw-12px)] !rounded-[28px] !p-3"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] pb-2">
+        <div className="flex shrink-0 items-center justify-between pb-2 text-[var(--ink-primary)]">
           <GlassPopoverTitle className="text-[15px] font-semibold">
             Оглавление · {meta.shortTitle}
           </GlassPopoverTitle>
-          <GlassPopoverClose aria-label="Закрыть оглавление" className="h-9 w-9 !p-0">
+          <GlassPopoverClose aria-label="Закрыть оглавление" className="h-9 w-9 !p-0 !text-[var(--ink-primary)]">
             <HugeiconsIcon icon={Cancel01Icon} size={16} />
           </GlassPopoverClose>
         </div>
