@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, startTransition, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -75,7 +75,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
             <StudyTabBar
               aria-label="Предметы"
               value={subject}
-              onValueChange={(next) => navigateSubject(next as SubjectId)}
+              onValueChange={(next) => startTransition(() => navigateSubject(next as SubjectId))}
               items={SUBJECT_OPTIONS}
             />
           </div>
@@ -85,7 +85,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
             <StudyTabBar
               aria-label={`Режимы: ${meta.title}`}
               value={route.mode}
-              onValueChange={setMode}
+              onValueChange={(next) => startTransition(() => setMode(next))}
               items={modeOptions}
             />
 

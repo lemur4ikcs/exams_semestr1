@@ -36,7 +36,7 @@ export function StudyTabBar(props: StudyTabBarProps) {
   return (
     <GlassTabBar
       {...props}
-      className="study-tabbar"
+      className="study-tabbar shrink-0"
       style={{ width: `min(${props.items.length * 72 + 16}px, calc(100vw - 16px))` }}
     />
   );

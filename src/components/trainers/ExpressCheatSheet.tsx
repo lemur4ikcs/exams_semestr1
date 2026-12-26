@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { BookOpen01Icon, EyeIcon, RefreshIcon, Search01Icon } from '@hugeicons/core-free-icons';
 import { GlassButton } from '@/components/liquid-glass';
@@ -23,6 +23,8 @@ interface CheatEntry {
   promptHtml?: string;
   badge?: string;
 }
+
+const PAGE_SIZE = 20;
 
 function clozeToHighlightedHtml(template: string): string {
   return template.replace(
@@ -58,6 +60,8 @@ export default function ExpressCheatSheet({ subject }: { subject: SubjectId }) {
   const [physicsSection, setPhysicsSection] = useState('all');
   const [calculusData, setCalculusData] = useState<CalculusDataset | null>(null);
   const [calcLoading, setCalcLoading] = useState(subject === 'calculus');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Only download the 1 MB calculus dataset when the student opens the calculus cheat sheet.
   useEffect(() => {
@@ -202,6 +206,32 @@ export default function ExpressCheatSheet({ subject }: { subject: SubjectId }) {
     });
   }, [entries, onlyRepeat, subject, physicsSection, query]);
 
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [subject, onlyRepeat, physicsSection, query]);
+
+  const hasMore = visibleCount < filtered.length;
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount],
+  );
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const node = sentinelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entriesList) => {
+        if (entriesList.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(filtered.length, prev + PAGE_SIZE));
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, filtered.length]);
+
   const toggleRow = (key: string) => {
     setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -313,10 +343,13 @@ export default function ExpressCheatSheet({ subject }: { subject: SubjectId }) {
         </div>
       ) : (
         <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] shadow-[var(--sheet-shadow)] sm:rounded-[24px]">
-          {filtered.map((item) => {
+          {visibleItems.map((item) => {
             const isOpen = !curtainOn || Boolean(revealed[item.key]);
             return (
-              <article key={item.key} className="min-w-0 p-3.5 sm:p-5">
+              <article
+                key={item.key}
+                className="min-w-0 p-3.5 [content-visibility:auto] [contain-intrinsic-size:auto_140px] sm:p-5"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -345,14 +378,14 @@ export default function ExpressCheatSheet({ subject }: { subject: SubjectId }) {
                     )}
                   </div>
 
-                  <GlassButton
-                    size="sm"
-                    iconPosition="start"
-                    icon={<HugeiconsIcon icon={BookOpen01Icon} />}
+                  <button
+                    type="button"
                     onClick={() => openTheory(item.ticketId)}
+                    className="apple-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/80 px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-ink)]"
                   >
-                    Теория
-                  </GlassButton>
+                    <HugeiconsIcon icon={BookOpen01Icon} size={14} />
+                    <span>Теория</span>
+                  </button>
                 </div>
 
                 {isOpen ? (
@@ -381,6 +414,18 @@ export default function ExpressCheatSheet({ subject }: { subject: SubjectId }) {
               </article>
             );
           })}
+
+          {hasMore && (
+            <div ref={sentinelRef} className="flex justify-center p-4">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => Math.min(filtered.length, prev + PAGE_SIZE))}
+                className="apple-press inline-flex min-h-10 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-ink)]"
+              >
+                Показать ещё ({filtered.length - visibleCount})
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
