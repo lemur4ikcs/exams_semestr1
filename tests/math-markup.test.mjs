@@ -14,3 +14,45 @@ test('escape less-than comparisons before the HTML parser sees the TeX', () => {
     else globalThis.window = previous;
   }
 });
+
+test('vector ink does not trigger a scrollbar, but a wider formula does after resize', () => {
+  const previous = { window: globalThis.window, ResizeObserver: globalThis.ResizeObserver };
+  let resize;
+  const observed = new Set();
+  globalThis.ResizeObserver = class {
+    constructor(callback) { resize = target => callback([{ target, contentRect: { width: target.clientWidth } }]); }
+    observe(target) { observed.add(target); }
+    disconnect() { observed.clear(); }
+  };
+  globalThis.window = { renderMathInElement() {} };
+  const content = { clientWidth: 51 };
+  const formula = {
+    parentElement: { classList: { contains: () => false } },
+    querySelector: () => content,
+    clientWidth: 57,
+    scrollWidth: 58,
+    toggleAttribute(name, state) { this[name] = state; },
+  };
+  const element = { querySelector: () => formula, querySelectorAll: () => [formula] };
+  try {
+    // Exercise both initial rendering and the cached markup path.
+    for (let i = 0; i < 2; i++) {
+      const stop = setStudyMath(element, String.raw`$\vec{\theta}\parallel\vec{d}$`);
+      assert.ok(observed.has(formula) && observed.has(content));
+      resize(formula);
+      resize(content);
+      assert.equal(formula['data-math-fits'], true);
+      content.clientWidth = 160;
+      resize(content);
+      assert.equal(formula['data-math-fits'], false);
+      content.clientWidth = 51;
+      stop();
+      assert.equal(observed.size, 0);
+    }
+  } finally {
+    for (const [key, val] of Object.entries(previous)) {
+      if (val === undefined) delete globalThis[key];
+      else globalThis[key] = val;
+    }
+  }
+});

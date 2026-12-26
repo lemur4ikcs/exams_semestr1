@@ -319,7 +319,7 @@ button,
 
 /* Long inline expressions need their own scroll range too. Keep display
    math on its existing centered, horizontally scrollable line. */
-.study-prose .katex:not(.katex-display > .katex) {
+.study-prose .katex:not(:where(.katex-display > .katex)) {
   display: inline-block;
   vertical-align: middle;
   overflow-x: auto;
@@ -329,6 +329,12 @@ button,
   overflow-y: hidden;
   padding: 0.2em 0.12em;
   margin-block: -0.1em;
+}
+
+/* The intrinsic box excludes paint-only overhangs such as vector arrows. */
+.study-prose .katex:not(:where(.katex-display > .katex)) > .katex-html {
+  display: inline-block;
+  width: max-content;
 }
 
 .study-prose,
@@ -609,6 +615,13 @@ button,
 .study-prose .katex-display > .katex,
 .math-content .katex-display > .katex {
   min-width: max-content;
+}
+
+/* Keep native scrolling for equations that actually exceed the line. */
+.study-prose .katex[data-math-fits],
+.study-prose .katex-display[data-math-fits],
+.study-prose .math-scroll:has(> .katex-display) {
+  overflow: visible;
 }
 
 /* Phone proofs: avoid stacking the sheet gutter, blue frame, tile padding,

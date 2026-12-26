@@ -26,8 +26,45 @@ const DELIMITERS = [
 const cache = new Map<string, string>();
 const maxChars = 1_000_000;
 let chars = 0;
-const pending = new Map<HTMLElement, number>();
+type RenderJob = { attempts: number; stop?: () => void };
+const pending = new Map<HTMLElement, RenderJob>();
 let timer: number | undefined;
+
+// A vector accent can extend beyond the KaTeX layout by a pixel. Compare
+// layout boxes, not scrollWidth (which includes that ink). Watch both sides
+// for font loading, text size changes, opening a proof and pane resizing.
+function watchEquations(root: HTMLElement) {
+  if (typeof ResizeObserver === 'undefined') return;
+  type Measurement = { box: HTMLElement; available?: number; required?: number };
+  const boxes = new Map<Element, Measurement>();
+  const observer = new ResizeObserver(entries => {
+    // contentRect excludes padding and preserves fractional CSS pixels.
+    const affected = new Set<Measurement>();
+    for (const { target, contentRect } of entries) {
+      const pair = boxes.get(target)!;
+      if (target === pair.box) pair.available = contentRect.width;
+      else pair.required = contentRect.width;
+      affected.add(pair);
+    }
+    for (const { box, available, required } of affected) {
+      if (available && required) box.toggleAttribute('data-math-fits', required <= available);
+    }
+  });
+
+  for (const formula of root.querySelectorAll<HTMLElement>('.katex')) {
+    const parent = formula.parentElement!;
+    const display = parent.classList.contains('katex-display');
+    const box = display ? parent : formula;
+    const content = display ? formula : formula.querySelector('.katex-html');
+    if (!content) continue;
+    const pair = { box };
+    boxes.set(box, pair);
+    boxes.set(content, pair);
+    observer.observe(box);
+    observer.observe(content);
+  }
+  return () => observer.disconnect();
+}
 
 function render(el: HTMLElement) {
   try {
@@ -53,7 +90,7 @@ export function setStudyMath(el: HTMLElement, html: string): void | (() => void)
     cache.delete(html);
     cache.set(html, warm);
     el.innerHTML = warm;
-    return;
+    return watchEquations(el);
   }
 
   // The HTML parser treats i<j in a sum as the beginning of a tag. Escape
@@ -77,24 +114,25 @@ export function setStudyMath(el: HTMLElement, html: string): void | (() => void)
         cache.set(html, markup);
         chars += size;
       }
+      return watchEquations(el);
     }
     return;
   }
 
   // Deferred script not ready. Share one clock rather than starting a timer for
   // each proof step; cleanup prevents late work on an old ticket or detached node.
-  pending.set(el, 0);
+  const job: RenderJob = { attempts: 0 };
+  pending.set(el, job);
   if (timer === undefined) {
     timer = window.setInterval(() => {
-      for (const [node, attempts] of pending) {
+      for (const [node, task] of pending) {
         if (typeof window.renderMathInElement === 'function') {
-          render(node);
+          if (render(node)) task.stop = watchEquations(node);
           pending.delete(node);
-        } else if (attempts + 1 >= 40) pending.delete(node);
-        else pending.set(node, attempts + 1);
+        } else if (++task.attempts >= 40) pending.delete(node);
       }
       stopIfIdle();
     }, 120);
   }
-  return () => { pending.delete(el); stopIfIdle(); };
+  return () => { pending.delete(el); job.stop?.(); stopIfIdle(); };
 }
