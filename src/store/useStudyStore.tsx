@@ -13,7 +13,6 @@ import {
   type Context,
 } from 'react';
 import {
-  CALCULUS_DATA,
   GEOMETRY_DATA,
   PHYSICS_DATA,
   SUBJECT_MAP,
@@ -21,7 +20,12 @@ import {
 } from '@/lib/datasets';
 import { examAuth } from '@/lib/examAuth';
 import { createStudySync, type FieldValues, type SyncStatus } from '@/lib/studySync';
-import type { SubjectId, ThemePreference } from '@/types/study';
+import type { CalculusDataset, SubjectId, ThemePreference } from '@/types/study';
+
+declare const __CALCULUS_PROGRESS_INDEX__: {
+  [K in keyof CalculusDataset]: Pick<CalculusDataset[K][number], 'id'>[];
+};
+const calculusIndex = __CALCULUS_PROGRESS_INDEX__;
 
 // Legacy localStorage keys preserved 1-to-1 so existing student progress never resets
 const LS_PHYSICS_LEARNED = 'physics_exam_1sem_all58_learned_v1';
@@ -167,7 +171,7 @@ function loadCalculusStore(): CalculusProgress {
       solvedProofs: Array.isArray(parsed.solvedProofs) ? parsed.solvedProofs.map(String) : [],
       completedCloze: Array.isArray(parsed.completedCloze) ? parsed.completedCloze.map(String) : [],
       repeatCloze: Array.isArray(parsed.repeatCloze) ? parsed.repeatCloze.map(String) : [],
-      selectedTicketId: sel >= 1 && sel <= CALCULUS_DATA.tickets.length ? sel : 1,
+      selectedTicketId: sel >= 1 && sel <= calculusIndex.tickets.length ? sel : 1,
     };
   } catch {
     return empty;
@@ -200,10 +204,10 @@ const progressKeys = {
   ],
   'analytic-geometry': GEOMETRY_DATA.questions.map(({id}) => `geometry:ticket:${id}`),
   calculus: [
-    ...CALCULUS_DATA.tickets.map(({id}) => `calculus:ticket:${id}`),
-    ...CALCULUS_DATA.cardItems.map(({id}) => `calculus:card:${id}`),
-    ...CALCULUS_DATA.clozeItems.map(({id}) => `calculus:cloze:${id}`),
-    ...CALCULUS_DATA.proofItems.map(({id}) => `calculus:proof:${id}`),
+    ...calculusIndex.tickets.map(({id}) => `calculus:ticket:${id}`),
+    ...calculusIndex.cardItems.map(({id}) => `calculus:card:${id}`),
+    ...calculusIndex.clozeItems.map(({id}) => `calculus:cloze:${id}`),
+    ...calculusIndex.proofItems.map(({id}) => `calculus:proof:${id}`),
   ],
 };
 
@@ -220,16 +224,16 @@ function loadGuestFields(): FieldValues {
     if (formulas.has(id)) values[`physics:formula:${id}`] = true;
   }
   for (const {id} of GEOMETRY_DATA.questions) if (geo.statuses[id]) values[`geometry:ticket:${id}`] = geo.statuses[id];
-  for (const {id} of CALCULUS_DATA.tickets) if (c.studiedTickets.includes(id)) values[`calculus:ticket:${id}`] = true;
-  for (const {id} of CALCULUS_DATA.cardItems) {
+  for (const {id} of calculusIndex.tickets) if (c.studiedTickets.includes(id)) values[`calculus:ticket:${id}`] = true;
+  for (const {id} of calculusIndex.cardItems) {
     if (c.knownCards.includes(id)) values[`calculus:card:${id}`] = 'known';
     else if (c.repeatCards.includes(id)) values[`calculus:card:${id}`] = 'repeat';
   }
-  for (const {id} of CALCULUS_DATA.clozeItems) {
+  for (const {id} of calculusIndex.clozeItems) {
     if (c.completedCloze.includes(id)) values[`calculus:cloze:${id}`] = 'done';
     else if (c.repeatCloze.includes(id)) values[`calculus:cloze:${id}`] = 'repeat';
   }
-  for (const {id} of CALCULUS_DATA.proofItems) if (c.solvedProofs.includes(id)) values[`calculus:proof:${id}`] = true;
+  for (const {id} of calculusIndex.proofItems) if (c.solvedProofs.includes(id)) values[`calculus:proof:${id}`] = true;
 
   if (safeGet(LS_PHYSICS_ACTIVE)) values['active:physics'] = loadPhysicsActive();
   if (safeGet(LS_GEOMETRY) || safeGet(LS_GEOMETRY_FALLBACK)) values['active:analytic-geometry'] = geo.activeId;
@@ -237,7 +241,7 @@ function loadGuestFields(): FieldValues {
   if (safeGet(LS_LAST_VISIT)) {
     const visit = loadLastVisit();
     const meta = Object.prototype.hasOwnProperty.call(SUBJECT_MAP, visit.subject) && SUBJECT_MAP[visit.subject];
-    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= (visit.subject === 'calculus' ? CALCULUS_DATA.tickets.length : meta.total) &&
+    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= (visit.subject === 'calculus' ? calculusIndex.tickets.length : meta.total) &&
         meta.modes.some(mode => mode.value === visit.mode)) values['visit:last'] = visit;
   }
   return values;
@@ -245,7 +249,7 @@ function loadGuestFields(): FieldValues {
 
 function readFields(fields: FieldValues) {
   function ticketFor(subject: SubjectId, n: unknown) {
-    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= (subject === 'calculus' ? CALCULUS_DATA.tickets.length : SUBJECT_MAP[subject].total) ? n : 1;
+    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= (subject === 'calculus' ? calculusIndex.tickets.length : SUBJECT_MAP[subject].total) ? n : 1;
   }
   const physicsLearned: Record<number, boolean> = {};
   const physicsRepeat: Record<number, boolean> = {};
@@ -274,12 +278,12 @@ function readFields(fields: FieldValues) {
     physicsFormulasDone: PHYSICS_DATA.tickets.filter(({id}) => fields[`physics:formula:${id}`] === true).map(({id}) => id),
     calculus: {
       selectedTicketId: ticketFor('calculus', fields['active:calculus']),
-      studiedTickets: CALCULUS_DATA.tickets.filter(({id}) => fields[`calculus:ticket:${id}`] === true).map(({id}) => id),
-      knownCards: CALCULUS_DATA.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'known').map(({id}) => id),
-      repeatCards: CALCULUS_DATA.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'repeat').map(({id}) => id),
-      completedCloze: CALCULUS_DATA.clozeItems.filter(({id}) => fields[`calculus:cloze:${id}`] === 'done').map(({id}) => id),
-      repeatCloze: CALCULUS_DATA.clozeItems.filter(({id}) => fields[`calculus:cloze:${id}`] === 'repeat').map(({id}) => id),
-      solvedProofs: CALCULUS_DATA.proofItems.filter(({id}) => fields[`calculus:proof:${id}`] === true).map(({id}) => id),
+      studiedTickets: calculusIndex.tickets.filter(({id}) => fields[`calculus:ticket:${id}`] === true).map(({id}) => id),
+      knownCards: calculusIndex.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'known').map(({id}) => id),
+      repeatCards: calculusIndex.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'repeat').map(({id}) => id),
+      completedCloze: calculusIndex.clozeItems.filter(({id}) => fields[`calculus:cloze:${id}`] === 'done').map(({id}) => id),
+      repeatCloze: calculusIndex.clozeItems.filter(({id}) => fields[`calculus:cloze:${id}`] === 'repeat').map(({id}) => id),
+      solvedProofs: calculusIndex.proofItems.filter(({id}) => fields[`calculus:proof:${id}`] === true).map(({id}) => id),
     } satisfies CalculusProgress,
   };
 }

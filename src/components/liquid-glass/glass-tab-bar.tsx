@@ -2,7 +2,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { useEffect, useRef, type ComponentProps, type CSSProperties, type ReactNode, type RefObject } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { getGlassEngine, rgbCss, surfaceColorOf, type GlassView, type Rgb } from './engine'
+import { getGlassEngine, isForegroundScroll, rgbCss, surfaceColorOf, type GlassView, type Rgb } from './engine'
 import { GlassLayer, stretchGlass, type GlassOptics } from './glass-layer'
 import { paintOptions } from './glass-lens'
 import { DEFAULT_SURFACE, faceOf, useGlassSurface, type GlassSurface } from './glass-surface'
@@ -242,7 +242,10 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
           surface,
           edgeClear: 0,
           refraction: {
-            paint: (back, front) => {
+            // Motion bends a stationary image of the labels. Reuse its GPU
+            // texture until a press, selection, resize or icon load invalidates it.
+            reuseFront: !labels.stale,
+            paint: (back, front, reuseFront) => {
               if (page.stale || liveRef.current) takePage()
               if (labels.stale) takeLabels()
               back.translate(PAD.x, PAD.top)
@@ -265,6 +268,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
                 back.globalAlpha = 1
               }
               // The labels are bent by themselves: the lens magnifies them, and not the bar.
+              if (reuseFront) return
               front.translate(PAD.x, PAD.top)
               front.drawImage(labels.canvas, 0, 0, w, tall)
             },
@@ -376,8 +380,8 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     const onDragStart = (e: DragEvent) => {
       if (finger !== -1) e.preventDefault()
     }
-    const onScroll = () => {
-      if (!now) return
+    const onScroll = (e: Event) => {
+      if (!now || isForegroundScroll(e)) return
       page.stale = true
       again()
     }

@@ -11,7 +11,7 @@ import { MathHtml } from '@/components/MathHtml';
 import { editorialById, EditorialAddition } from './CalculusOfficialNotes';
 import { TicketPager } from '@/components/TicketPager';
 import questions from '@/data/calculus-exam-questions.json';
-import { CALCULUS_DATA } from '@/lib/datasets';
+import { CALCULUS_DATA } from '@/lib/calculusData';
 import { writeOfficialRatings, type OfficialRating } from '@/lib/calculusOfficialProgress';
 import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
 import { useStudy } from '@/store/useStudyStore';

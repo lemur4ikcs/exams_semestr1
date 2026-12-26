@@ -16,7 +16,7 @@ import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
 import { TicketPager } from '@/components/TicketPager';
-import { CALCULUS_DATA } from '@/lib/datasets';
+import { CALCULUS_DATA } from '@/lib/calculusData';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
