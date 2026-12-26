@@ -11,6 +11,8 @@ function getModeIcon(mode: string) {
     case 'trainer':
     case 'trainers':
       return <HugeiconsIcon icon={FlashIcon} />;
+    case 'cheat':
+      return <HugeiconsIcon icon={CheckListIcon} />;
     case 'log':
     case 'gaps':
       return <HugeiconsIcon icon={File02Icon} />;
@@ -35,7 +37,7 @@ export function StudyTabBar(props: StudyTabBarProps) {
     <GlassTabBar
       {...props}
       className="study-tabbar"
-      style={{ width: props.items.length * 72 + 16 }}
+      style={{ width: `min(${props.items.length * 72 + 16}px, calc(100vw - 16px))` }}
     />
   );
 }

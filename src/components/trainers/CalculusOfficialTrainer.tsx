@@ -22,10 +22,9 @@ const CalculusCardsTrainer = lazy(() =>
 const CalculusExamSimulator = lazy(() =>
   import('@/components/trainers/CalculusOfficialSuite').then((m) => ({ default: m.CalculusExamSimulator })),
 );
-const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
 
 type Props = { questionId?: number; legacySource?: number };
-type CalcMode = 'recall' | 'cloze' | 'proof-builder' | 'cards' | 'exam' | 'cheat';
+type CalcMode = 'recall' | 'cloze' | 'proof-builder' | 'cards' | 'exam';
 type Scope = 'all' | 'repeat';
 type Size = '10' | '20' | 'all';
 type Round = { ids: number[]; index: number; score: number; missed: number[] };
@@ -36,7 +35,6 @@ const MODE_OPTIONS = [
   { value: 'proof-builder', label: 'Доказательства' },
   { value: 'cards', label: 'Карточки' },
   { value: 'exam', label: 'Экзамен' },
-  { value: 'cheat', label: 'Шпаргалка' },
 ];
 
 const byId = new Map(questions.map(q => [q.id, q]));
@@ -88,7 +86,6 @@ function TrainerShell({ questionId, legacySource }: Props) {
           {mode === 'proof-builder' && <CalculusProofBuilderTrainer />}
           {mode === 'cards' && <CalculusCardsTrainer />}
           {mode === 'exam' && <CalculusExamSimulator />}
-          {mode === 'cheat' && <ExpressCheatSheet subject="calculus" />}
         </Suspense>
       )}
     </section>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -18,9 +18,7 @@ import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
-
-type GeoTrainerSub = 'quiz' | 'cards' | 'cheat';
+type GeoTrainerSub = 'quiz' | 'cards';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -188,7 +186,6 @@ export function GeometryTrainer() {
                 options={[
                   { value: 'quiz', label: `Блиц-тест (${GEOMETRY_DATA.quiz.length})` },
                   { value: 'cards', label: `Самопроверка (${GEOMETRY_DATA.flashcards.length})` },
-                  { value: 'cheat', label: 'Шпаргалка' },
                 ]}
               />
             </div>
@@ -206,7 +203,7 @@ export function GeometryTrainer() {
               }}
               options={quizRanges}
             />
-          ) : subMode === 'cards' ? (
+          ) : (
             <GlassTabs
               aria-label="Фильтр самопроверки"
               size="sm"
@@ -220,15 +217,13 @@ export function GeometryTrainer() {
                 { value: 'repeat', label: 'На повторении' },
               ]}
             />
-          ) : null}
+          )}
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
           {subMode === 'quiz'
             ? 'Вопросы с выбором ответа и разбором формул. Ошибки можно сразу перепройти в конце раунда.'
-            : subMode === 'cards'
-              ? 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'
-              : 'Компактный список ключевых формул и определений с режимом шторки для быстрого повторения перед аудиторией.'}
+            : 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'}
         </p>
       </div>
 
@@ -510,21 +505,6 @@ export function GeometryTrainer() {
             )
           )}
         </>
-      )}
-
-      {subMode === 'cheat' && (
-        <Suspense
-          fallback={
-            <p
-              role="status"
-              className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-6 text-center text-sm text-[var(--ink-secondary)] shadow-[var(--sheet-shadow)]"
-            >
-              Загружаем шпаргалку…
-            </p>
-          }
-        >
-          <ExpressCheatSheet subject="analytic-geometry" />
-        </Suspense>
       )}
     </section>
   );

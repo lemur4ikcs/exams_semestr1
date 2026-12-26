@@ -1,8 +1,8 @@
 export type SubjectId = 'physics' | 'analytic-geometry' | 'calculus';
 
-export type PhysicsMode = 'notes' | 'cards' | 'log';
-export type GeometryMode = 'theory' | 'trainer' | 'gaps';
-export type CalculusMode = 'theory' | 'trainers';
+export type PhysicsMode = 'notes' | 'cards' | 'cheat' | 'log';
+export type GeometryMode = 'theory' | 'trainer' | 'cheat' | 'gaps';
+export type CalculusMode = 'theory' | 'trainers' | 'cheat' | 'gaps';
 
 export type SubjectMode = PhysicsMode | GeometryMode | CalculusMode;
 

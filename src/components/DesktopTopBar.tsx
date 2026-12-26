@@ -48,7 +48,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
         {/* Centered subjects, with room for search and settings */}
-        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+        <div className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 min-[1140px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {/* Column 1: Home and Sidebar toggle pinned to the left */}
           <div className="pointer-events-auto flex items-center gap-2 justify-self-start">
             <GlassButton

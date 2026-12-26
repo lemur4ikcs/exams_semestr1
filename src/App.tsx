@@ -21,6 +21,7 @@ const GeometryGapsView = lazy(() => import('@/components/readers/GeometryGapsVie
 const CalculusExamReader = lazy(() => import('@/components/readers/CalculusExamReader'));
 const CalculusOfficialNotes = lazy(() => import('@/components/readers/CalculusOfficialNotes'));
 const CalculusOfficialTrainer = lazy(() => import('@/components/trainers/CalculusOfficialTrainer'));
+const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -51,6 +52,15 @@ const StudyMainContent = memo(function StudyMainContent({
   officialQuestion?: number;
   officialLegacySource?: number;
 }) {
+  if (mode === 'cheat') {
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Загружаем шпаргалку…</p>}>
+        <div className="mx-auto w-full max-w-[1240px]">
+          <ExpressCheatSheet subject={subject} />
+        </div>
+      </Suspense>
+    );
+  }
   if (subject === 'physics') {
     return (
       <Suspense fallback={<p role="status" className="p-6">Открываем физику…</p>}>

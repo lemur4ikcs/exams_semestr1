@@ -428,7 +428,7 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
     const officialQuestion = official.questionId ?? fallbackQuestion;
     const ticketId = officialQuestion && officialQuestion > 0 && officialQuestion <= meta.total
       ? officialQuestion : 1;
-    return { view: 'calculus', ticketId, mode: official.notes ? 'gaps' : official.recall ? 'trainers' : 'theory', officialQuestion,
+    return { view: 'calculus', ticketId, mode: official.notes ? 'gaps' : official.cheat ? 'cheat' : official.recall ? 'trainers' : 'theory', officialQuestion,
       officialRecall: official.recall, officialLegacySource: official.legacySource };
   }
   const parsedTicket = segs[1] ? Number(segs[1]) : fallbackActive[maybeSubject];
@@ -447,7 +447,7 @@ function writeHashRoute(route: RouteState): void {
     route.view === 'hub'
       ? '#/'
       : route.view === 'calculus'
-      ? officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps')
+      ? officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps', route.mode === 'cheat')
       : `#/${route.view}/${route.ticketId}${
           route.mode !== SUBJECT_MAP[route.view].defaultMode ? `?mode=${route.mode}` : ''
         }`;
@@ -715,7 +715,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     if (route.view !== 'calculus' || /^#\/?calculus\/exam(?:[/?]|$)/.test(window.location.hash)) return;
     if (!/^#\/?calculus(?:[/?]|$)/.test(window.location.hash)) return;
     // Keep old bookmarks usable without inserting an extra Back step.
-    window.history.replaceState(window.history.state, '', officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps'));
+    window.history.replaceState(window.history.state, '', officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps', route.mode === 'cheat'));
   }, [route]);
 
   // Document title
@@ -723,7 +723,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     if (route.view === 'hub') {
       document.title = 'Экзамены, первый семестр';
     } else if (route.view === 'calculus') {
-      document.title = `Математический анализ · ${route.mode === 'gaps' ? 'Дополнения и пробелы' : route.mode === 'trainers' ? 'Тренажёр' : route.officialQuestion && route.officialQuestion > 0 ? 'Вопрос ' + route.officialQuestion : 'Вопросы экзамена'}`;
+      document.title = `Математический анализ · ${route.mode === 'gaps' ? 'Дополнения и пробелы' : route.mode === 'cheat' ? 'Шпаргалка' : route.mode === 'trainers' ? 'Тренажёр' : route.officialQuestion && route.officialQuestion > 0 ? 'Вопрос ' + route.officialQuestion : 'Вопросы экзамена'}`;
     } else {
       const meta = SUBJECT_MAP[route.view];
       document.title = `${meta.title} · Билет ${route.ticketId} — Экзамены, первый семестр`;
@@ -745,7 +745,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       if (subject === 'calculus') {
         const recall = mode === 'recall' || mode === 'trainers';
         const notes = mode === 'gaps';
-        const nextMode = notes ? 'gaps' : recall ? 'trainers' : 'theory';
+        const cheat = mode === 'cheat';
+        const nextMode = notes ? 'gaps' : cheat ? 'cheat' : recall ? 'trainers' : 'theory';
         const saved = currentFields.current['active:calculus-official'];
         const fallback = typeof saved === 'number' && Number.isInteger(saved) ? saved : 1;
         const clampedSaved = Math.max(1, Math.min(SUBJECT_MAP.calculus.total, fallback));
@@ -795,7 +796,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     (mode: string) => {
       if (route.view === 'hub') return;
       if (route.view === 'calculus') {
-        if (mode !== 'theory' && mode !== 'trainers' && mode !== 'gaps') return;
+        if (mode !== 'theory' && mode !== 'trainers' && mode !== 'cheat' && mode !== 'gaps') return;
         const recall = mode === 'trainers';
         const next = { ...route, mode, officialRecall: recall };
         setRoute(next);

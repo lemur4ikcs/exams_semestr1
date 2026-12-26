@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -25,9 +25,7 @@ import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
-
-type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak' | 'cheat';
+type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak';
 
 function shuffleIds(ids: number[]): number[] {
   const copy = [...ids];
@@ -208,8 +206,6 @@ export function PhysicsCardsTrainer() {
       'Симулятор реального экзамена: случайный билет, таймер, чек-лист пунктов и сверка с эталоном.',
     weak:
       'Очередь из билетов, отмеченных на повторение и ещё не изученных в выбранном разделе.',
-    cheat:
-      'Компактный список всех 58 билетов с формулами и режимом шторки для быстрого повторения перед аудиторией.',
   };
 
   return (
@@ -231,29 +227,26 @@ export function PhysicsCardsTrainer() {
                   { value: 'formulas', label: 'Формулы' },
                   { value: 'exam', label: 'Экзамен' },
                   { value: 'weak', label: `Слабые (${weakTickets.length})` },
-                  { value: 'cheat', label: 'Шпаргалка' },
                 ]}
               />
             </div>
           </div>
 
-          {mode !== 'cheat' && (
-            <GlassSelect
-              label="Раздел физики"
-              value={section}
-              onValueChange={(v) => {
-                if ((v ?? 'all') !== section) {
-                  setExamStarted(false);
-                  setExamTicketId(null);
-                  setExamAnswerOpen(false);
-                }
-                setSection(v ?? 'all');
-                resetSession();
-              }}
-              options={sectionOptions}
-              className="w-full sm:w-[270px]"
-            />
-          )}
+          <GlassSelect
+            label="Раздел физики"
+            value={section}
+            onValueChange={(v) => {
+              if ((v ?? 'all') !== section) {
+                setExamStarted(false);
+                setExamTicketId(null);
+                setExamAnswerOpen(false);
+              }
+              setSection(v ?? 'all');
+              resetSession();
+            }}
+            options={sectionOptions}
+            className="w-full sm:w-[270px]"
+          />
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
@@ -649,21 +642,6 @@ export function PhysicsCardsTrainer() {
             </div>
           )}
         </div>
-      )}
-
-      {mode === 'cheat' && (
-        <Suspense
-          fallback={
-            <p
-              role="status"
-              className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-6 text-center text-sm text-[var(--ink-secondary)] shadow-[var(--sheet-shadow)]"
-            >
-              Загружаем шпаргалку…
-            </p>
-          }
-        >
-          <ExpressCheatSheet subject="physics" />
-        </Suspense>
       )}
     </section>
   );
