@@ -49,6 +49,10 @@ export function GeometryReader() {
       ? [question.diagrams]
       : [];
 
+  // Construction sketches follow the definitions. For conics and surfaces
+  // the title asks for the sketch after the properties or section analysis.
+  const diagramBlock = question.id >= 48 ? question.blocks.length - 1 : 0;
+
   return (
     <article className="mx-auto w-full max-w-[1240px] overflow-x-clip rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10">
       <header className="border-b border-[var(--border-hairline)] pb-5">
@@ -121,17 +125,6 @@ export function GeometryReader() {
         </div>
       </header>
 
-      {/* Diagrams for this question */}
-      {diagramKeys.length > 0 && (
-        <div className="mt-5 space-y-3">
-          {diagramKeys.map((diagKey) => {
-            const diagHtml = GEOMETRY_DATA.diagrams[diagKey];
-            if (!diagHtml) return null;
-            return <MathHtml key={diagKey} html={diagHtml} />;
-          })}
-        </div>
-      )}
-
       {/* Theory blocks */}
       <div className="mt-5 divide-y divide-[var(--border-hairline)]">
         {question.blocks.map((block, idx) => {
@@ -188,6 +181,10 @@ export function GeometryReader() {
                   </GlassAccordion>
                 </div>
               )}
+              {idx === diagramBlock && diagramKeys.map(key => {
+                const html = GEOMETRY_DATA.diagrams[key];
+                return html ? <MathHtml key={key} html={html} className="mt-5" /> : null;
+              })}
             </section>
           );
         })}
