@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, memo, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -219,7 +219,44 @@ function StudyShell() {
           },
     [route.view, route.mode, route.officialQuestion, route.officialLegacySource],
   );
-  const deferredContent = useDeferredValue(contentTarget);
+
+  // Warm the lightweight Physics and Geometry reader chunks once the student is inside the study shell.
+  useEffect(() => {
+    if (!isStudy) return;
+    let idle: number | undefined;
+    const warm = () => {
+      void import('@/components/readers/PhysicsReader');
+      void import('@/components/readers/GeometryReader');
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm);
+      else warm();
+    }, 800);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+  }, [isStudy]);
+
+  // Let the GlassTabBar lens glide finish (~260ms) before mounting the next subject's heavy DOM/KaTeX tree.
+  // Rapid clicks across subjects coalesce so intermediate subjects are never mounted.
+  const [displayed, setDisplayed] = useState(contentTarget);
+  useEffect(() => {
+    if (!contentTarget || !displayed) {
+      setDisplayed(contentTarget);
+      return;
+    }
+    if (displayed.subject === contentTarget.subject) {
+      setDisplayed(contentTarget);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      startTransition(() => setDisplayed(contentTarget));
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [contentTarget, displayed?.subject]);
+
+  const deferredContent = useDeferredValue(displayed);
 
   if (route.view === 'hub' || !deferredContent) {
     return (
