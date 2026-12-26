@@ -164,7 +164,7 @@ try {
   await a.getByRole('button',{name:'Повторить',exact:true}).waitFor({timeout:18000});
   await ticket(d,8,'calculus');
   await fresh(d).click();
-  await waitFor(()=>docs.get(A)['calculus:ticket:8']?.v===true,'calculus mark uploaded');
+  await waitFor(()=>docs.get(A)['calculus:official:8']?.v==='known','calculus mark uploaded');
   await ticket(a,8,'calculus');
   await onlineRefresh(a);
   await learned(a).waitFor({timeout:18000});

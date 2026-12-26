@@ -82,11 +82,7 @@ export function HomeHub() {
 
   const repeatCount = Object.values(officialRatings).filter(rating => rating === 'repeat').length;
   const openSubject = (id: SubjectId, mode: string) => {
-    if (id === 'calculus') {
-      window.location.hash = mode === 'trainers' ? '#/calculus/exam?recall=1' : '#/calculus/exam';
-    } else {
-      navigateSubject(id, undefined, mode);
-    }
+    navigateSubject(id, undefined, mode);
   };
 
   const totalPct = Math.round((totalDone / totalCount) * 100);

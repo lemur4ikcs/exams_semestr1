@@ -91,3 +91,57 @@ test('hung requests time out, retain journal and recover; stop aborts active RPC
   assert.equal(signal.aborted,true)
 })
 
+test('seedOnce imports newly-synced fields once for already-seeded accounts without overwriting cloud or tombstones',async t=>{
+  const rpc=backend()
+  await rpc('u',{
+    'calculus:official:17':{v:null,t:5000,c:'other-device'},
+    'pref:theme':{v:'dark',t:4000,c:'other-device'},
+  })
+  const a=fixture(t,'upgrade','u',rpc)
+  a.x.start({'physics:ticket:1':'learned'})
+  await wait(()=>a.status()==='synced')
+  // Simulate second launch on an already-seeded account with local site-v2 values.
+  a.x.seedOnce('site-v2',{
+    'calculus:official:17':'known',
+    'calculus:official:18':'repeat',
+    'active:calculus-official':18,
+    'pref:theme':'light',
+    'pref:font-size':18.5,
+  })
+  await wait(()=>a.status()==='synced')
+  const stored=await rpc('u',{})
+  assert.equal(stored['calculus:official:17'].v,null)
+  assert.equal(stored['calculus:official:18'].v,'repeat')
+  assert.equal(stored['active:calculus-official'].v,18)
+  assert.equal(stored['pref:theme'].v,'dark')
+  assert.equal(stored['pref:font-size'].v,18.5)
+  // Running seedOnce again with the same tag must be a no-op.
+  a.x.seedOnce('site-v2',{'calculus:official:19':'known'})
+  await delay(25)
+  assert.equal((await rpc('u',{}))['calculus:official:19'],undefined)
+})
+
+test('full-site fields converge across two devices and propagate clear',async t=>{
+  const rpc=backend(), a=fixture(t,'phone','u',rpc), b=fixture(t,'laptop','u',rpc)
+  a.x.start()
+  b.x.start()
+  await wait(()=>a.status()==='synced'&&b.status()==='synced')
+  a.x.edit({
+    'calculus:official:17':'known',
+    'active:calculus-official':17,
+    'pref:theme':'dark',
+    'pref:font-size':19,
+  })
+  await wait(()=>a.status()==='synced')
+  b.x.refresh()
+  await wait(()=>
+    b.last()['calculus:official:17']==='known' &&
+    b.last()['active:calculus-official']===17 &&
+    b.last()['pref:theme']==='dark' &&
+    b.last()['pref:font-size']===19
+  )
+  b.x.edit({'calculus:official:17':null})
+  await wait(()=>b.status()==='synced')
+  a.x.refresh()
+  await wait(()=>a.last()['calculus:official:17']===null)
+})

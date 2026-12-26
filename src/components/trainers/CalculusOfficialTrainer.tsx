@@ -6,7 +6,7 @@ import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { SessionProgressHeader, SessionSummaryCard } from '@/components/trainers/TrainerSessionChrome';
 import { OfficialAnswer } from '@/components/readers/CalculusExamReader';
 import questions from '@/data/calculus-exam-questions.json';
-import { readOfficialRatings, writeOfficialRatings, type OfficialRating, type OfficialRatings } from '@/lib/calculusOfficialProgress';
+import { type OfficialRating } from '@/lib/calculusOfficialProgress';
 import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
 import { useStudy } from '@/store/useStudyStore';
 
@@ -32,21 +32,20 @@ export default function CalculusOfficialTrainer(props: Props) {
 }
 
 function RecallRound({ questionId, legacySource }: Props) {
-  const { officialRatings } = useStudy();
+  const { officialRatings, setOfficialRating } = useStudy();
   const reduced = useReducedMotion();
   const [scope, setScope] = useState<Scope>('all');
   const [size, setSize] = useState<Size>('10');
   const [round, setRound] = useState<Round | null>(() =>
     questionId !== undefined && byId.has(questionId) ? fresh([questionId]) : null);
   const [revealedId, setRevealedId] = useState<number | null>(null);
-  const [unsaved, setUnsaved] = useState<OfficialRatings>({});
   const gradeLock = useRef<number | null>(null);
   const top = useRef<HTMLElement>(null);
 
   const availableIds = useMemo(() => questions
     .filter(q => (legacySource === undefined || q.oldTickets[0] === legacySource)
-      && (scope !== 'repeat' || (unsaved[q.id] ?? officialRatings[q.id]) === 'repeat'))
-    .map(q => q.id), [legacySource, scope, officialRatings, unsaved]);
+      && (scope !== 'repeat' || officialRatings[q.id] === 'repeat'))
+    .map(q => q.id), [legacySource, scope, officialRatings]);
 
   const current = round && byId.get(round.ids[round.index]);
   const shown = !!current && current.id === revealedId;
@@ -73,8 +72,7 @@ function RecallRound({ questionId, legacySource }: Props) {
   function grade(value: OfficialRating) {
     if (!current || !round || !shown || gradeLock.current === current.id) return;
     gradeLock.current = current.id;
-    const ratings = { ...readOfficialRatings(), ...unsaved, [current.id]: value };
-    setUnsaved(writeOfficialRatings(ratings) ? {} : { ...unsaved, [current.id]: value });
+    setOfficialRating(current.id, value);
     setRevealedId(null);
     setRound({ ...round, index: round.index + 1,
       score: round.score + Number(value === 'known'),
@@ -89,8 +87,7 @@ function RecallRound({ questionId, legacySource }: Props) {
         {!round && <GlassTabs aria-label="Фильтр самопроверки" size="sm" value={scope}
           onValueChange={v => setScope(v as Scope)} options={[{ value: 'all', label: 'Все' }, { value: 'repeat', label: 'На повторении' }]} />}
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">Ответь на экзаменационный вопрос вслух и сверься с конспектом. Отметки сохраняются в этом браузере.</p>
-      {Object.keys(unsaved).length > 0 && <p role="status" className="mt-2 text-xs text-[var(--ink-secondary)]">Не удалось сохранить отметки в браузере. В этом раунде они учтены.</p>}
+      <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">Ответь на экзаменационный вопрос вслух и сверься с конспектом. Отметки сохраняются в этом браузере и синхронизируются при входе в аккаунт.</p>
     </div>
 
     {!round ? <div className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-5 shadow-[var(--sheet-shadow)] sm:p-7">

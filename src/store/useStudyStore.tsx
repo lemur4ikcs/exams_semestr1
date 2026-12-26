@@ -1,6 +1,6 @@
 import officialQuestions from '@/data/calculus-exam-questions.json';
 import { officialCalculusUrl, parseOfficialCalculus } from '@/lib/calculusOfficialRoute';
-import { OFFICIAL_RATINGS_CHANGED, OFFICIAL_RATINGS_KEY, readOfficialRatings, writeOfficialRatings, type OfficialRatings } from '@/lib/calculusOfficialProgress';
+import { OFFICIAL_RATINGS_CHANGED, OFFICIAL_RATINGS_KEY, readOfficialRatings, writeOfficialRatings, type OfficialRating, type OfficialRatings } from '@/lib/calculusOfficialProgress';
 import {
   createContext,
   useCallback,
@@ -35,6 +35,7 @@ const LS_PHYSICS_ACTIVE = 'physics_exam_1sem_all58_active_v1';
 const LS_GEOMETRY = 'ag_b26_complete_74_v3';
 const LS_GEOMETRY_FALLBACK = 'ag_b26_fixed_v2';
 const LS_CALCULUS = 'matan_mifi_v1';
+const LS_CALCULUS_OFFICIAL_ACTIVE = 'exam_calculus_official95_active_v1';
 
 // App shell preferences
 const LS_THEME = 'exam_prep_theme_v1';
@@ -209,7 +210,41 @@ const progressKeys = {
     ...calculusIndex.clozeItems.map(({id}) => `calculus:cloze:${id}`),
     ...calculusIndex.proofItems.map(({id}) => `calculus:proof:${id}`),
   ],
+  calculusOfficial: officialQuestions.map(({id}) => `calculus:official:${id}`),
 };
+
+function clampFontSize(raw: unknown): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 14 && n <= 22 ? Math.round(n * 2) / 2 : 16.5;
+}
+
+function loadSiteSyncV2Seed(): FieldValues {
+  const values: FieldValues = {};
+  const official = readOfficialRatings();
+  for (const {id} of officialQuestions) {
+    const rating = official[id];
+    if (rating === 'known' || rating === 'repeat') values[`calculus:official:${id}`] = rating;
+  }
+  const activeRaw = safeGet(LS_CALCULUS_OFFICIAL_ACTIVE);
+  if (activeRaw !== null) {
+    const n = Number(activeRaw);
+    if (Number.isInteger(n) && n >= 1 && n <= officialQuestions.length) {
+      values['active:calculus-official'] = n;
+    }
+  }
+  const themeRaw = safeGet(LS_THEME);
+  if (themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'system') {
+    values['pref:theme'] = themeRaw;
+  }
+  const fontRaw = safeGet(LS_FONT_SIZE);
+  if (fontRaw !== null) {
+    const n = Number(fontRaw);
+    if (Number.isFinite(n) && n >= 14 && n <= 22) {
+      values['pref:font-size'] = Math.round(n * 2) / 2;
+    }
+  }
+  return values;
+}
 
 function loadGuestFields(): FieldValues {
   const values: FieldValues = {};
@@ -234,6 +269,7 @@ function loadGuestFields(): FieldValues {
     else if (c.repeatCloze.includes(id)) values[`calculus:cloze:${id}`] = 'repeat';
   }
   for (const {id} of calculusIndex.proofItems) if (c.solvedProofs.includes(id)) values[`calculus:proof:${id}`] = true;
+  Object.assign(values, loadSiteSyncV2Seed());
 
   if (safeGet(LS_PHYSICS_ACTIVE)) values['active:physics'] = loadPhysicsActive();
   if (safeGet(LS_GEOMETRY) || safeGet(LS_GEOMETRY_FALLBACK)) values['active:analytic-geometry'] = geo.activeId;
@@ -241,7 +277,7 @@ function loadGuestFields(): FieldValues {
   if (safeGet(LS_LAST_VISIT)) {
     const visit = loadLastVisit();
     const meta = Object.prototype.hasOwnProperty.call(SUBJECT_MAP, visit.subject) && SUBJECT_MAP[visit.subject];
-    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= (visit.subject === 'calculus' ? calculusIndex.tickets.length : meta.total) &&
+    if (meta && Number.isInteger(visit.ticketId) && visit.ticketId >= 1 && visit.ticketId <= meta.total &&
         meta.modes.some(mode => mode.value === visit.mode)) values['visit:last'] = visit;
   }
   return values;
@@ -249,11 +285,15 @@ function loadGuestFields(): FieldValues {
 
 function readFields(fields: FieldValues) {
   function ticketFor(subject: SubjectId, n: unknown) {
-    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= (subject === 'calculus' ? calculusIndex.tickets.length : SUBJECT_MAP[subject].total) ? n : 1;
+    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= SUBJECT_MAP[subject].total ? n : 1;
+  }
+  function legacyCalculusTicket(n: unknown) {
+    return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= calculusIndex.tickets.length ? n : 1;
   }
   const physicsLearned: Record<number, boolean> = {};
   const physicsRepeat: Record<number, boolean> = {};
   const geometryStatuses: Record<number, GeometryStatus> = {};
+  const officialRatings: OfficialRatings = {};
   for (const {id} of PHYSICS_DATA.tickets) {
     const v = fields[`physics:ticket:${id}`];
     if (v === 'learned' || v === 'both') physicsLearned[id] = true;
@@ -263,8 +303,16 @@ function readFields(fields: FieldValues) {
     const v = fields[`geometry:ticket:${id}`];
     if (v === 'learned' || v === 'repeat') geometryStatuses[id] = v;
   }
+  for (const {id} of officialQuestions) {
+    const v = fields[`calculus:official:${id}`];
+    if (v === 'known' || v === 'repeat') officialRatings[id] = v;
+  }
   const physicsActive = ticketFor('physics', fields['active:physics']);
   const geometryActive = ticketFor('analytic-geometry', fields['active:analytic-geometry']);
+  const calculusOfficialActive = ticketFor('calculus', fields['active:calculus-official']);
+  const rawTheme = fields['pref:theme'];
+  const themePref: ThemePreference = rawTheme === 'light' || rawTheme === 'dark' || rawTheme === 'system' ? rawTheme : 'system';
+  const fontSize = clampFontSize(fields['pref:font-size']);
   const raw = fields['visit:last'] as Partial<LastVisit> | undefined;
   const subject = raw?.subject && Object.prototype.hasOwnProperty.call(SUBJECT_MAP, raw.subject) ? raw.subject : 'physics';
   const meta = SUBJECT_MAP[subject];
@@ -274,10 +322,11 @@ function readFields(fields: FieldValues) {
     mode: meta.modes.some(m => m.value === raw?.mode) ? raw!.mode! : meta.defaultMode,
   };
   return {
-    physicsLearned, physicsRepeat, geometryStatuses, physicsActive, geometryActive, lastVisit,
+    physicsLearned, physicsRepeat, geometryStatuses, officialRatings,
+    physicsActive, geometryActive, calculusOfficialActive, themePref, fontSize, lastVisit,
     physicsFormulasDone: PHYSICS_DATA.tickets.filter(({id}) => fields[`physics:formula:${id}`] === true).map(({id}) => id),
     calculus: {
-      selectedTicketId: ticketFor('calculus', fields['active:calculus']),
+      selectedTicketId: legacyCalculusTicket(fields['active:calculus']),
       studiedTickets: calculusIndex.tickets.filter(({id}) => fields[`calculus:ticket:${id}`] === true).map(({id}) => id),
       knownCards: calculusIndex.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'known').map(({id}) => id),
       repeatCards: calculusIndex.cardItems.filter(({id}) => fields[`calculus:card:${id}`] === 'repeat').map(({id}) => id),
@@ -294,6 +343,9 @@ function saveGuestFields(fields: FieldValues, changes: FieldValues) {
   const has = (key: string) => Object.prototype.hasOwnProperty.call(changes, key);
   // Navigation is the common path: save just the route, not every subject or its marks.
   if (has('active:physics')) safeSet(LS_PHYSICS_ACTIVE, String(fields['active:physics']));
+  if (has('active:calculus-official')) safeSet(LS_CALCULUS_OFFICIAL_ACTIVE, String(fields['active:calculus-official']));
+  if (has('pref:theme')) safeSet(LS_THEME, String(fields['pref:theme']));
+  if (has('pref:font-size')) safeSet(LS_FONT_SIZE, String(fields['pref:font-size']));
   if (has('visit:last')) safeSet(LS_LAST_VISIT, JSON.stringify(fields['visit:last']));
   const merge = (key: string, value: object, fallback?: string) => {
     let old: object = {};
@@ -308,8 +360,9 @@ function saveGuestFields(fields: FieldValues, changes: FieldValues) {
   const physTicket = hasPrefix('physics:ticket:');
   const physFormula = hasPrefix('physics:formula:');
   const geometry = hasPrefix('geometry:');
-  const calculus = hasPrefix('calculus:');
-  if (!physTicket && !physFormula && !geometry && !calculus) return;
+  const calculusOfficial = hasPrefix('calculus:official:');
+  const calculusLegacy = keys.some(key => key.startsWith('calculus:') && !key.startsWith('calculus:official:'));
+  if (!physTicket && !physFormula && !geometry && !calculusOfficial && !calculusLegacy) return;
   const guest = readFields(fields);
   if (physTicket) {
     safeSet(LS_PHYSICS_LEARNED, JSON.stringify(guest.physicsLearned));
@@ -317,7 +370,8 @@ function saveGuestFields(fields: FieldValues, changes: FieldValues) {
   }
   if (physFormula) safeSet(LS_PHYSICS_FORMULAS, JSON.stringify(guest.physicsFormulasDone));
   if (geometry) merge(LS_GEOMETRY, { statuses: guest.geometryStatuses, activeId: guest.geometryActive }, LS_GEOMETRY_FALLBACK);
-  if (calculus) merge(LS_CALCULUS, guest.calculus);
+  if (calculusOfficial) writeOfficialRatings(guest.officialRatings);
+  if (calculusLegacy) merge(LS_CALCULUS, guest.calculus);
 }
 
 function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
@@ -334,9 +388,13 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   const meta = SUBJECT_MAP[maybeSubject];
   if (maybeSubject === 'calculus') {
     const official = parseOfficialCalculus(segs, queryPart ?? '', officialQuestions);
-    const ticketId = official.questionId && official.questionId > 0 && official.questionId <= meta.total
-      ? official.questionId : 1;
-    return { view: 'calculus', ticketId, mode: official.notes ? 'gaps' : official.recall ? 'trainers' : 'theory', officialQuestion: official.questionId,
+    const fallbackQuestion = !official.recall && official.legacySource === undefined && official.questionId === undefined
+      ? fallbackActive.calculus
+      : undefined;
+    const officialQuestion = official.questionId ?? fallbackQuestion;
+    const ticketId = officialQuestion && officialQuestion > 0 && officialQuestion <= meta.total
+      ? officialQuestion : 1;
+    return { view: 'calculus', ticketId, mode: official.notes ? 'gaps' : official.recall ? 'trainers' : 'theory', officialQuestion,
       officialRecall: official.recall, officialLegacySource: official.legacySource };
   }
   const parsedTicket = segs[1] ? Number(segs[1]) : fallbackActive[maybeSubject];
@@ -400,6 +458,7 @@ interface StudyContextValue {
   // Calculus
   calculus: CalculusProgress;
   officialRatings: OfficialRatings;
+  setOfficialRating: (id: number, rating: OfficialRating | null) => void;
   toggleCalculusStudied: (id: number, value?: boolean) => void;
   markCalculusCard: (cardId: string, status: 'known' | 'repeat' | 'clear') => void;
   markCalculusCloze: (clozeId: string, status: 'done' | 'repeat' | 'clear') => void;
@@ -496,6 +555,9 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       });
       cloud.current = sync;
       sync.start(seed);
+      if (claim === id || !claim) {
+        sync.seedOnce('site-v2', loadSiteSyncV2Seed());
+      }
     });
     return () => {
       unsubscribe();
@@ -504,22 +566,26 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     };
   }, [publish]);
 
-  const { physicsLearned, physicsRepeat, physicsFormulasDone, physicsActive,
-    geometryStatuses, geometryActive, calculus, lastVisit } = useMemo(() => readFields(fields), [fields]);
+  const {
+    physicsLearned,
+    physicsRepeat,
+    physicsFormulasDone,
+    physicsActive,
+    geometryStatuses,
+    geometryActive,
+    officialRatings,
+    calculus,
+    calculusOfficialActive,
+    themePref,
+    fontSize,
+    lastVisit,
+  } = useMemo(() => readFields(fields), [fields]);
 
-  const [themePref, setThemePrefState] = useState<ThemePreference>(() => {
-    const raw = safeGet(LS_THEME);
-    return raw === 'light' || raw === 'dark' || raw === 'system' ? raw : 'system';
-  });
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : false,
   );
-  const [fontSize, setFontSizeState] = useState<number>(() => {
-    const n = Number(safeGet(LS_FONT_SIZE));
-    return Number.isFinite(n) && n >= 14 && n <= 22 ? n : 16.5;
-  });
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [lightboxSvg, setLightboxSvg] = useState<{ svgHtml: string; caption?: string } | null>(
     null,
@@ -529,26 +595,35 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     () => ({
       physics: physicsActive,
       'analytic-geometry': geometryActive,
-      calculus: calculus.selectedTicketId,
+      calculus: calculusOfficialActive,
     }),
-    [physicsActive, geometryActive, calculus.selectedTicketId],
+    [physicsActive, geometryActive, calculusOfficialActive],
   );
 
   const [route, setRoute] = useState<RouteState>(() => parseHashRoute(activeBySubject));
-  const [officialRatings, setOfficialRatings] = useState(readOfficialRatings);
 
   useEffect(() => {
-    const refresh = () => setOfficialRatings(readOfficialRatings());
-    const fromOtherTab = (event: StorageEvent) => {
-      if (event.key === OFFICIAL_RATINGS_KEY || event.key === null) refresh();
+    const refreshGuest = () => {
+      if (!cloud.current) publish(loadGuestFields());
     };
-    window.addEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
+    const fromOtherTab = (event: StorageEvent) => {
+      if (
+        event.key === null ||
+        event.key === OFFICIAL_RATINGS_KEY ||
+        event.key === LS_CALCULUS_OFFICIAL_ACTIVE ||
+        event.key === LS_THEME ||
+        event.key === LS_FONT_SIZE
+      ) {
+        refreshGuest();
+      }
+    };
+    window.addEventListener(OFFICIAL_RATINGS_CHANGED, refreshGuest);
     window.addEventListener('storage', fromOtherTab);
     return () => {
-      window.removeEventListener(OFFICIAL_RATINGS_CHANGED, refresh);
+      window.removeEventListener(OFFICIAL_RATINGS_CHANGED, refreshGuest);
       window.removeEventListener('storage', fromOtherTab);
     };
-  }, []);
+  }, [publish]);
 
   // Sync system dark media query
   useEffect(() => {
@@ -626,11 +701,31 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       if (subject === 'calculus') {
         const recall = mode === 'recall' || mode === 'trainers';
         const notes = mode === 'gaps';
-        const question = ticketId === undefined ? undefined : Math.max(1, Math.min(SUBJECT_MAP.calculus.total, ticketId));
-        const next: RouteState = { view: 'calculus', ticketId: question ?? 1, mode: notes ? 'gaps' : recall ? 'trainers' : 'theory',
-          officialQuestion: question, officialRecall: recall };
+        const nextMode = notes ? 'gaps' : recall ? 'trainers' : 'theory';
+        const saved = currentFields.current['active:calculus-official'];
+        const fallback = typeof saved === 'number' && Number.isInteger(saved) ? saved : 1;
+        const clampedSaved = Math.max(1, Math.min(SUBJECT_MAP.calculus.total, fallback));
+        const question =
+          ticketId !== undefined
+            ? Math.max(1, Math.min(SUBJECT_MAP.calculus.total, ticketId))
+            : recall
+              ? undefined
+              : clampedSaved;
+        const next: RouteState = {
+          view: 'calculus',
+          ticketId: question ?? clampedSaved,
+          mode: nextMode,
+          officialQuestion: question,
+          officialRecall: recall,
+        };
         setRoute(next);
         writeHashRoute(next);
+        if (question !== undefined) {
+          edit({
+            'active:calculus-official': question,
+            'visit:last': { subject: 'calculus', ticketId: question, mode: nextMode },
+          });
+        }
         if (next.mode === 'theory') setSidebarOpen(true);
         return;
       }
@@ -649,7 +744,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         setSidebarOpen(true);
       }
     },
-    [recordVisit],
+    [edit, recordVisit],
   );
 
   const setMode = useCallback(
@@ -661,6 +756,12 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         const next = { ...route, mode, officialRecall: recall };
         setRoute(next);
         writeHashRoute(next);
+        if (route.officialQuestion !== undefined) {
+          edit({
+            'active:calculus-official': route.officialQuestion,
+            'visit:last': { subject: 'calculus', ticketId: route.officialQuestion, mode },
+          });
+        }
         if (next.mode === 'theory') setSidebarOpen(true);
         return;
       }
@@ -674,7 +775,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         setSidebarOpen(true);
       }
     },
-    [route, recordVisit],
+    [route, edit, recordVisit],
   );
 
   const selectTicket = useCallback(
@@ -685,6 +786,10 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         const next = { ...route, ticketId: officialQuestion, officialQuestion, officialLegacySource: undefined };
         setRoute(next);
         writeHashRoute(next);
+        edit({
+          'active:calculus-official': officialQuestion,
+          'visit:last': { subject: 'calculus', ticketId: officialQuestion, mode: route.mode },
+        });
         return;
       }
       const meta = SUBJECT_MAP[route.view];
@@ -694,19 +799,17 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       writeHashRoute(next);
       recordVisit(route.view, clamped, route.mode);
     },
-    [route, recordVisit],
+    [route, edit, recordVisit],
   );
 
   const setThemePref = useCallback((pref: ThemePreference) => {
-    setThemePrefState(pref);
-    safeSet(LS_THEME, pref);
-  }, []);
+    edit({ 'pref:theme': pref });
+  }, [edit]);
 
   const setFontSize = useCallback((px: number) => {
     const clamped = Math.max(14, Math.min(22, Math.round(px * 2) / 2));
-    setFontSizeState(clamped);
-    safeSet(LS_FONT_SIZE, String(clamped));
-  }, []);
+    edit({ 'pref:font-size': clamped });
+  }, [edit]);
 
   const togglePhysicsLearned = useCallback((id: number, value?: boolean) => {
     const key = `physics:ticket:${id}`;
@@ -733,7 +836,14 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   }, [edit]);
   const resetPhysicsProgress = useCallback(() => reset('physics'), [reset]);
   const resetGeometryProgress = useCallback(() => reset('analytic-geometry'), [reset]);
-  const resetCalculusProgress = useCallback(() => writeOfficialRatings({}), []);
+  const setOfficialRating = useCallback((id: number, rating: OfficialRating | null) => {
+    if (!Number.isInteger(id) || id < 1 || id > officialQuestions.length) return;
+    edit({ [`calculus:official:${id}`]: rating });
+  }, [edit]);
+  const resetCalculusProgress = useCallback(() => {
+    edit(Object.fromEntries(progressKeys.calculusOfficial.map(key => [key, null])));
+    return true;
+  }, [edit]);
 
   const setGeometryStatus = useCallback((id: number, status: GeometryStatus | null) => {
     edit({ [`geometry:ticket:${id}`]: status });
@@ -857,6 +967,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       resetGeometryProgress,
       calculus,
       officialRatings,
+      setOfficialRating,
       toggleCalculusStudied,
       markCalculusCard,
       markCalculusCloze,
@@ -892,6 +1003,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       resetGeometryProgress,
       calculus,
       officialRatings,
+      setOfficialRating,
       toggleCalculusStudied,
       markCalculusCard,
       markCalculusCloze,
