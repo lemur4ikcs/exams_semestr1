@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -196,8 +196,8 @@ function StudyShell() {
 
   // Keep the outer document locked to viewport height inside the study shell
   // so no stray inner element can ever grow html.scrollHeight or trigger a body scrollbar.
+  const isStudy = route.view !== 'hub';
   useEffect(() => {
-    const isStudy = route.view !== 'hub';
     document.documentElement.classList.toggle('in-study-shell', isStudy);
     if (isStudy) {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -205,9 +205,23 @@ function StudyShell() {
     return () => {
       document.documentElement.classList.remove('in-study-shell');
     };
-  }, [route.view]);
+  }, [isStudy]);
 
-  if (route.view === 'hub') {
+  const contentTarget = useMemo(
+    () =>
+      route.view === 'hub'
+        ? null
+        : {
+            subject: route.view,
+            mode: route.mode,
+            officialQuestion: route.officialQuestion,
+            officialLegacySource: route.officialLegacySource,
+          },
+    [route.view, route.mode, route.officialQuestion, route.officialLegacySource],
+  );
+  const deferredContent = useDeferredValue(contentTarget);
+
+  if (route.view === 'hub' || !deferredContent) {
     return (
       <>
         <HomeHub />
@@ -216,7 +230,6 @@ function StudyShell() {
     );
   }
 
-  const subject = route.view;
   const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
   const showSidebar = isDesktop && isTheoryMode && sidebarOpen;
 
@@ -229,14 +242,13 @@ function StudyShell() {
       <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:[--study-bar:calc(62.4px+1.25rem)]">
         {showSidebar && (
           <motion.aside
-            key={`toc-${subject}`}
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="relative hidden min-h-0 w-[312px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mt-[var(--study-bar)] lg:mr-4 lg:mb-4 lg:flex lg:flex-col"
           >
             <TicketListPanel
-              subject={subject}
+              subject={deferredContent.subject}
               activeTicketId={route.ticketId}
               onSelectTicket={selectTicket}
             />
@@ -248,13 +260,18 @@ function StudyShell() {
           className="apple-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-1.5 pb-[calc(6rem+var(--phone-tabbar-extra,0px))] pt-[calc(env(safe-area-inset-top,0px)+76px)] sm:px-5 lg:px-1 lg:pb-16 lg:pt-[calc(var(--study-bar)+0.25rem)] lg:scroll-pt-[calc(var(--study-bar)+0.25rem)]"
         >
           <motion.div
-            key={`${subject}-${route.mode}`}
+            key={`${deferredContent.subject}-${deferredContent.mode}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="relative min-w-0"
           >
-            <StudyMainContent subject={subject} mode={route.mode} officialQuestion={route.officialQuestion} officialLegacySource={route.officialLegacySource} />
+            <StudyMainContent
+              subject={deferredContent.subject}
+              mode={deferredContent.mode}
+              officialQuestion={deferredContent.officialQuestion}
+              officialLegacySource={deferredContent.officialLegacySource}
+            />
           </motion.div>
         </main>
       </div>
