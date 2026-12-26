@@ -1,3 +1,4 @@
+import { calculusAnswerOrder } from '@/lib/calculusAnswerOrder';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CheckmarkCircle02Icon, File02Icon, RefreshIcon, Tick02Icon } from '@hugeicons/core-free-icons';
@@ -105,18 +106,23 @@ export function OfficialAnswer({ questionId, hideProofs = false, includeGap = tr
   const indices = directionBlocks[q.id];
   const blocks = primary?.blocks.filter((_, i) => !indices || indices.includes(i)) ?? [];
   const hasEditorial = editorialById.has(q.id);
+  const { parts, inlineDefinition } = calculusAnswerOrder(q.id, blocks, q.supplements.length);
   const archive = <>
-    {primary && <SourceBlocks blocks={blocks} sourceId={primary.id} hideProofs={hideProofs} />}
-    {q.supplements.map((excerpt, i) => <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-5">
-      <h3 className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">Дополнение из лекций Горячева · стр. {excerpt.pages.join(', ')}</h3>
-      <MathHtml html={excerpt.html} />
-    </section>)}
+    {parts.map((part, i) => {
+      if (part.kind === 'definition') return <EditorialAddition key={i} id={q.id} hideProofs={hideProofs} />;
+      if (part.kind === 'source') return primary && <SourceBlocks key={i} blocks={part.blocks} sourceId={primary.id} hideProofs={hideProofs} />;
+      const excerpt = q.supplements[part.index];
+      return <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-5">
+        <h3 className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">Дополнение из лекций Горячева · стр. {excerpt.pages.join(', ')}</h3>
+        <MathHtml html={excerpt.html} />
+      </section>;
+    })}
     {q.oldTickets.slice(1).map(id => <RelatedMaterial key={id} id={id} hideProofs={hideProofs} />)}
   </>;
   return <div key={q.id} className="mt-5 min-w-0 space-y-5">
     {includeGap && q.missing && <Gap text={q.missing} />}
-    {hasEditorial && <EditorialAddition id={q.id} hideProofs={hideProofs} />}
-    {hasEditorial && q.id !== 1 && q.id !== 64
+    {hasEditorial && !inlineDefinition && <EditorialAddition id={q.id} hideProofs={hideProofs} />}
+    {hasEditorial && !inlineDefinition
       ? <ArchiveMaterial key={q.id}>{archive}</ArchiveMaterial>
       : archive}
     {(q.notes || q.lecturePages.length > 0) && <details className="rounded-xl border border-[var(--border-hairline)] px-3.5">

@@ -17,6 +17,7 @@ import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
 import { TicketPager } from '@/components/TicketPager';
+import { geometryProperties } from '@/lib/geometryProperties';
 import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
@@ -47,6 +48,10 @@ export function GeometryReader() {
     : question.diagrams
       ? [question.diagrams]
       : [];
+
+  // Construction sketches follow the definitions. For conics and surfaces
+  // the title asks for the sketch after the properties or section analysis.
+  const diagramBlock = question.id >= 48 ? question.blocks.length - 1 : 0;
 
   return (
     <article className="mx-auto w-full max-w-[1240px] overflow-x-clip rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10">
@@ -120,17 +125,6 @@ export function GeometryReader() {
         </div>
       </header>
 
-      {/* Diagrams for this question */}
-      {diagramKeys.length > 0 && (
-        <div className="mt-5 space-y-3">
-          {diagramKeys.map((diagKey) => {
-            const diagHtml = GEOMETRY_DATA.diagrams[diagKey];
-            if (!diagHtml) return null;
-            return <MathHtml key={diagKey} html={diagHtml} />;
-          })}
-        </div>
-      )}
-
       {/* Theory blocks */}
       <div className="mt-5 divide-y divide-[var(--border-hairline)]">
         {question.blocks.map((block, idx) => {
@@ -166,10 +160,10 @@ export function GeometryReader() {
                 </span>
               </div>
 
-              <MathHtml html={block.html} />
+              <MathHtml html={geometryProperties(block.html)} />
 
               {block.proof && (
-                <div className="subject-card-backdrop mt-4 rounded-2xl p-1.5 sm:p-2">
+                <div className="geometry-proof-frame subject-card-backdrop mt-4 rounded-2xl p-1.5 sm:p-2">
                   <GlassAccordion
                     key={`${question.id}-proof-${idx}-${hideProofs ? 'closed' : 'open'}`}
                     variant="tiles"
@@ -181,12 +175,16 @@ export function GeometryReader() {
                         <span className="text-sm font-semibold">Доказательство</span>
                       </GlassAccordionTrigger>
                       <GlassAccordionContent>
-                        <MathHtml html={block.proof} className="pt-1" />
+                        <MathHtml html={geometryProperties(block.proof)} className="pt-1" />
                       </GlassAccordionContent>
                     </GlassAccordionItem>
                   </GlassAccordion>
                 </div>
               )}
+              {idx === diagramBlock && diagramKeys.map(key => {
+                const html = GEOMETRY_DATA.diagrams[key];
+                return html ? <MathHtml key={key} html={html} className="mt-5" /> : null;
+              })}
             </section>
           );
         })}

@@ -1,3 +1,4 @@
+import { MathHtml } from './MathHtml';
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -40,9 +41,11 @@ export function SvgLightbox() {
             className="relative flex max-h-[88dvh] w-full max-w-3xl flex-col gap-3 overflow-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-sheet)] p-5 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-[var(--ink-secondary)]">
-                {lightboxSvg.caption || 'Схема к билету'}
-              </p>
+              <MathHtml
+                html={lightboxSvg.caption || 'Схема к билету'}
+                className="min-w-0 !text-sm font-medium !text-[var(--ink-secondary)]"
+                zoomableDiagrams={false}
+              />
               <GlassButton
                 size="sm"
                 aria-label="Закрыть схему"

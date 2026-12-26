@@ -237,10 +237,15 @@
     "supplements": [
       {
         "pages": [
-          44,
+          44
+        ],
+        "html": "<p><strong>Тождество Паскаля в записи лекции:</strong></p>$$C_n^k+C_n^{k+1}=\\frac{n!}{(k+1)!(n-k)!}\\bigl((k+1)+(n-k)\\bigr)=C_{n+1}^{k+1}.$$"
+      },
+      {
+        "pages": [
           51
         ],
-        "html": "<p><strong>Тождество Паскаля в записи лекции:</strong></p>$$C_n^k+C_n^{k+1}=\\frac{n!}{(k+1)!(n-k)!}\\bigl((k+1)+(n-k)\\bigr)=C_{n+1}^{k+1}.$$\n<p>После вывода числа $e$ конспект также указывает без доказательства представление $\\displaystyle e=\\lim_{n\\to\\infty}\\left(1+\\frac1{1!}+\\cdots+\\frac1{n!}\\right)$.</p>"
+        "html": "<p>После вывода числа $e$ конспект также указывает без доказательства представление $\\displaystyle e=\\lim_{n\\to\\infty}\\left(1+\\frac1{1!}+\\cdots+\\frac1{n!}\\right)$.</p>"
       }
     ],
     "lecturePages": [

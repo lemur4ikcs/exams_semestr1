@@ -146,11 +146,11 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
               />
             </div>
 
-            <div className="pt-1">
+            <div className="pt-1 [&_label]:leading-7 [&_label]:text-[length:var(--reading-font-size)]">
               <RangeSlider
                 label="Размер текста (px)"
                 min={14}
-                max={21}
+                max={22}
                 step={0.5}
                 value={fontSize}
                 onChange={setFontSize}

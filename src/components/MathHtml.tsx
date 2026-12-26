@@ -76,7 +76,13 @@ export const MathHtml = memo(function MathHtml({
         if (diagram) {
           const svg = diagram.querySelector('svg');
           if (svg) {
-            const caption = diagram.querySelector('.diagram-caption, figcaption')?.textContent ?? undefined;
+            // Use the authored caption. KaTeX textContent concatenates
+            // the MathML, original TeX and visual glyphs without accents.
+            const index = Array.from(el.querySelectorAll('.diagram-box, .diagram-card')).indexOf(diagram);
+            const source = document.createElement('template');
+            source.innerHTML = html;
+            const original = source.content.querySelectorAll('.diagram-box, .diagram-card')[index];
+            const caption = original?.querySelector('.diagram-caption, figcaption')?.innerHTML;
             openLightbox(svg.outerHTML, caption);
           }
         }
@@ -85,7 +91,7 @@ export const MathHtml = memo(function MathHtml({
 
     el.addEventListener('click', handleClick);
     return () => el.removeEventListener('click', handleClick);
-  }, [openLightbox, zoomableDiagrams]);
+  }, [html, openLightbox, zoomableDiagrams]);
 
   return <div ref={ref} className={cn('study-prose math-content', className)} />;
 });

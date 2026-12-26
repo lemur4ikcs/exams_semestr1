@@ -1,6 +1,12 @@
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
 
+// A fixed header can refract the page, but controls moving under it
+// must not be copied into its buttons or join them through cohesion.
+export function obscuredControl(scope: Element | null, el: Element) {
+  return !!scope && el.tagName === 'BUTTON' && !scope.contains(el)
+}
+
 // The mobile TOC scrolls native rows in front of the glass. Its entire
 // subtree is excluded from drawDom and drawAround, and contains no lenses.
 // A page scroll or a scroll of the anchor's ancestors still moves the backdrop.
@@ -2982,7 +2988,7 @@ function createEngine(): GlassEngine | null {
   // depends on), and each takes the ones within reach, nearest first, four at most. `nears` holds
   // what its shader is given for them (uNear… in FRAGMENT): NEAR_VALUES numbers (nine vec4) for each.
   type Melt = {
-    dialog: Element | null
+    scope: Element | null
     v: GlassView
     m: GlassLens
     host: Element
@@ -3030,7 +3036,7 @@ function createEngine(): GlassEngine | null {
       v,
       m,
       host,
-      dialog: host.closest('dialog, [role="dialog"], [role="alertdialog"]'),
+      scope: host.closest('[data-glass-scope], dialog, [role="dialog"], [role="alertdialog"]'),
       g,
       sx: m.screenX,
       sy: m.screenY,
@@ -3106,8 +3112,8 @@ function createEngine(): GlassEngine | null {
     for (const a of pool) {
       const found: { b: Melt; gap: number; k: number; join: number }[] = []
       for (const b of pool) {
-        // Buttons behind a dialog can share its screen coordinates, but not its glass.
-        if (b === a || a.dialog !== b.dialog) continue
+        // Fixed controls and dialogs can overlap the reader without sharing its glass.
+        if (b === a || a.scope !== b.scope) continue
         const soft = cohesionSoftness(Math.min(a.rest, b.rest))
         if (soft <= 0) continue
         const gap = Math.max(Math.abs(b.x - a.x) - a.hx - b.hx, Math.abs(b.y - a.y) - a.hy - b.hy)
@@ -3331,7 +3337,9 @@ function createEngine(): GlassEngine | null {
       st.width = `${m.width}px`
       st.height = `${m.height}px`
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    // Only the moving viewport popover uses direct presentation. Its text
+    // stays in the DOM at native resolution. The final still uses full DPR.
+    const dpr = Math.min(window.devicePixelRatio || 1, useDirect ? 1 : 2)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
     const size = useDirect ? `${devW}:${devH}` : ''

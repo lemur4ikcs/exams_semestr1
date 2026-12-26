@@ -203,6 +203,15 @@ button,
     radial-gradient(120% 120% at 0% 0%, rgba(64, 156, 255, 0.22) 0%, rgba(20, 42, 82, 0.36) 55%, rgba(20, 23, 32, 0.9) 100%);
 }
 
+/* Only proofs use the subdued backing. Notes retain their own styling. */
+.subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
+  background: linear-gradient(135deg, #e1e5eb, #eff1f5);
+}
+
+.dark .subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
+  background: linear-gradient(135deg, #191c24, #101218);
+}
+
 /* Instant tactile press response */
 .apple-press {
   transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
@@ -265,6 +274,19 @@ button,
 .mobile-subject-select [data-compact-centered] > svg {
   width: 10px;
   pointer-events: none;
+}
+
+/* The fallback has no glass renderer to separate overlapping button labels. */
+[data-glass-scope="mobile-header"] [data-glass-host]:not([data-glass-ready]) {
+  background-color: var(--surface-subtle);
+}
+
+.mobile-toc-popover[data-glass-popup][data-glass-off] {
+  background: rgb(240 242 247 / 96%);
+}
+
+.dark .mobile-toc-popover[data-glass-popup][data-glass-off] {
+  background: rgb(14 16 23 / 96%);
 }
 
 /* Fullscreen mobile GlassPopover TOC flex layout so TicketListPanel scrolls internally */
@@ -332,7 +354,7 @@ button,
 }
 
 /* The intrinsic box excludes paint-only overhangs such as vector arrows. */
-.study-prose .katex:not(:where(.katex-display > .katex)) > .katex-html {
+.study-prose .katex:not(:where(.katex-display > .katex)) > :is(.katex-html, .study-formula-body) {
   display: inline-block;
   width: max-content;
 }
@@ -396,6 +418,22 @@ button,
 
 .study-prose li {
   margin: 0.35em 0;
+}
+
+.study-prose li.study-numbered {
+  list-style: none;
+  position: relative;
+}
+
+.study-ordinal {
+  position: absolute;
+  right: calc(100% + 0.3em);
+  font-variant-numeric: tabular-nums;
+}
+
+.study-prose .katex .study-punctuation {
+  font: normal calc(1em / 1.5) / 1 system-ui, sans-serif;
+  color: inherit;
 }
 
 .study-prose strong {
@@ -635,16 +673,20 @@ button,
     padding-inline: 0.5rem;
   }
 
-  .calc-proof-frame {
+  main article .study-prose .proof-body { padding-inline: 0.25rem; }
+
+  :is(.calc-proof-frame, .geometry-proof-frame) {
     margin-inline: -0.375rem;
-    padding-inline: 0.1875rem;
+    padding-inline: 0.125rem;
   }
 
-  .calc-proof-frame [data-glass-accordion-item] {
-    padding-inline: 0.375rem;
+  section.border-l-2 > .geometry-proof-frame { margin-left: -0.75rem; }
+
+  :is(.calc-proof-frame, .geometry-proof-frame) [data-glass-accordion-item] {
+    padding-inline: 0.25rem;
   }
 
-  .calc-proof-frame [data-glass-accordion-item] > h3 {
+  :is(.calc-proof-frame, .geometry-proof-frame) [data-glass-accordion-item] > h3 {
     padding-inline: 0.25rem;
   }
 
@@ -654,14 +696,14 @@ button,
     min-inline-size: 0;
   }
 
-  .calc-proof-step { padding-inline: 0.625rem; }
+  .calc-proof-step { padding-inline: 0.25rem; }
 
   .calc-proof-trainer-step,
   [data-calc-proof-exam] {
     margin-inline: -0.5rem;
   }
 
-  [data-calc-proof-exam] { padding-inline: 0.625rem; }
+  [data-calc-proof-exam] { padding-inline: 0.375rem; }
 
   .calc-proof-step > .tabular,
   [data-calc-proof-exam] ol > li > .tabular {
