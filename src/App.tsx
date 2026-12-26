@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, memo, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -207,19 +207,6 @@ function StudyShell() {
     };
   }, [isStudy]);
 
-  const contentTarget = useMemo(
-    () =>
-      route.view === 'hub'
-        ? null
-        : {
-            subject: route.view,
-            mode: route.mode,
-            officialQuestion: route.officialQuestion,
-            officialLegacySource: route.officialLegacySource,
-          },
-    [route.view, route.mode, route.officialQuestion, route.officialLegacySource],
-  );
-
   // Warm the lightweight Physics and Geometry reader chunks once the student is inside the study shell.
   useEffect(() => {
     if (!isStudy) return;
@@ -238,27 +225,7 @@ function StudyShell() {
     };
   }, [isStudy]);
 
-  // Let the GlassTabBar lens glide finish (~260ms) before mounting the next subject's heavy DOM/KaTeX tree.
-  // Rapid clicks across subjects coalesce so intermediate subjects are never mounted.
-  const [displayed, setDisplayed] = useState(contentTarget);
-  useEffect(() => {
-    if (!contentTarget || !displayed) {
-      setDisplayed(contentTarget);
-      return;
-    }
-    if (displayed.subject === contentTarget.subject) {
-      setDisplayed(contentTarget);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      startTransition(() => setDisplayed(contentTarget));
-    }, 260);
-    return () => clearTimeout(timer);
-  }, [contentTarget, displayed?.subject]);
-
-  const deferredContent = useDeferredValue(displayed);
-
-  if (route.view === 'hub' || !deferredContent) {
+  if (route.view === 'hub') {
     return (
       <>
         <HomeHub />
@@ -267,6 +234,7 @@ function StudyShell() {
     );
   }
 
+  const subject = route.view;
   const isTheoryMode = route.mode === 'notes' || route.mode === 'theory';
   const showSidebar = isDesktop && isTheoryMode && sidebarOpen;
 
@@ -285,7 +253,7 @@ function StudyShell() {
             className="relative hidden min-h-0 w-[312px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mt-[var(--study-bar)] lg:mr-4 lg:mb-4 lg:flex lg:flex-col"
           >
             <TicketListPanel
-              subject={deferredContent.subject}
+              subject={subject}
               activeTicketId={route.ticketId}
               onSelectTicket={selectTicket}
             />
@@ -297,17 +265,17 @@ function StudyShell() {
           className="apple-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-1.5 pb-[calc(6rem+var(--phone-tabbar-extra,0px))] pt-[calc(env(safe-area-inset-top,0px)+76px)] sm:px-5 lg:px-1 lg:pb-16 lg:pt-[calc(var(--study-bar)+0.25rem)] lg:scroll-pt-[calc(var(--study-bar)+0.25rem)]"
         >
           <motion.div
-            key={`${deferredContent.subject}-${deferredContent.mode}`}
+            key={`${subject}-${route.mode}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="relative min-w-0"
           >
             <StudyMainContent
-              subject={deferredContent.subject}
-              mode={deferredContent.mode}
-              officialQuestion={deferredContent.officialQuestion}
-              officialLegacySource={deferredContent.officialLegacySource}
+              subject={subject}
+              mode={route.mode}
+              officialQuestion={route.officialQuestion}
+              officialLegacySource={route.officialLegacySource}
             />
           </motion.div>
         </main>

@@ -14,7 +14,6 @@ import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { StudyScheduleCard } from '@/components/StudyScheduleCard';
 import {
-  PHYSICS_DATA,
   SUBJECTS,
 } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
@@ -77,11 +76,8 @@ export function HomeHub() {
     reviewItems,
     totalDone,
     totalCount,
-    physicsFormulasDone,
-    officialRatings,
   } = useStudy();
 
-  const repeatCount = Object.values(officialRatings).filter(rating => rating === 'repeat').length;
   const openSubject = (id: SubjectId, mode: string) => {
     navigateSubject(id, undefined, mode);
   };
@@ -286,34 +282,6 @@ export function HomeHub() {
                   </div>
                 );
               })}
-            </div>
-
-            {/* Trainer stats strip */}
-            <div className="mt-5 grid grid-cols-3 gap-2 wrap-anywhere border-t border-[var(--border-hairline)] pt-4">
-              <div className="rounded-xl bg-[var(--surface-subtle)]/65 px-2.5 py-2.5 sm:px-3">
-                <div className="tabular text-sm font-bold text-[var(--ink-primary)] sm:text-base">
-                  {physicsFormulasDone.length} / {PHYSICS_DATA.tickets.length}
-                </div>
-                <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  Формулы
-                </div>
-              </div>
-              <div className="rounded-xl bg-[var(--surface-subtle)]/65 px-2.5 py-2.5 sm:px-3">
-                <div className="tabular text-sm font-bold text-[var(--ink-primary)] sm:text-base">
-                  {subjectProgress.calculus.done} / {subjectProgress.calculus.total}
-                </div>
-                <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  Матан: знаю
-                </div>
-              </div>
-              <div className="rounded-xl bg-[var(--surface-subtle)]/65 px-2.5 py-2.5 sm:px-3">
-                <div className="tabular text-sm font-bold text-[var(--ink-primary)] sm:text-base">
-                  {repeatCount}
-                </div>
-                <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  Матан: повторить
-                </div>
-              </div>
             </div>
           </div>
 

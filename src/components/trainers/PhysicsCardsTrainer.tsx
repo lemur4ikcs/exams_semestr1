@@ -16,16 +16,18 @@ import {
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
+import { ProofBuilderSession } from '@/components/trainers/ProofBuilderSession';
 import {
   SessionProgressHeader,
   SessionSummaryCard,
 } from '@/components/trainers/TrainerSessionChrome';
 import { buildPhysicsFormulaCloze } from '@/lib/physicsFormulaCloze';
+import { extractPhysicsProofs } from '@/lib/subjectTrainers';
 import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak';
+type PhysicsTrainerMode = 'formulas' | 'proofs' | 'cards' | 'exam' | 'weak';
 
 function shuffleIds(ids: number[]): number[] {
   const copy = [...ids];
@@ -93,6 +95,11 @@ export function PhysicsCardsTrainer() {
       section === 'all' ? true : t.section === section,
     );
   }, [section]);
+
+  const physicsProofs = useMemo(
+    () => extractPhysicsProofs(scopedTickets),
+    [scopedTickets],
+  );
 
   const weakTickets = useMemo(() => {
     const repeated = scopedTickets.filter((t) => physicsRepeat[t.id]);
@@ -202,6 +209,10 @@ export function PhysicsCardsTrainer() {
   const modeDescriptions: Record<PhysicsTrainerMode, string> = {
     formulas:
       'Ключевые формулы в билете скрыты. Вспомните запись, откройте пропуск для сверки и оцените себя.',
+    proofs:
+      'Соберите вывод или доказательство из перемешанных шагов в правильном логическом порядке.',
+    cards:
+      'Классические карточки активного вспоминания: вопрос по билету, затем сверка с полным ответом.',
     exam:
       'Симулятор реального экзамена: случайный билет, таймер, чек-лист пунктов и сверка с эталоном.',
     weak:
@@ -224,7 +235,9 @@ export function PhysicsCardsTrainer() {
                   resetSession();
                 }}
                 options={[
-                  { value: 'formulas', label: 'Формулы' },
+                  { value: 'formulas', label: 'Пропуски' },
+                  { value: 'proofs', label: `Доказательства (${physicsProofs.length})` },
+                  { value: 'cards', label: 'Карточки' },
                   { value: 'exam', label: 'Экзамен' },
                   { value: 'weak', label: `Слабые (${weakTickets.length})` },
                 ]}
@@ -254,8 +267,21 @@ export function PhysicsCardsTrainer() {
         </p>
       </div>
 
-      {/* MODE 1 & 3: FORMULAS CLOZE & WEAK-SPOTS SESSION */}
-      {(mode === 'formulas' || mode === 'weak') && (
+      {/* MODE: PROOF BUILDER */}
+      {mode === 'proofs' && (
+        <ProofBuilderSession
+          key={section}
+          items={physicsProofs}
+          label="Физика · Собери вывод"
+          title="Собери вывод по физике"
+          description="Расставьте перемешанные шаги вывода в правильном порядке"
+          onMissed={(item) => togglePhysicsRepeat(item.ticketId, true)}
+          onOpenTheory={(id) => navigateSubject('physics', id, 'notes')}
+        />
+      )}
+
+      {/* MODE: FORMULAS CLOZE, CARDS & WEAK-SPOTS SESSION */}
+      {(mode === 'formulas' || mode === 'cards' || mode === 'weak') && (
         <>
           {!sessionIds ? (
             <div className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-5 shadow-[var(--sheet-shadow)] sm:p-7">
@@ -263,13 +289,15 @@ export function PhysicsCardsTrainer() {
                 <div>
                   <h2 className="type-title text-lg font-semibold text-[var(--ink-primary)]">
                     {mode === 'formulas'
-                      ? 'Раунд по формулам и определениям'
-                      : 'Разбор слабых мест'}
+                      ? 'Раунд по пропускам формул'
+                      : mode === 'cards'
+                        ? 'Карточки по физике'
+                        : 'Разбор слабых мест'}
                   </h2>
                   <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    {mode === 'formulas'
-                      ? `Доступно билетов в разделе: ${scopedTickets.length}`
-                      : `В очереди: ${weakTickets.length} (сначала отмеченные «Повторить», затем неизученные)`}
+                    {mode === 'weak'
+                      ? `В очереди: ${weakTickets.length} (сначала отмеченные «Повторить», затем неизученные)`
+                      : `Доступно билетов в разделе: ${scopedTickets.length}`}
                   </p>
                 </div>
 
@@ -304,8 +332,10 @@ export function PhysicsCardsTrainer() {
             <SessionSummaryCard
               title={
                 mode === 'formulas'
-                  ? 'Раунд «Формулы и определения» завершён'
-                  : 'Разбор слабых мест завершён'
+                  ? 'Раунд «Пропуски формул» завершён'
+                  : mode === 'cards'
+                    ? 'Раунд карточек завершён'
+                    : 'Разбор слабых мест завершён'
               }
               correctCount={correctCount}
               totalCount={sessionIds.length}
@@ -325,8 +355,10 @@ export function PhysicsCardsTrainer() {
                   correctCount={correctCount}
                   label={
                     mode === 'formulas'
-                      ? 'Физика · Формулы и определения'
-                      : 'Физика · Разбор слабых мест'
+                      ? 'Физика · Пропуски формул'
+                      : mode === 'cards'
+                        ? 'Физика · Карточки'
+                        : 'Физика · Разбор слабых мест'
                   }
                   onExit={resetSession}
                 />
@@ -459,7 +491,7 @@ export function PhysicsCardsTrainer() {
 
                     {/* Thumb-friendly action bar */}
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
-                      {mode === 'weak' && !weakRevealed ? (
+                      {(mode === 'weak' || mode === 'cards') && !weakRevealed ? (
                         <GlassButton
                           size="lg"
                           material="tinted"
