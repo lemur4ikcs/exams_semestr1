@@ -7,17 +7,17 @@ import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
 import { SvgLightbox } from '@/components/SvgLightbox';
 import { TicketListPanel } from '@/components/TicketListPanel';
-import { GeometryGapsView } from '@/components/readers/GeometryGapsView';
-import { GeometryReader } from '@/components/readers/GeometryReader';
-import { PhysicsLogView } from '@/components/readers/PhysicsLogView';
-import { PhysicsReader } from '@/components/readers/PhysicsReader';
-import { GeometryTrainer } from '@/components/trainers/GeometryTrainer';
-import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { StudyProvider, useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
-// Only download the official source catalog when the student opens it.
+// Lazy-load readers and trainers per subject/mode so initial mobile load stays lean.
+const PhysicsReader = lazy(() => import('@/components/readers/PhysicsReader').then((m) => ({ default: m.PhysicsReader })));
+const PhysicsCardsTrainer = lazy(() => import('@/components/trainers/PhysicsCardsTrainer').then((m) => ({ default: m.PhysicsCardsTrainer })));
+const PhysicsLogView = lazy(() => import('@/components/readers/PhysicsLogView').then((m) => ({ default: m.PhysicsLogView })));
+const GeometryReader = lazy(() => import('@/components/readers/GeometryReader').then((m) => ({ default: m.GeometryReader })));
+const GeometryTrainer = lazy(() => import('@/components/trainers/GeometryTrainer').then((m) => ({ default: m.GeometryTrainer })));
+const GeometryGapsView = lazy(() => import('@/components/readers/GeometryGapsView').then((m) => ({ default: m.GeometryGapsView })));
 const CalculusExamReader = lazy(() => import('@/components/readers/CalculusExamReader'));
 const CalculusOfficialNotes = lazy(() => import('@/components/readers/CalculusOfficialNotes'));
 const CalculusOfficialTrainer = lazy(() => import('@/components/trainers/CalculusOfficialTrainer'));
@@ -52,14 +52,18 @@ const StudyMainContent = memo(function StudyMainContent({
   officialLegacySource?: number;
 }) {
   if (subject === 'physics') {
-    if (mode === 'cards') return <PhysicsCardsTrainer />;
-    if (mode === 'log') return <PhysicsLogView />;
-    return <PhysicsReader />;
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Открываем физику…</p>}>
+        {mode === 'cards' ? <PhysicsCardsTrainer /> : mode === 'log' ? <PhysicsLogView /> : <PhysicsReader />}
+      </Suspense>
+    );
   }
   if (subject === 'analytic-geometry') {
-    if (mode === 'trainer') return <GeometryTrainer />;
-    if (mode === 'gaps') return <GeometryGapsView />;
-    return <GeometryReader />;
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Открываем аналитическую геометрию…</p>}>
+        {mode === 'trainer' ? <GeometryTrainer /> : mode === 'gaps' ? <GeometryGapsView /> : <GeometryReader />}
+      </Suspense>
+    );
   }
   const recall = mode === 'trainers';
   const chooseLegacyQuestion = officialLegacySource !== undefined && officialQuestion === undefined;

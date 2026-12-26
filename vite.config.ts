@@ -63,6 +63,10 @@ export default defineConfig({
         manualChunks(id) {
           const ticketData = id.match(/\/src\/data\/(physics|geometry|calculus)\.json$/);
           if (ticketData) return `tickets-${ticketData[1]}`;
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (/\/node_modules\/(motion|framer-motion)\//.test(id)) return 'vendor-motion';
+          if (/\/node_modules\/@hugeicons\//.test(id)) return 'vendor-icons';
+          if (/\/node_modules\/@supabase\//.test(id)) return 'vendor-supabase';
         },
       },
     },

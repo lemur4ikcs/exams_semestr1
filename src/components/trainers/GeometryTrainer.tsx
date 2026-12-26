@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -18,7 +18,9 @@ import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-type GeoTrainerSub = 'quiz' | 'cards';
+const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
+
+type GeoTrainerSub = 'quiz' | 'cards' | 'cheat';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -176,17 +178,21 @@ export function GeometryTrainer() {
       {/* Mode selector */}
       <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <GlassTabs
-            aria-label="Режим тренажёра по аналитической геометрии"
-            className="max-[340px]:[&>button]:px-2"
-            size="md"
-            value={subMode}
-            onValueChange={(v) => setSubMode(v as GeoTrainerSub)}
-            options={[
-              { value: 'quiz', label: `Блиц-тест (${GEOMETRY_DATA.quiz.length})` },
-              { value: 'cards', label: `Самопроверка (${GEOMETRY_DATA.flashcards.length})` },
-            ]}
-          />
+          <div className="apple-scroll -mx-1 max-w-full overflow-x-auto px-1 pb-0.5">
+            <div className="inline-flex">
+              <GlassTabs
+                aria-label="Режим тренажёра по аналитической геометрии"
+                size="md"
+                value={subMode}
+                onValueChange={(v) => setSubMode(v as GeoTrainerSub)}
+                options={[
+                  { value: 'quiz', label: `Блиц-тест (${GEOMETRY_DATA.quiz.length})` },
+                  { value: 'cards', label: `Самопроверка (${GEOMETRY_DATA.flashcards.length})` },
+                  { value: 'cheat', label: 'Шпаргалка' },
+                ]}
+              />
+            </div>
+          </div>
 
           {subMode === 'quiz' ? (
             <GlassTabs
@@ -200,7 +206,7 @@ export function GeometryTrainer() {
               }}
               options={quizRanges}
             />
-          ) : (
+          ) : subMode === 'cards' ? (
             <GlassTabs
               aria-label="Фильтр самопроверки"
               size="sm"
@@ -214,13 +220,15 @@ export function GeometryTrainer() {
                 { value: 'repeat', label: 'На повторении' },
               ]}
             />
-          )}
+          ) : null}
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
           {subMode === 'quiz'
             ? 'Вопросы с выбором ответа и разбором формул. Ошибки можно сразу перепройти в конце раунда.'
-            : 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'}
+            : subMode === 'cards'
+              ? 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'
+              : 'Компактный список ключевых формул и определений с режимом шторки для быстрого повторения перед аудиторией.'}
         </p>
       </div>
 
@@ -502,6 +510,21 @@ export function GeometryTrainer() {
             )
           )}
         </>
+      )}
+
+      {subMode === 'cheat' && (
+        <Suspense
+          fallback={
+            <p
+              role="status"
+              className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-6 text-center text-sm text-[var(--ink-secondary)] shadow-[var(--sheet-shadow)]"
+            >
+              Загружаем шпаргалку…
+            </p>
+          }
+        >
+          <ExpressCheatSheet subject="analytic-geometry" />
+        </Suspense>
       )}
     </section>
   );

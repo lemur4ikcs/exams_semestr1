@@ -19,6 +19,14 @@ import {
   TOTAL_TICKETS_COUNT,
 } from '@/lib/datasets';
 import { examAuth } from '@/lib/examAuth';
+import {
+  DEFAULT_SCHEDULE_PLAN,
+  recordTicketLearnedToday,
+  sanitizeDailyLog,
+  sanitizeSchedulePlan,
+  type DailyStudyLog,
+  type StudySchedulePlan,
+} from '@/lib/studySchedule';
 import { createStudySync, type FieldValues, type SyncStatus } from '@/lib/studySync';
 import type { CalculusDataset, SubjectId, ThemePreference } from '@/types/study';
 
@@ -41,6 +49,8 @@ const LS_CALCULUS_OFFICIAL_ACTIVE = 'exam_calculus_official95_active_v1';
 const LS_THEME = 'exam_prep_theme_v1';
 const LS_FONT_SIZE = 'exam_prep_font_size_v1';
 const LS_LAST_VISIT = 'exam_prep_last_visit_v1';
+const LS_SCHEDULE_PLAN = 'exam_prep_schedule_v1';
+const LS_SCHEDULE_DAILY = 'exam_prep_daily_log_v1';
 
 export type GeometryStatus = 'learned' | 'repeat';
 
@@ -246,6 +256,23 @@ function loadSiteSyncV2Seed(): FieldValues {
   return values;
 }
 
+function loadScheduleSeed(): FieldValues {
+  const values: FieldValues = {};
+  const planRaw = safeGet(LS_SCHEDULE_PLAN);
+  if (planRaw) {
+    try {
+      values['schedule:plan'] = sanitizeSchedulePlan(JSON.parse(planRaw));
+    } catch { /* ignore invalid local schedule */ }
+  }
+  const dailyRaw = safeGet(LS_SCHEDULE_DAILY);
+  if (dailyRaw) {
+    try {
+      values['schedule:daily'] = sanitizeDailyLog(JSON.parse(dailyRaw));
+    } catch { /* ignore invalid local daily log */ }
+  }
+  return values;
+}
+
 function loadGuestFields(): FieldValues {
   const values: FieldValues = {};
   const learned = loadBoolMap(LS_PHYSICS_LEARNED);
@@ -269,7 +296,7 @@ function loadGuestFields(): FieldValues {
     else if (c.repeatCloze.includes(id)) values[`calculus:cloze:${id}`] = 'repeat';
   }
   for (const {id} of calculusIndex.proofItems) if (c.solvedProofs.includes(id)) values[`calculus:proof:${id}`] = true;
-  Object.assign(values, loadSiteSyncV2Seed());
+  Object.assign(values, loadSiteSyncV2Seed(), loadScheduleSeed());
 
   if (safeGet(LS_PHYSICS_ACTIVE)) values['active:physics'] = loadPhysicsActive();
   if (safeGet(LS_GEOMETRY) || safeGet(LS_GEOMETRY_FALLBACK)) values['active:analytic-geometry'] = geo.activeId;
@@ -313,6 +340,10 @@ function readFields(fields: FieldValues) {
   const rawTheme = fields['pref:theme'];
   const themePref: ThemePreference = rawTheme === 'light' || rawTheme === 'dark' || rawTheme === 'system' ? rawTheme : 'system';
   const fontSize = clampFontSize(fields['pref:font-size']);
+  const schedulePlan = fields['schedule:plan']
+    ? sanitizeSchedulePlan(fields['schedule:plan'])
+    : DEFAULT_SCHEDULE_PLAN;
+  const dailyStudyLog = sanitizeDailyLog(fields['schedule:daily']);
   const raw = fields['visit:last'] as Partial<LastVisit> | undefined;
   const subject = raw?.subject && Object.prototype.hasOwnProperty.call(SUBJECT_MAP, raw.subject) ? raw.subject : 'physics';
   const meta = SUBJECT_MAP[subject];
@@ -323,7 +354,8 @@ function readFields(fields: FieldValues) {
   };
   return {
     physicsLearned, physicsRepeat, geometryStatuses, officialRatings,
-    physicsActive, geometryActive, calculusOfficialActive, themePref, fontSize, lastVisit,
+    physicsActive, geometryActive, calculusOfficialActive, themePref, fontSize,
+    schedulePlan, dailyStudyLog, lastVisit,
     physicsFormulasDone: PHYSICS_DATA.tickets.filter(({id}) => fields[`physics:formula:${id}`] === true).map(({id}) => id),
     calculus: {
       selectedTicketId: legacyCalculusTicket(fields['active:calculus']),
@@ -346,6 +378,8 @@ function saveGuestFields(fields: FieldValues, changes: FieldValues) {
   if (has('active:calculus-official')) safeSet(LS_CALCULUS_OFFICIAL_ACTIVE, String(fields['active:calculus-official']));
   if (has('pref:theme')) safeSet(LS_THEME, String(fields['pref:theme']));
   if (has('pref:font-size')) safeSet(LS_FONT_SIZE, String(fields['pref:font-size']));
+  if (has('schedule:plan')) safeSet(LS_SCHEDULE_PLAN, JSON.stringify(fields['schedule:plan']));
+  if (has('schedule:daily')) safeSet(LS_SCHEDULE_DAILY, JSON.stringify(fields['schedule:daily']));
   if (has('visit:last')) safeSet(LS_LAST_VISIT, JSON.stringify(fields['visit:last']));
   const merge = (key: string, value: object, fallback?: string) => {
     let old: object = {};
@@ -465,6 +499,11 @@ interface StudyContextValue {
   toggleCalculusProofSolved: (proofId: string, solved?: boolean) => void;
   resetCalculusProgress: () => boolean;
 
+  // Schedule & Daily Reminder
+  schedulePlan: StudySchedulePlan;
+  dailyStudyLog: DailyStudyLog;
+  setSchedulePlan: (plan: StudySchedulePlan) => void;
+
   // Aggregates & Review Queue
   subjectProgress: Record<SubjectId, { done: number; total: number; pct: number }>;
   totalDone: number;
@@ -557,6 +596,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       sync.start(seed);
       if (claim === id || !claim) {
         sync.seedOnce('site-v2', loadSiteSyncV2Seed());
+        sync.seedOnce('site-v3-schedule', loadScheduleSeed());
       }
     });
     return () => {
@@ -578,6 +618,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     calculusOfficialActive,
     themePref,
     fontSize,
+    schedulePlan,
+    dailyStudyLog,
     lastVisit,
   } = useMemo(() => readFields(fields), [fields]);
 
@@ -612,7 +654,9 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         event.key === OFFICIAL_RATINGS_KEY ||
         event.key === LS_CALCULUS_OFFICIAL_ACTIVE ||
         event.key === LS_THEME ||
-        event.key === LS_FONT_SIZE
+        event.key === LS_FONT_SIZE ||
+        event.key === LS_SCHEDULE_PLAN ||
+        event.key === LS_SCHEDULE_DAILY
       ) {
         refreshGuest();
       }
@@ -811,13 +855,26 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     edit({ 'pref:font-size': clamped });
   }, [edit]);
 
+  const withDailyLearned = useCallback((changes: FieldValues, subject: SubjectId, ticketId: number) => {
+    const currentLog = sanitizeDailyLog(currentFields.current['schedule:daily']);
+    const nextLog = recordTicketLearnedToday(currentLog, subject, ticketId);
+    edit({ ...changes, 'schedule:daily': nextLog });
+  }, [edit]);
+
+  const setSchedulePlan = useCallback((plan: StudySchedulePlan) => {
+    edit({ 'schedule:plan': sanitizeSchedulePlan(plan) });
+  }, [edit]);
+
   const togglePhysicsLearned = useCallback((id: number, value?: boolean) => {
     const key = `physics:ticket:${id}`;
     const v = currentFields.current[key];
-    const set = value === undefined ? v !== 'learned' && v !== 'both' : value;
+    const wasLearned = v === 'learned' || v === 'both';
+    const set = value === undefined ? !wasLearned : value;
     const remaining = v === 'repeat' || v === 'both' ? 'repeat' : null;
-    edit({ [key]: set ? 'learned' : remaining });
-  }, [edit]);
+    const changes: FieldValues = { [key]: set ? 'learned' : remaining };
+    if (set && !wasLearned) withDailyLearned(changes, 'physics', id);
+    else edit(changes);
+  }, [edit, withDailyLearned]);
 
   const togglePhysicsRepeat = useCallback((id: number, value?: boolean) => {
     const key = `physics:ticket:${id}`;
@@ -838,16 +895,24 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const resetGeometryProgress = useCallback(() => reset('analytic-geometry'), [reset]);
   const setOfficialRating = useCallback((id: number, rating: OfficialRating | null) => {
     if (!Number.isInteger(id) || id < 1 || id > officialQuestions.length) return;
-    edit({ [`calculus:official:${id}`]: rating });
-  }, [edit]);
+    const key = `calculus:official:${id}`;
+    const wasKnown = currentFields.current[key] === 'known';
+    const changes: FieldValues = { [key]: rating };
+    if (rating === 'known' && !wasKnown) withDailyLearned(changes, 'calculus', id);
+    else edit(changes);
+  }, [edit, withDailyLearned]);
   const resetCalculusProgress = useCallback(() => {
     edit(Object.fromEntries(progressKeys.calculusOfficial.map(key => [key, null])));
     return true;
   }, [edit]);
 
   const setGeometryStatus = useCallback((id: number, status: GeometryStatus | null) => {
-    edit({ [`geometry:ticket:${id}`]: status });
-  }, [edit]);
+    const key = `geometry:ticket:${id}`;
+    const wasLearned = currentFields.current[key] === 'learned';
+    const changes: FieldValues = { [key]: status };
+    if (status === 'learned' && !wasLearned) withDailyLearned(changes, 'analytic-geometry', id);
+    else edit(changes);
+  }, [edit, withDailyLearned]);
 
   const toggleCalculusStudied = useCallback((id: number, value?: boolean) => {
     const key = `calculus:ticket:${id}`;
@@ -973,6 +1038,9 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       markCalculusCloze,
       toggleCalculusProofSolved,
       resetCalculusProgress,
+      schedulePlan,
+      dailyStudyLog,
+      setSchedulePlan,
       subjectProgress,
       totalDone,
       totalCount: TOTAL_TICKETS_COUNT,
@@ -1009,6 +1077,9 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       markCalculusCloze,
       toggleCalculusProofSolved,
       resetCalculusProgress,
+      schedulePlan,
+      dailyStudyLog,
+      setSchedulePlan,
       subjectProgress,
       totalDone,
       reviewItems,

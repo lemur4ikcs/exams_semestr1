@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { BookOpen01Icon, CheckmarkCircle02Icon, EyeIcon, RefreshIcon } from '@hugeicons/core-free-icons';
@@ -10,10 +10,34 @@ import { type OfficialRating } from '@/lib/calculusOfficialProgress';
 import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
 import { useStudy } from '@/store/useStudyStore';
 
+const CalculusClozeTrainer = lazy(() =>
+  import('@/components/trainers/CalculusOfficialSuite').then((m) => ({ default: m.CalculusClozeTrainer })),
+);
+const CalculusProofBuilderTrainer = lazy(() =>
+  import('@/components/trainers/CalculusOfficialSuite').then((m) => ({ default: m.CalculusProofBuilderTrainer })),
+);
+const CalculusCardsTrainer = lazy(() =>
+  import('@/components/trainers/CalculusOfficialSuite').then((m) => ({ default: m.CalculusCardsTrainer })),
+);
+const CalculusExamSimulator = lazy(() =>
+  import('@/components/trainers/CalculusOfficialSuite').then((m) => ({ default: m.CalculusExamSimulator })),
+);
+const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
+
 type Props = { questionId?: number; legacySource?: number };
+type CalcMode = 'recall' | 'cloze' | 'proof-builder' | 'cards' | 'exam' | 'cheat';
 type Scope = 'all' | 'repeat';
 type Size = '10' | '20' | 'all';
 type Round = { ids: number[]; index: number; score: number; missed: number[] };
+
+const MODE_OPTIONS = [
+  { value: 'recall', label: 'Самопроверка' },
+  { value: 'cloze', label: 'Пропуски' },
+  { value: 'proof-builder', label: 'Доказательства' },
+  { value: 'cards', label: 'Карточки' },
+  { value: 'exam', label: 'Экзамен' },
+  { value: 'cheat', label: 'Шпаргалка' },
+];
 
 const byId = new Map(questions.map(q => [q.id, q]));
 const fresh = (ids: number[]): Round => ({ ids, index: 0, score: 0, missed: [] });
@@ -27,8 +51,48 @@ function shuffled(ids: number[]) {
 }
 
 export default function CalculusOfficialTrainer(props: Props) {
-  // A new deep link always opens a concealed card, even after Back or a TOC selection.
-  return <RecallRound key={String(props.questionId) + ':' + String(props.legacySource)} {...props} />;
+  // A new deep link always opens a concealed card in self-check, even after Back or a TOC selection.
+  return <TrainerShell key={String(props.questionId) + ':' + String(props.legacySource)} {...props} />;
+}
+
+function TrainerShell({ questionId, legacySource }: Props) {
+  const [mode, setMode] = useState<CalcMode>('recall');
+
+  return (
+    <section aria-label="Тренажёры по математическому анализу" className="mx-auto w-full max-w-[1240px] space-y-4">
+      <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-3 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-4">
+        <div className="apple-scroll -mx-1 overflow-x-auto px-1 pb-0.5">
+          <div className="inline-flex">
+            <GlassTabs
+              aria-label="Режим тренажёра по математическому анализу"
+              size="md"
+              value={mode}
+              onValueChange={(v) => setMode(v as CalcMode)}
+              options={MODE_OPTIONS}
+            />
+          </div>
+        </div>
+      </div>
+
+      {mode === 'recall' && <RecallRound questionId={questionId} legacySource={legacySource} />}
+
+      {mode !== 'recall' && (
+        <Suspense
+          fallback={
+            <p role="status" className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-6 text-center text-sm text-[var(--ink-secondary)] shadow-[var(--sheet-shadow)]">
+              Загружаем тренажёр…
+            </p>
+          }
+        >
+          {mode === 'cloze' && <CalculusClozeTrainer />}
+          {mode === 'proof-builder' && <CalculusProofBuilderTrainer />}
+          {mode === 'cards' && <CalculusCardsTrainer />}
+          {mode === 'exam' && <CalculusExamSimulator />}
+          {mode === 'cheat' && <ExpressCheatSheet subject="calculus" />}
+        </Suspense>
+      )}
+    </section>
+  );
 }
 
 function RecallRound({ questionId, legacySource }: Props) {
@@ -40,7 +104,7 @@ function RecallRound({ questionId, legacySource }: Props) {
     questionId !== undefined && byId.has(questionId) ? fresh([questionId]) : null);
   const [revealedId, setRevealedId] = useState<number | null>(null);
   const gradeLock = useRef<number | null>(null);
-  const top = useRef<HTMLElement>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   const availableIds = useMemo(() => questions
     .filter(q => (legacySource === undefined || q.oldTickets[0] === legacySource)
@@ -80,7 +144,7 @@ function RecallRound({ questionId, legacySource }: Props) {
     scrollToStart();
   }
 
-  return <section ref={top} aria-label="Самопроверка по математическому анализу" className="mx-auto w-full max-w-[1240px] space-y-4">
+  return <div ref={top} className="space-y-4">
     <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="type-title text-base font-semibold text-[var(--ink-primary)]">Самопроверка · {questions.length} вопросов</h2>
@@ -132,5 +196,5 @@ function RecallRound({ questionId, legacySource }: Props) {
         </div>
       </motion.div>
     </div>}
-  </section>;
+  </div>;
 }

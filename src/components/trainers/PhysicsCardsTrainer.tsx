@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -25,7 +25,9 @@ import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak';
+const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
+
+type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak' | 'cheat';
 
 function shuffleIds(ids: number[]): number[] {
   const copy = [...ids];
@@ -206,6 +208,8 @@ export function PhysicsCardsTrainer() {
       'Симулятор реального экзамена: случайный билет, таймер, чек-лист пунктов и сверка с эталоном.',
     weak:
       'Очередь из билетов, отмеченных на повторение и ещё не изученных в выбранном разделе.',
+    cheat:
+      'Компактный список всех 58 билетов с формулами и режимом шторки для быстрого повторения перед аудиторией.',
   };
 
   return (
@@ -213,37 +217,43 @@ export function PhysicsCardsTrainer() {
       {/* Mode & Scope Header */}
       <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <GlassTabs
-            aria-label="Режим тренажёра по физике"
-            className="max-[380px]:[&>button]:px-[clamp(4px,calc((100vw-298px)/6),16px)]"
-            size="lg"
-            value={mode}
-            onValueChange={(v) => {
-              setMode(v as PhysicsTrainerMode);
-              resetSession();
-            }}
-            options={[
-              { value: 'formulas', label: 'Формулы' },
-              { value: 'exam', label: 'Экзамен' },
-              { value: 'weak', label: `Слабые (${weakTickets.length})` },
-            ]}
-          />
+          <div className="apple-scroll -mx-1 max-w-full overflow-x-auto px-1 pb-0.5">
+            <div className="inline-flex">
+              <GlassTabs
+                aria-label="Режим тренажёра по физике"
+                size="md"
+                value={mode}
+                onValueChange={(v) => {
+                  setMode(v as PhysicsTrainerMode);
+                  resetSession();
+                }}
+                options={[
+                  { value: 'formulas', label: 'Формулы' },
+                  { value: 'exam', label: 'Экзамен' },
+                  { value: 'weak', label: `Слабые (${weakTickets.length})` },
+                  { value: 'cheat', label: 'Шпаргалка' },
+                ]}
+              />
+            </div>
+          </div>
 
-          <GlassSelect
-            label="Раздел физики"
-            value={section}
-            onValueChange={(v) => {
-              if ((v ?? 'all') !== section) {
-                setExamStarted(false);
-                setExamTicketId(null);
-                setExamAnswerOpen(false);
-              }
-              setSection(v ?? 'all');
-              resetSession();
-            }}
-            options={sectionOptions}
-            className="w-full sm:w-[270px]"
-          />
+          {mode !== 'cheat' && (
+            <GlassSelect
+              label="Раздел физики"
+              value={section}
+              onValueChange={(v) => {
+                if ((v ?? 'all') !== section) {
+                  setExamStarted(false);
+                  setExamTicketId(null);
+                  setExamAnswerOpen(false);
+                }
+                setSection(v ?? 'all');
+                resetSession();
+              }}
+              options={sectionOptions}
+              className="w-full sm:w-[270px]"
+            />
+          )}
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
@@ -639,6 +649,21 @@ export function PhysicsCardsTrainer() {
             </div>
           )}
         </div>
+      )}
+
+      {mode === 'cheat' && (
+        <Suspense
+          fallback={
+            <p
+              role="status"
+              className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-6 text-center text-sm text-[var(--ink-secondary)] shadow-[var(--sheet-shadow)]"
+            >
+              Загружаем шпаргалку…
+            </p>
+          }
+        >
+          <ExpressCheatSheet subject="physics" />
+        </Suspense>
       )}
     </section>
   );

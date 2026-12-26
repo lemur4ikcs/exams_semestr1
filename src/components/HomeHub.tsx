@@ -12,6 +12,7 @@ import {
 import { GlassButton, GlassCard } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
+import { StudyScheduleCard } from '@/components/StudyScheduleCard';
 import {
   PHYSICS_DATA,
   SUBJECTS,
@@ -228,6 +229,9 @@ export function HomeHub() {
             </div>
           </div>
         </section>
+
+        {/* DAILY SCHEDULE & REMINDER */}
+        <StudyScheduleCard />
 
         {/* BOTTOM SECTION: Progress Tracking & "Требует повторения" */}
         <section
