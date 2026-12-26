@@ -684,7 +684,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
     document.documentElement.dataset.theme = resolvedTheme;
     // Update theme-color meta tags dynamically so phone status bar matches theme
-    const color = resolvedTheme === 'dark' ? '#0b0d13' : '#f3f5fa';
+    const color = resolvedTheme === 'dark' ? '#08090d' : '#f3f5fa';
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', color);
     });

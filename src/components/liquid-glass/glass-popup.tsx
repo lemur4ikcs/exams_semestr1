@@ -1073,7 +1073,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // Dense reading lists need to suppress the text behind the glass.
     cardCover = viewportList ? 0.94 : light ? CARD.tint : CARD.darkTint
     cardTint = viewportList
-      ? (light ? [0.94, 0.95, 0.97] : [0.055, 0.063, 0.09])
+      ? (light ? [0.94, 0.95, 0.97] : [10 / 255, 11 / 255, 16 / 255])
       : light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted

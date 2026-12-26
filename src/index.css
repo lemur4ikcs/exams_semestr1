@@ -47,10 +47,10 @@
 
 :root.dark {
   color-scheme: dark;
-  --surface-canvas: #0b0d13;
-  --surface-sheet: #141720;
-  --surface-subtle: #1c202c;
-  --surface-sidebar: rgba(17, 20, 29, 0.94);
+  --surface-canvas: #08090d;
+  --surface-sheet: #0e1016;
+  --surface-subtle: #14161f;
+  --surface-sidebar: rgba(12, 14, 20, 0.94);
   --border-hairline: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.24);
   --ink-primary: #f2f5fc;
@@ -69,7 +69,7 @@
   --danger: #ff453a;
   --danger-soft: rgba(255, 69, 58, 0.15);
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 44px rgba(0, 0, 0, 0.36);
-  --glass-tint: rgba(28, 33, 46, 0.68);
+  --glass-tint: rgba(20, 23, 32, 0.68);
 
   --text: var(--ink-primary);
   --text-primary: var(--ink-primary);
@@ -170,9 +170,9 @@ button,
 
 .dark .apple-ambient-bg {
   background:
-    radial-gradient(62% 48% at 12% 4%, rgba(10, 132, 255, 0.22) 0%, rgba(10, 132, 255, 0) 70%),
-    radial-gradient(52% 44% at 88% 8%, rgba(64, 156, 255, 0.16) 0%, rgba(64, 156, 255, 0) 68%),
-    radial-gradient(54% 44% at 50% 96%, rgba(0, 113, 227, 0.18) 0%, rgba(0, 113, 227, 0) 72%),
+    radial-gradient(62% 48% at 12% 4%, rgba(7, 92, 178, 0.22) 0%, rgba(7, 92, 178, 0) 70%),
+    radial-gradient(52% 44% at 88% 8%, rgba(45, 109, 178, 0.16) 0%, rgba(45, 109, 178, 0) 68%),
+    radial-gradient(54% 44% at 50% 96%, rgba(0, 79, 159, 0.18) 0%, rgba(0, 79, 159, 0) 72%),
     var(--surface-canvas);
 }
 
@@ -200,7 +200,7 @@ button,
 
 .dark .subject-card-backdrop {
   background:
-    radial-gradient(120% 120% at 0% 0%, rgba(64, 156, 255, 0.22) 0%, rgba(20, 42, 82, 0.36) 55%, rgba(20, 23, 32, 0.9) 100%);
+    radial-gradient(120% 120% at 0% 0%, rgba(45, 109, 178, 0.22) 0%, rgba(14, 29, 57, 0.36) 55%, rgba(14, 16, 22, 0.9) 100%);
 }
 
 /* Only proofs use the subdued backing. Notes retain their own styling. */
@@ -209,7 +209,7 @@ button,
 }
 
 .dark .subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
-  background: linear-gradient(135deg, #191c24, #101218);
+  background: linear-gradient(135deg, #121419, #0b0d11);
 }
 
 /* Instant tactile press response */
@@ -286,7 +286,7 @@ button,
 }
 
 .dark .mobile-toc-popover[data-glass-popup][data-glass-off] {
-  background: rgb(14 16 23 / 96%);
+  background: rgb(10 11 16 / 96%);
 }
 
 /* Fullscreen mobile GlassPopover TOC flex layout so TicketListPanel scrolls internally */
@@ -744,8 +744,8 @@ button,
     --glass-tint: #ffffff;
   }
   :root.dark {
-    --surface-sidebar: #141720;
-    --glass-tint: #1c202c;
+    --surface-sidebar: var(--surface-sheet);
+    --glass-tint: var(--surface-subtle);
   }
 }
 
