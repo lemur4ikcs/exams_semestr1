@@ -7,20 +7,21 @@ import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
 import { SvgLightbox } from '@/components/SvgLightbox';
 import { TicketListPanel } from '@/components/TicketListPanel';
-import { GeometryGapsView } from '@/components/readers/GeometryGapsView';
-import { GeometryReader } from '@/components/readers/GeometryReader';
-import { PhysicsLogView } from '@/components/readers/PhysicsLogView';
-import { PhysicsReader } from '@/components/readers/PhysicsReader';
-import { GeometryTrainer } from '@/components/trainers/GeometryTrainer';
-import { PhysicsCardsTrainer } from '@/components/trainers/PhysicsCardsTrainer';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { StudyProvider, useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
-// Only download the official source catalog when the student opens it.
+// Lazy-load readers and trainers per subject/mode so initial mobile load stays lean.
+const PhysicsReader = lazy(() => import('@/components/readers/PhysicsReader').then((m) => ({ default: m.PhysicsReader })));
+const PhysicsCardsTrainer = lazy(() => import('@/components/trainers/PhysicsCardsTrainer').then((m) => ({ default: m.PhysicsCardsTrainer })));
+const PhysicsLogView = lazy(() => import('@/components/readers/PhysicsLogView').then((m) => ({ default: m.PhysicsLogView })));
+const GeometryReader = lazy(() => import('@/components/readers/GeometryReader').then((m) => ({ default: m.GeometryReader })));
+const GeometryTrainer = lazy(() => import('@/components/trainers/GeometryTrainer').then((m) => ({ default: m.GeometryTrainer })));
+const GeometryGapsView = lazy(() => import('@/components/readers/GeometryGapsView').then((m) => ({ default: m.GeometryGapsView })));
 const CalculusExamReader = lazy(() => import('@/components/readers/CalculusExamReader'));
 const CalculusOfficialNotes = lazy(() => import('@/components/readers/CalculusOfficialNotes'));
 const CalculusOfficialTrainer = lazy(() => import('@/components/trainers/CalculusOfficialTrainer'));
+const ExpressCheatSheet = lazy(() => import('@/components/trainers/ExpressCheatSheet'));
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -51,15 +52,28 @@ const StudyMainContent = memo(function StudyMainContent({
   officialQuestion?: number;
   officialLegacySource?: number;
 }) {
+  if (mode === 'cheat') {
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Загружаем шпаргалку…</p>}>
+        <div className="mx-auto w-full max-w-[1240px]">
+          <ExpressCheatSheet subject={subject} />
+        </div>
+      </Suspense>
+    );
+  }
   if (subject === 'physics') {
-    if (mode === 'cards') return <PhysicsCardsTrainer />;
-    if (mode === 'log') return <PhysicsLogView />;
-    return <PhysicsReader />;
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Открываем физику…</p>}>
+        {mode === 'cards' ? <PhysicsCardsTrainer /> : mode === 'log' ? <PhysicsLogView /> : <PhysicsReader />}
+      </Suspense>
+    );
   }
   if (subject === 'analytic-geometry') {
-    if (mode === 'trainer') return <GeometryTrainer />;
-    if (mode === 'gaps') return <GeometryGapsView />;
-    return <GeometryReader />;
+    return (
+      <Suspense fallback={<p role="status" className="p-6">Открываем аналитическую геометрию…</p>}>
+        {mode === 'trainer' ? <GeometryTrainer /> : mode === 'gaps' ? <GeometryGapsView /> : <GeometryReader />}
+      </Suspense>
+    );
   }
   const recall = mode === 'trainers';
   const chooseLegacyQuestion = officialLegacySource !== undefined && officialQuestion === undefined;
@@ -182,8 +196,8 @@ function StudyShell() {
 
   // Keep the outer document locked to viewport height inside the study shell
   // so no stray inner element can ever grow html.scrollHeight or trigger a body scrollbar.
+  const isStudy = route.view !== 'hub';
   useEffect(() => {
-    const isStudy = route.view !== 'hub';
     document.documentElement.classList.toggle('in-study-shell', isStudy);
     if (isStudy) {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -191,7 +205,25 @@ function StudyShell() {
     return () => {
       document.documentElement.classList.remove('in-study-shell');
     };
-  }, [route.view]);
+  }, [isStudy]);
+
+  // Warm the lightweight Physics and Geometry reader chunks once the student is inside the study shell.
+  useEffect(() => {
+    if (!isStudy) return;
+    let idle: number | undefined;
+    const warm = () => {
+      void import('@/components/readers/PhysicsReader');
+      void import('@/components/readers/GeometryReader');
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm);
+      else warm();
+    }, 800);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+  }, [isStudy]);
 
   if (route.view === 'hub') {
     return (
@@ -215,7 +247,6 @@ function StudyShell() {
       <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:[--study-bar:calc(62.4px+1.25rem)]">
         {showSidebar && (
           <motion.aside
-            key={`toc-${subject}`}
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
@@ -240,7 +271,12 @@ function StudyShell() {
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="relative min-w-0"
           >
-            <StudyMainContent subject={subject} mode={route.mode} officialQuestion={route.officialQuestion} officialLegacySource={route.officialLegacySource} />
+            <StudyMainContent
+              subject={subject}
+              mode={route.mode}
+              officialQuestion={route.officialQuestion}
+              officialLegacySource={route.officialLegacySource}
+            />
           </motion.div>
         </main>
       </div>

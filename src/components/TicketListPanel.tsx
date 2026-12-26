@@ -227,7 +227,7 @@ export const TicketListPanel = memo(function TicketListPanel({
               const isActive = item.id === activeTicketId;
 
               return (
-                <div key={item.id}>
+                <div key={item.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_56px]">
                   {showSection && (
                     <div className="px-2.5 pb-1 pt-3 text-xs font-semibold text-[var(--ink-secondary)]">
                       {item.section}

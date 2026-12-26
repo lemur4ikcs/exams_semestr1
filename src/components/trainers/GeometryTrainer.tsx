@@ -10,15 +10,20 @@ import {
 } from '@hugeicons/core-free-icons';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { MathHtml } from '@/components/MathHtml';
+import { ProofBuilderSession } from '@/components/trainers/ProofBuilderSession';
 import {
   SessionProgressHeader,
   SessionSummaryCard,
 } from '@/components/trainers/TrainerSessionChrome';
+import {
+  buildGeometryFormulaCloze,
+  extractGeometryProofs,
+} from '@/lib/subjectTrainers';
 import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-type GeoTrainerSub = 'quiz' | 'cards';
+type GeoTrainerSub = 'quiz' | 'cloze' | 'proofs' | 'cards';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -42,12 +47,13 @@ export function GeometryTrainer() {
   const [quizMissed, setQuizMissed] = useState<number[]>([]);
   const [quizDone, setQuizDone] = useState(false);
 
-  // Active Recall Cards session state
+  // Active Recall Cards & Cloze session state
   const [cardFilter, setCardFilter] = useState<'all' | 'repeat'>('all');
   const [roundSize, setRoundSize] = useState<'10' | '20' | 'all'>('10');
   const [cardSession, setCardSession] = useState<number[] | null>(null);
   const [cardIdx, setCardIdx] = useState(0);
   const [cardRevealed, setCardRevealed] = useState(false);
+  const [revealedBlanks, setRevealedBlanks] = useState<Record<number, boolean>>({});
   const [cardScore, setCardScore] = useState(0);
   const [cardMissed, setCardMissed] = useState<number[]>([]);
   const [cardDone, setCardDone] = useState(false);
@@ -67,13 +73,35 @@ export function GeometryTrainer() {
       .map(({ idx }) => idx);
   }, [quizRange]);
 
+  const clozeCards = useMemo(
+    () =>
+      GEOMETRY_DATA.flashcards.filter(
+        (c) => buildGeometryFormulaCloze(c.back).blankCount > 0,
+      ),
+    [],
+  );
+
+  const allProofs = useMemo(
+    () => extractGeometryProofs(GEOMETRY_DATA.questions),
+    [],
+  );
+
+  const scopedProofs = useMemo(
+    () =>
+      cardFilter === 'repeat'
+        ? allProofs.filter((p) => geometryStatuses[p.ticketId] === 'repeat')
+        : allProofs,
+    [allProofs, cardFilter, geometryStatuses],
+  );
+
   const scopedCardIds = useMemo(() => {
+    const source = subMode === 'cloze' ? clozeCards : GEOMETRY_DATA.flashcards;
     const base =
       cardFilter === 'repeat'
-        ? GEOMETRY_DATA.flashcards.filter((c) => geometryStatuses[c.qId] === 'repeat')
-        : GEOMETRY_DATA.flashcards;
+        ? source.filter((c) => geometryStatuses[c.qId] === 'repeat')
+        : source;
     return base.map((c) => c.id);
-  }, [cardFilter, geometryStatuses]);
+  }, [subMode, clozeCards, cardFilter, geometryStatuses]);
 
   const startQuiz = (customIndices?: number[]) => {
     const pool = customIndices ?? shuffle(scopedQuizIndices);
@@ -105,6 +133,7 @@ export function GeometryTrainer() {
     setCardSession(pool.slice(0, limit));
     setCardIdx(0);
     setCardRevealed(false);
+    setRevealedBlanks({});
     setCardScore(0);
     setCardMissed([]);
     setCardDone(false);
@@ -114,6 +143,7 @@ export function GeometryTrainer() {
     setCardSession(null);
     setCardIdx(0);
     setCardRevealed(false);
+    setRevealedBlanks({});
     setCardScore(0);
     setCardMissed([]);
     setCardDone(false);
@@ -129,6 +159,14 @@ export function GeometryTrainer() {
     const id = cardSession[cardIdx];
     return GEOMETRY_DATA.flashcards.find((c) => c.id === id) ?? null;
   }, [cardSession, cardDone, cardIdx]);
+
+  const currentCloze = useMemo(
+    () =>
+      subMode === 'cloze' && currentCard
+        ? buildGeometryFormulaCloze(currentCard.back)
+        : { segments: [], blankCount: 0 },
+    [subMode, currentCard],
+  );
 
   const handleAnswerQuiz = (optIndex: number) => {
     if (selectedOpt !== null || currentQuiz === null || currentQuizIndex === null) return;
@@ -164,6 +202,7 @@ export function GeometryTrainer() {
       setGeometryStatus(currentCard.qId, 'repeat');
     }
     setCardRevealed(false);
+    setRevealedBlanks({});
     if (cardIdx + 1 >= cardSession.length) {
       setCardDone(true);
     } else {
@@ -176,17 +215,25 @@ export function GeometryTrainer() {
       {/* Mode selector */}
       <div className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <GlassTabs
-            aria-label="Режим тренажёра по аналитической геометрии"
-            className="max-[340px]:[&>button]:px-2"
-            size="md"
-            value={subMode}
-            onValueChange={(v) => setSubMode(v as GeoTrainerSub)}
-            options={[
-              { value: 'quiz', label: `Блиц-тест (${GEOMETRY_DATA.quiz.length})` },
-              { value: 'cards', label: `Самопроверка (${GEOMETRY_DATA.flashcards.length})` },
-            ]}
-          />
+          <div className="apple-scroll -mx-1 max-w-full overflow-x-auto px-1 pb-0.5">
+            <div className="inline-flex">
+              <GlassTabs
+                aria-label="Режим тренажёра по аналитической геометрии"
+                size="md"
+                value={subMode}
+                onValueChange={(v) => {
+                  setSubMode(v as GeoTrainerSub);
+                  resetCardsSetup();
+                }}
+                options={[
+                  { value: 'quiz', label: `Блиц-тест (${GEOMETRY_DATA.quiz.length})` },
+                  { value: 'cloze', label: `Пропуски (${clozeCards.length})` },
+                  { value: 'proofs', label: `Доказательства (${allProofs.length})` },
+                  { value: 'cards', label: `Карточки (${GEOMETRY_DATA.flashcards.length})` },
+                ]}
+              />
+            </div>
+          </div>
 
           {subMode === 'quiz' ? (
             <GlassTabs
@@ -202,7 +249,7 @@ export function GeometryTrainer() {
             />
           ) : (
             <GlassTabs
-              aria-label="Фильтр самопроверки"
+              aria-label="Фильтр вопросов"
               size="sm"
               value={cardFilter}
               onValueChange={(v) => {
@@ -220,9 +267,26 @@ export function GeometryTrainer() {
         <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
           {subMode === 'quiz'
             ? 'Вопросы с выбором ответа и разбором формул. Ошибки можно сразу перепройти в конце раунда.'
-            : 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'}
+            : subMode === 'cloze'
+              ? 'Ключевые формулы и утверждения скрыты. Нажмите на пропуск, чтобы проверить себя, и оцените ответ.'
+              : subMode === 'proofs'
+                ? 'Соберите доказательство теоремы из перемешанных шагов в правильном логическом порядке.'
+                : 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'}
         </p>
       </div>
+
+      {/* PROOFS BUILDER */}
+      {subMode === 'proofs' && (
+        <ProofBuilderSession
+          key={cardFilter}
+          items={scopedProofs}
+          label="Аналитическая геометрия · Собери доказательство"
+          title="Собери доказательство по ангему"
+          description="Расставьте перемешанные шаги доказательства в правильном порядке"
+          onMissed={(item) => setGeometryStatus(item.ticketId, 'repeat')}
+          onOpenTheory={(id) => navigateSubject('analytic-geometry', id, 'theory')}
+        />
+      )}
 
       {/* 1. BLITZ QUIZ */}
       {subMode === 'quiz' && (
@@ -355,18 +419,22 @@ export function GeometryTrainer() {
         </>
       )}
 
-      {/* 2. ACTIVE RECALL SESSION */}
-      {subMode === 'cards' && (
+      {/* 2. ACTIVE RECALL & CLOZE SESSIONS */}
+      {(subMode === 'cards' || subMode === 'cloze') && (
         <>
           {!cardSession ? (
             <div className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-5 shadow-[var(--sheet-shadow)] sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="type-title text-lg font-semibold text-[var(--ink-primary)]">
-                    Самопроверка по вопросам
+                    {subMode === 'cloze'
+                      ? 'Пропуски по формулам'
+                      : 'Самопроверка по карточкам'}
                   </h2>
                   <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    Доступно вопросов в выборке: {scopedCardIds.length}
+                    {subMode === 'cloze'
+                      ? `Доступно карточек с пропусками: ${scopedCardIds.length}`
+                      : `Доступно карточек в выборке: ${scopedCardIds.length}`}
                   </p>
                 </div>
 
@@ -399,7 +467,11 @@ export function GeometryTrainer() {
             </div>
           ) : cardDone ? (
             <SessionSummaryCard
-              title="Раунд самопроверки завершён"
+              title={
+                subMode === 'cloze'
+                  ? 'Раунд с пропусками завершён'
+                  : 'Раунд самопроверки завершён'
+              }
               correctCount={cardScore}
               totalCount={cardSession.length}
               missedCount={cardMissed.length}
@@ -416,13 +488,17 @@ export function GeometryTrainer() {
                   current={cardIdx}
                   total={cardSession.length}
                   correctCount={cardScore}
-                  label="Аналитическая геометрия · Самопроверка"
+                  label={
+                    subMode === 'cloze'
+                      ? 'Аналитическая геометрия · Пропуски'
+                      : 'Аналитическая геометрия · Карточки'
+                  }
                   onExit={resetCardsSetup}
                 />
 
                 <AnimatePresence mode="wait">
                   <motion.div
-                    key={currentCard.id}
+                    key={`${subMode}-${currentCard.id}-${cardIdx}`}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
@@ -439,17 +515,91 @@ export function GeometryTrainer() {
                       <MathHtml html={currentCard.front} />
                     </div>
 
-                    {cardRevealed && (
-                      <div className="mt-5 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 p-4">
-                        <div className="mb-1.5 text-xs font-semibold text-[var(--accent-ink)]">
-                          Ответ
+                    {subMode === 'cloze' ? (
+                      <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] p-3.5 sm:p-4">
+                        <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
+                          <span className="font-semibold text-[var(--ink-primary)]">
+                            Нажмите на пропуск, чтобы проверить формулу
+                          </span>
+                          {currentCloze.blankCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const openAll: Record<number, boolean> = {};
+                                for (let i = 0; i < currentCloze.blankCount; i++) {
+                                  openAll[i] = true;
+                                }
+                                setRevealedBlanks(openAll);
+                              }}
+                              className="font-semibold text-[var(--accent-ink)]"
+                            >
+                              Открыть все ({currentCloze.blankCount})
+                            </button>
+                          )}
                         </div>
-                        <MathHtml html={currentCard.back} />
+
+                        {currentCloze.blankCount > 0 ? (
+                          <div className="study-prose leading-[1.95]">
+                            {currentCloze.segments.map((seg, i) => {
+                              if (seg.type === 'html') {
+                                return (
+                                  <MathHtml
+                                    key={i}
+                                    html={seg.content}
+                                    className="inline [&>p]:inline"
+                                    zoomableDiagrams={false}
+                                  />
+                                );
+                              }
+                              const bIdx = seg.blankIdx ?? i;
+                              const isOpen = Boolean(revealedBlanks[bIdx]);
+                              return (
+                                <button
+                                  key={i}
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedBlanks((prev) => ({
+                                      ...prev,
+                                      [bIdx]: !prev[bIdx],
+                                    }))
+                                  }
+                                  className={cn(
+                                    'apple-press mx-1 my-1 inline-flex min-h-[38px] max-w-[calc(100%-0.5rem)] items-center rounded-xl border px-3 py-1 align-middle text-[0.95em] font-medium transition-colors',
+                                    isOpen
+                                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
+                                      : 'border-dashed border-[var(--accent)] bg-[var(--surface-subtle)] text-[var(--accent-ink)]',
+                                  )}
+                                >
+                                  {isOpen ? (
+                                    <MathHtml
+                                      html={seg.content}
+                                      className="inline [&>p]:inline"
+                                      zoomableDiagrams={false}
+                                    />
+                                  ) : (
+                                    <span>Формула {bIdx + 1} · показать</span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <MathHtml html={currentCard.back} />
+                        )}
                       </div>
+                    ) : (
+                      cardRevealed && (
+                        <div className="mt-5 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 p-4">
+                          <div className="mb-1.5 text-xs font-semibold text-[var(--accent-ink)]">
+                            Ответ
+                          </div>
+                          <MathHtml html={currentCard.back} />
+                        </div>
+                      )
                     )}
 
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
-                      {!cardRevealed ? (
+                      {subMode === 'cards' && !cardRevealed ? (
                         <GlassButton
                           size="lg"
                           material="tinted"

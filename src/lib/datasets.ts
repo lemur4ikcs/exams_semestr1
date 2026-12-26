@@ -34,6 +34,7 @@ export const SUBJECTS: readonly SubjectMeta[] = [
     modes: [
       { value: 'notes', label: 'Теория' },
       { value: 'cards', label: 'Тренажёр' },
+      { value: 'cheat', label: 'Шпаргалка' },
       { value: 'log', label: 'Дописано' },
     ],
   },
@@ -48,6 +49,7 @@ export const SUBJECTS: readonly SubjectMeta[] = [
     modes: [
       { value: 'theory', label: 'Теория' },
       { value: 'trainer', label: 'Тренажёр' },
+      { value: 'cheat', label: 'Шпаргалка' },
       { value: 'gaps', label: 'Дописано' },
     ],
   },
@@ -62,6 +64,7 @@ export const SUBJECTS: readonly SubjectMeta[] = [
     modes: [
       { value: 'theory', label: 'Теория' },
       { value: 'trainers', label: 'Тренажёр' },
+      { value: 'cheat', label: 'Шпаргалка' },
       { value: 'gaps', label: 'Дописано' },
     ],
   },

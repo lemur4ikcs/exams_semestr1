@@ -25,6 +25,27 @@ const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   icon: <HugeiconsIcon icon={subjectIcons[s.id]} />,
 }));
 
+type ModeSlot = 'theory' | 'trainer' | 'cheat' | 'gaps';
+const MODE_SLOTS = [
+  modeTab({ value: 'theory', label: 'Теория' }),
+  modeTab({ value: 'trainer', label: 'Тренажёр' }),
+  modeTab({ value: 'cheat', label: 'Шпаргалка' }),
+  modeTab({ value: 'gaps', label: 'Дописано' }),
+];
+
+function slotForMode(mode: string): ModeSlot {
+  if (mode === 'cards' || mode === 'trainer' || mode === 'trainers') return 'trainer';
+  if (mode === 'cheat') return 'cheat';
+  if (mode === 'log' || mode === 'gaps') return 'gaps';
+  return 'theory';
+}
+
+const MODE_BY_SUBJECT: Record<SubjectId, Record<ModeSlot, string>> = {
+  physics: { theory: 'notes', trainer: 'cards', cheat: 'cheat', gaps: 'log' },
+  'analytic-geometry': { theory: 'theory', trainer: 'trainer', cheat: 'cheat', gaps: 'gaps' },
+  calculus: { theory: 'theory', trainer: 'trainers', cheat: 'cheat', gaps: 'gaps' },
+};
+
 export const DesktopTopBar = memo(function DesktopTopBar() {
   const {
     route,
@@ -38,7 +59,8 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
 
   const subject = route.view === 'hub' ? null : route.view;
   const meta = subject ? SUBJECT_MAP[subject] : null;
-  const modeOptions = useMemo(() => meta?.modes.map(modeTab) ?? [], [meta]);
+  const activeSlot = slotForMode(route.mode);
+  const modeLabel = useMemo(() => `Режимы: ${meta?.title ?? ''}`, [meta?.title]);
 
   if (!subject || !meta) return null;
 
@@ -48,7 +70,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
         {/* Centered subjects, with room for search and settings */}
-        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+        <div className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 min-[1140px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {/* Column 1: Home and Sidebar toggle pinned to the left */}
           <div className="pointer-events-auto flex items-center gap-2 justify-self-start">
             <GlassButton
@@ -83,10 +105,10 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
           {/* Column 3: Modes immediately right of subjects + Search & Settings at far right */}
           <div className="flex w-full min-w-0 items-center justify-between gap-2 [&>*]:pointer-events-auto">
             <StudyTabBar
-              aria-label={`Режимы: ${meta.title}`}
-              value={route.mode}
-              onValueChange={setMode}
-              items={modeOptions}
+              aria-label={modeLabel}
+              value={activeSlot}
+              onValueChange={(next) => setMode(MODE_BY_SUBJECT[subject][next as ModeSlot])}
+              items={MODE_SLOTS}
             />
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
