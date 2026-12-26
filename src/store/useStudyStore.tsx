@@ -341,7 +341,7 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   }
   const parsedTicket = segs[1] ? Number(segs[1]) : fallbackActive[maybeSubject];
   const ticketId =
-    Number.isFinite(parsedTicket) && parsedTicket >= 1 && parsedTicket <= meta.total
+    Number.isInteger(parsedTicket) && parsedTicket >= 1 && parsedTicket <= meta.total
       ? parsedTicket
       : fallbackActive[maybeSubject];
   const params = new URLSearchParams(queryPart ?? '');

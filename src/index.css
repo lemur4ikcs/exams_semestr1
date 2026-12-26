@@ -187,6 +187,12 @@ button,
     radial-gradient(95% 115% at 12% 12%, #1e82ff 0%, #0d52bd 50%, #07285e 100%);
 }
 
+/* Match the blue glass behind white subject labels while WebGL loads
+   or is unavailable. The default 85% white fallback obscures them. */
+:root:not(.dark) .hub-subjects-backdrop [role="button"] > [data-glass-host]:not([data-glass-ready]) {
+  background-color: rgb(255 255 255 / 36%);
+}
+
 .subject-card-backdrop {
   background:
     radial-gradient(120% 120% at 0% 0%, rgba(0, 113, 227, 0.14) 0%, rgba(0, 113, 227, 0.03) 54%, rgba(255, 255, 255, 0.5) 100%);
@@ -298,7 +304,33 @@ button,
   word-wrap: break-word;
 }
 
+/* Scale the math root exactly once relative to its local prose. KaTeX
+   computes fractions, scripts, radicals and stretchy symbols in em. */
 .study-prose .katex {
+  /* Contain the absolutely positioned MathML inside its own equation. */
+  position: relative;
+  font-size: 1.5em;
+  max-width: 100%;
+}
+
+/* Long inline expressions need their own scroll range too. Keep display
+   math on its existing centered, horizontally scrollable line. */
+.study-prose .katex:not(.katex-display > .katex) {
+  display: inline-block;
+  vertical-align: middle;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  white-space: nowrap;
+  padding-block: 0.1em;
+}
+
+.study-prose,
+.study-prose .card-checklist > li,
+.study-prose .diagram-caption {
+  min-width: 0;
+}
+
+.study-prose .diagram-caption {
   max-width: 100%;
 }
 
@@ -495,7 +527,7 @@ button,
 
 .study-prose .diagram-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 0.85rem;
   margin: 1rem 0;
 }
@@ -504,9 +536,9 @@ button,
   margin: 0;
 }
 
-.study-prose .diagram-box svg,
-.study-prose .diagram-card svg,
-.study-prose figure svg {
+.study-prose .diagram-box svg:not(.katex svg),
+.study-prose .diagram-card svg:not(.katex svg),
+.study-prose figure svg:not(.katex svg) {
   max-width: 100%;
   height: auto;
   display: block;

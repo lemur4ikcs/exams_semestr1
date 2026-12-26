@@ -1033,7 +1033,7 @@ void main() {
 }
 `
 
-// Two programs come of it: the kit's own glass, and with FACE the one that also
+// The kit's own glass, the detached PANEL, and with FACE the one that also
 // draws a frosted face and a tab bar's lens. What is between the ifdefs is no part of the first:
 // even a branch it never takes would have the compiler round the rest differently.
 const FRAGMENT = `#version 300 es
@@ -1119,6 +1119,37 @@ uniform vec2 uNearPair[4];
 // How far the light of a press runs into the glass it reaches before it has faded (× its half height).
 uniform float uNearFade;
 out vec4 outColor;
+
+// Once detached, the popup is one framed card, with no neck, face,
+// neighbouring lenses, kit lighting or shadow. Specialize the *same*
+// fragment program so those paths are eliminated before rasterization.
+// Keep in sync with detachedCard below.
+#ifdef PANEL
+#define uNearCount 0.0
+#define uBlobShape vec2(0.0)
+#define uDropCount 0.0
+#define uDrop vec3(0.0)
+#define uFaceBend vec4(0.0)
+#define uFaceMade vec2(0.0,1.0)
+#define uFrameOn vec2(1.0)
+#define uTab vec4(0.0)
+#define uBezel vec4(0.0)
+#define uBezelShine 0.0
+#define uRadial vec2(0.0)
+#define uBand 0.0
+#define uMag 0.0
+#define uDisp 0.0
+#define uTextured 1.0
+#define uShadow 0.0
+#define uRim 0.0
+#define uInner 0.0
+#define uCaustic 0.0
+#define uTopBase 0.0
+#define uTopRefl 0.0
+#define uMirror vec4(0.0,0.0,1.0,0.0)
+#define uOutlineWidth 0.0
+#define uBorderWidth 0.0
+#endif
 
 // design units -> texture uv (textures are uploaded flipped: top row at v = 1)
 vec2 toUv(vec2 d) {
@@ -1539,6 +1570,37 @@ void main() {
   vec2 px = vec2(fc.x, uSize.y - fc.y);
   vec2 local = px / uUnit - uCenter;
   float dist = shape(local);
+#ifdef PANEL
+  // Compute derivatives before divergent flow. The prepass only needs
+  // frost. In the interior the displacement is zero and the frame has
+  // no coverage. Keep the same sample coordinates, LOD and glow.
+  float panelAA = max(fwidth(dist), 1e-4);
+  if (pre && dist >= frostReach) {
+    outColor = vec4(0.0);
+    return;
+  }
+  if (dist < -max(max(18.0 * uCssPx, uBevel * uEdgeBand), panelAA)) {
+    vec2 at = uCenter + local;
+    if (pre) {
+      outColor = vec4(frosted(at, uFrostBlur), 1.0);
+      return;
+    }
+    float deep = frostDeep(dist);
+    vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
+    if (deep < 1.0) frost = mix(frosted(at, uFrostBlur), frost, deep);
+    vec3 color = mix(backdrop(toUv(at), max(uBlurCenter + uBlurShift, 0.0)), frost, uFrostMix);
+    color = max(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, uSaturation), 0.0);
+    color = mix(color, uColor, uFrost);
+    vec2 gd = (local - uGlow.xy) / max(uGlow.z, 1.0);
+    float gain = uGlow.w * exp(-dot(gd, gd));
+    float luma = max(dot(color, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+    color *= pow(luma, 1.0 / (1.0 + gain)) / luma;
+    float white = uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0);
+    if (white > 0.0) color = mix(color, vec3(1.0), min(white, 1.0));
+    outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+    return;
+  }
+#endif
 #ifdef FACE
   bool faced = uFaceBend.x > 0.0;
   // Laid over the lens's own glass: that one is drawn too, and has the frost's own pass to itself.
@@ -1655,7 +1717,11 @@ void main() {
     ownLight = 1.0 - apartAll / nearTotal;
   }
 
+#ifdef PANEL
+  float aa = panelAA;
+#else
   float aa = max(fwidth(dist), 1e-4);
+#endif
 #ifdef FACE
   if (faced && !blends) aa = 0.8 * uDevicePx;
 #endif
@@ -2533,18 +2599,35 @@ function createEngine(): GlassEngine | null {
    * neither never compiles it. `prepare` starts on it ahead of its first frame, off the main thread
    * where the browser can; asked for its state before then, it would hold that thread up.
    */
-  let faced: { started: WebGLProgram; ready?: Drawing } | null | undefined
-  const prepare = () => {
-    if (faced !== undefined) return
-    faced = null
-    const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n'))
+  type PendingProgram = { started: WebGLProgram; ready?: Drawing }
+  let faced: PendingProgram | null | undefined
+  let card: PendingProgram | null | undefined
+  const startSurface = (defines: string) => {
+    const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n' + defines))
     const started = gl.createProgram()
-    if (!shader || !started) return
+    if (!shader || !started) return null
     gl.attachShader(started, vs)
     gl.attachShader(started, shader)
     gl.bindAttribLocation(started, attr, 'a')
     gl.linkProgram(started)
-    faced = { started }
+    return { started }
+  }
+  // Start linking before the tap. A failed specialization always uses FACE.
+  const prepareCard = () => {
+    if (card === undefined) card = startSurface('#define PANEL\n')
+  }
+  const cardOf = () => {
+    if (!card) return facedOf()
+    if (card.ready) return card.ready
+    if (gl.getProgramParameter(card.started, gl.LINK_STATUS)) return (card.ready = drawing = drawingOf(card.started))
+    console.warn('[liquid-glass] panel failed to compile', gl.getAttachedShaders(card.started)?.map(s => gl.getShaderInfoLog(s)))
+    card = null
+    return facedOf()
+  }
+  const prepare = () => {
+    if (faced !== undefined) return
+    faced = startSurface('')
+    if (touch.matches) prepareCard()
   }
   const facedOf = () => {
     prepare()
@@ -3671,7 +3754,10 @@ function createEngine(): GlassEngine | null {
     }
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, seen?.pic.tex || blank.back)
-    const wanted = face || r?.tab || m.frame ? facedOf() : plain
+    const detachedCard = touch.matches && m.frame?.body === 1 && m.strength === 0 && !face && !blob &&
+      !count && !m.droplet && !dropCount && !m.border && !m.outline && !band &&
+      r?.cachedBack && !r.tab && !bezel && !radial && !r.magnify && !r.dispersion && (r.blur ?? 0) > 0
+    const wanted = detachedCard ? cardOf() : face || r?.tab || m.frame ? facedOf() : plain
     if (drawing !== wanted) {
       drawing = wanted
       gl.useProgram(wanted.program)

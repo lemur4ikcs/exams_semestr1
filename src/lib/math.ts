@@ -56,7 +56,11 @@ export function setStudyMath(el: HTMLElement, html: string): void | (() => void)
     return;
   }
 
-  el.innerHTML = html;
+  // The HTML parser treats i<j in a sum as the beginning of a tag. Escape
+  // comparisons only inside TeX, before parsing the surrounding course HTML.
+  el.innerHTML = html.includes('<') && html.includes('$')
+    ? html.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, tex => tex.replace(/<(?=[a-zA-Z])/g, '&lt;'))
+    : html;
   // An entity can encode a delimiter, so retain the normal renderer for '&'.
   if (!/[$\\&]/.test(html)) return;
   if (typeof window.renderMathInElement === 'function') {

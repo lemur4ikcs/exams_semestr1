@@ -20,58 +20,12 @@ import {
   SessionProgressHeader,
   SessionSummaryCard,
 } from '@/components/trainers/TrainerSessionChrome';
+import { buildPhysicsFormulaCloze } from '@/lib/physicsFormulaCloze';
 import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
 type PhysicsTrainerMode = 'formulas' | 'exam' | 'weak';
-
-interface FormulaSegment {
-  type: 'html' | 'blank';
-  content: string;
-  blankIdx?: number;
-}
-
-/** Splits Physics ticket answer HTML into prose + up to 3 interactive masked formula blanks. */
-function buildPhysicsFormulaCloze(answerHtml: string): {
-  segments: FormulaSegment[];
-  blankCount: number;
-} {
-  const segments: FormulaSegment[] = [];
-  const mathRe = /(\$\$[\s\S]+?\$\$|\$[^$\n]{5,180}?\$)/g;
-  let last = 0;
-  let blankIdx = 0;
-  let m: RegExpExecArray | null;
-
-  while ((m = mathRe.exec(answerHtml)) !== null) {
-    const raw = m[1];
-    const isDisplay = raw.startsWith('$$');
-    const inner = isDisplay ? raw.slice(2, -2).trim() : raw.slice(1, -1).trim();
-    const isSubstantive =
-      blankIdx < 3 &&
-      (isDisplay ||
-        inner.includes('=') ||
-        inner.includes('\\frac') ||
-        inner.includes('\\int') ||
-        inner.includes('\\sum') ||
-        inner.includes('\\Delta') ||
-        inner.length >= 14);
-
-    if (isSubstantive) {
-      if (m.index > last) {
-        segments.push({ type: 'html', content: answerHtml.slice(last, m.index) });
-      }
-      segments.push({ type: 'blank', content: raw, blankIdx: blankIdx++ });
-      last = mathRe.lastIndex;
-    }
-  }
-
-  if (last < answerHtml.length) {
-    segments.push({ type: 'html', content: answerHtml.slice(last) });
-  }
-
-  return { segments, blankCount: blankIdx };
-}
 
 function shuffleIds(ids: number[]): number[] {
   const copy = [...ids];
@@ -261,6 +215,7 @@ export function PhysicsCardsTrainer() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <GlassTabs
             aria-label="Режим тренажёра по физике"
+            className="max-[380px]:[&>button]:px-[clamp(4px,calc((100vw-298px)/6),16px)]"
             size="lg"
             value={mode}
             onValueChange={(v) => {
@@ -278,6 +233,11 @@ export function PhysicsCardsTrainer() {
             label="Раздел физики"
             value={section}
             onValueChange={(v) => {
+              if ((v ?? 'all') !== section) {
+                setExamStarted(false);
+                setExamTicketId(null);
+                setExamAnswerOpen(false);
+              }
               setSection(v ?? 'all');
               resetSession();
             }}
@@ -450,7 +410,7 @@ export function PhysicsCardsTrainer() {
                                       }))
                                     }
                                     className={cn(
-                                      'apple-press mx-1 my-1 inline-flex min-h-[38px] max-w-full items-center rounded-xl border px-3 py-1 align-middle text-[0.95em] font-medium transition-colors',
+                                      'apple-press mx-1 my-1 inline-flex min-h-[38px] max-w-[calc(100%-0.5rem)] items-center rounded-xl border px-3 py-1 align-middle text-[0.95em] font-medium transition-colors',
                                       isOpen
                                         ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
                                         : 'border-dashed border-[var(--accent)] bg-[var(--surface-subtle)] text-[var(--accent-ink)]',
