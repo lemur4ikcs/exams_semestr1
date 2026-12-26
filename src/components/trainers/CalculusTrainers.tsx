@@ -26,7 +26,7 @@ import {
   SessionProgressHeader,
   SessionSummaryCard,
 } from '@/components/trainers/TrainerSessionChrome';
-import { CALCULUS_DATA } from '@/lib/datasets';
+import { CALCULUS_DATA } from '@/lib/calculusData';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 

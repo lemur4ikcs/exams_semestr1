@@ -151,7 +151,7 @@ export function HomeHub() {
               </span>
             </div>
 
-            <div className="grid gap-2.5 sm:gap-3.5 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 md:grid-cols-3">
               {SUBJECTS.map((subj) => {
                 const prog = subjectProgress[subj.id];
                 const trainerMode =
@@ -236,7 +236,7 @@ export function HomeHub() {
         {/* BOTTOM SECTION: Progress Tracking & "Требует повторения" */}
         <section
           aria-labelledby="progress-heading"
-          className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
+          className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
         >
           {/* Left: Overall & Per-Subject Progress Rings + Breakdown */}
           <div className="rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-4 shadow-[var(--sheet-shadow)] sm:p-6">
@@ -289,7 +289,7 @@ export function HomeHub() {
             </div>
 
             {/* Trainer stats strip */}
-            <div className="mt-5 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-4">
+            <div className="mt-5 grid grid-cols-3 gap-2 wrap-anywhere border-t border-[var(--border-hairline)] pt-4">
               <div className="rounded-xl bg-[var(--surface-subtle)]/65 px-2.5 py-2.5 sm:px-3">
                 <div className="tabular text-sm font-bold text-[var(--ink-primary)] sm:text-base">
                   {physicsFormulasDone.length} / {PHYSICS_DATA.tickets.length}

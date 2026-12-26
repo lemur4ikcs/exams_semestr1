@@ -1,4 +1,5 @@
 import path from 'node:path';
+import calculus from './src/data/calculus.json';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
@@ -33,7 +34,18 @@ function offlineAssets(): Plugin {
   };
 }
 
+// Progress sync needs every legacy ID even on the home screen. Derive the
+// small index from the same source, leaving the full text in the lazy reader.
+const idOnly = <T extends { id: string | number }>({ id }: T) => ({ id });
+const progressIndex = {
+  tickets: calculus.tickets.map(idOnly),
+  cardItems: calculus.cardItems.map(idOnly),
+  clozeItems: calculus.clozeItems.map(idOnly),
+  proofItems: calculus.proofItems.map(idOnly),
+};
+
 export default defineConfig({
+  define: { __CALCULUS_PROGRESS_INDEX__: JSON.stringify(progressIndex) },
   base: './',
   plugins: [react(), tailwindcss(), offlineAssets()],
   resolve: {

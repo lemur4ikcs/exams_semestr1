@@ -1,6 +1,13 @@
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
 
+// The mobile TOC scrolls native rows in front of the glass. Its entire
+// subtree is excluded from drawDom and drawAround, and contains no lenses.
+// A page scroll or a scroll of the anchor's ancestors still moves the backdrop.
+export function isForegroundScroll(event: Event) {
+  return event.target instanceof Element && !!event.target.closest('[data-glass-viewport-list][data-glass-skip]')
+}
+
 /** One frame of one glass shape. Lengths in CSS px; origin = the canvas's top-left. */
 /**
  * A frosted face, in place of the kit's own light, rim and shadow (GlassLens.face; its numbers and
@@ -150,7 +157,9 @@ export type GlassLens = {
   /** Textured lens: paints what lies beneath and bends it. */
   refraction?: ({
     /** A painter with only one argument has no front layer. */
-    paint: (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D) => void | boolean
+    paint: (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D, reuseFront: boolean) => void | boolean
+    /** Front pixels are unchanged since the previous paint, if the texture still fits. */
+    reuseFront?: boolean
     cachedBack?: never
   } | {
     paint?: never
@@ -1024,7 +1033,7 @@ void main() {
 }
 `
 
-// Two programs come of it: the kit's own glass, and with FACE the one that also
+// The kit's own glass, the detached PANEL, and with FACE the one that also
 // draws a frosted face and a tab bar's lens. What is between the ifdefs is no part of the first:
 // even a branch it never takes would have the compiler round the rest differently.
 const FRAGMENT = `#version 300 es
@@ -1110,6 +1119,37 @@ uniform vec2 uNearPair[4];
 // How far the light of a press runs into the glass it reaches before it has faded (× its half height).
 uniform float uNearFade;
 out vec4 outColor;
+
+// Once detached, the popup is one framed card, with no neck, face,
+// neighbouring lenses, kit lighting or shadow. Specialize the *same*
+// fragment program so those paths are eliminated before rasterization.
+// Keep in sync with detachedCard below.
+#ifdef PANEL
+#define uNearCount 0.0
+#define uBlobShape vec2(0.0)
+#define uDropCount 0.0
+#define uDrop vec3(0.0)
+#define uFaceBend vec4(0.0)
+#define uFaceMade vec2(0.0,1.0)
+#define uFrameOn vec2(1.0)
+#define uTab vec4(0.0)
+#define uBezel vec4(0.0)
+#define uBezelShine 0.0
+#define uRadial vec2(0.0)
+#define uBand 0.0
+#define uMag 0.0
+#define uDisp 0.0
+#define uTextured 1.0
+#define uShadow 0.0
+#define uRim 0.0
+#define uInner 0.0
+#define uCaustic 0.0
+#define uTopBase 0.0
+#define uTopRefl 0.0
+#define uMirror vec4(0.0,0.0,1.0,0.0)
+#define uOutlineWidth 0.0
+#define uBorderWidth 0.0
+#endif
 
 // design units -> texture uv (textures are uploaded flipped: top row at v = 1)
 vec2 toUv(vec2 d) {
@@ -1406,8 +1446,8 @@ float field(vec2 p) {
 // The reference darkens linear colour; on sRGB values the same factor is k^(1/2.2).
 float dim(float k) { return pow(clamp(k, 0.0, 1.0), 1.0 / 2.2); }
 vec3 dim(vec3 k) { return pow(clamp(k, 0.0, 1.0), vec3(1.0 / 2.2)); }
-float height(vec2 p, float bevel) {
-  float t = pow(clamp(-shape(p) / bevel, 0.0, 1.0), 1.0 / 1.4);
+float bevelHeight(float distanceToEdge, float bevel) {
+  float t = pow(clamp(-distanceToEdge / bevel, 0.0, 1.0), 1.0 / 1.4);
   return sqrt(1.0 - (1.0 - t) * (1.0 - t));
 }
 // Radial bend (the SVG card's): towards the centre, strongest at the rim, fading over the
@@ -1530,6 +1570,37 @@ void main() {
   vec2 px = vec2(fc.x, uSize.y - fc.y);
   vec2 local = px / uUnit - uCenter;
   float dist = shape(local);
+#ifdef PANEL
+  // Compute derivatives before divergent flow. The prepass only needs
+  // frost. In the interior the displacement is zero and the frame has
+  // no coverage. Keep the same sample coordinates, LOD and glow.
+  float panelAA = max(fwidth(dist), 1e-4);
+  if (pre && dist >= frostReach) {
+    outColor = vec4(0.0);
+    return;
+  }
+  if (dist < -max(max(18.0 * uCssPx, uBevel * uEdgeBand), panelAA)) {
+    vec2 at = uCenter + local;
+    if (pre) {
+      outColor = vec4(frosted(at, uFrostBlur), 1.0);
+      return;
+    }
+    float deep = frostDeep(dist);
+    vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
+    if (deep < 1.0) frost = mix(frosted(at, uFrostBlur), frost, deep);
+    vec3 color = mix(backdrop(toUv(at), max(uBlurCenter + uBlurShift, 0.0)), frost, uFrostMix);
+    color = max(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, uSaturation), 0.0);
+    color = mix(color, uColor, uFrost);
+    vec2 gd = (local - uGlow.xy) / max(uGlow.z, 1.0);
+    float gain = uGlow.w * exp(-dot(gd, gd));
+    float luma = max(dot(color, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+    color *= pow(luma, 1.0 / (1.0 + gain)) / luma;
+    float white = uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0);
+    if (white > 0.0) color = mix(color, vec3(1.0), min(white, 1.0));
+    outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+    return;
+  }
+#endif
 #ifdef FACE
   bool faced = uFaceBend.x > 0.0;
   // Laid over the lens's own glass: that one is drawn too, and has the frost's own pass to itself.
@@ -1646,15 +1717,30 @@ void main() {
     ownLight = 1.0 - apartAll / nearTotal;
   }
 
+#ifdef PANEL
+  float aa = panelAA;
+#else
+  float aa = max(fwidth(dist), 1e-4);
+#endif
+#ifdef FACE
+  if (faced && !blends) aa = 0.8 * uDevicePx;
+#endif
+  float mask = 1.0 - smoothstep(-aa, aa, dist);
   // Drop shadow: tight + ambient, kept near the glass, faded before the canvas edge.
   float vFade = smoothstep(-0.1, 0.9, ny) * 0.92 + 0.08;
   // (uShadowFlush: the shadow is whole from the edge on, with no lighter band between it and the glass.)
   float outside = mix(smoothstep(-4.0 * scale, 14.0 * scale, dist), 1.0, uShadowFlush);
-  float near = 1.0 - smoothstep(-6.0 * scale, shadowSoft, caster(local - vec2(0.0, shadowOffset)));
-  float far = 1.0 - smoothstep(-10.0 * scale, shadowSoft * 1.5, caster(local - vec2(0.0, shadowOffset * 1.6)));
+  // Single lenses fully cover the outside colour in their interior.
+  // Joined lenses can still cross-fade there (cover below).
+  bool outsideVisible = !pre && (mask < 1.0 || uNearCount > 0.0);
   // (uRoom: what the canvas keeps at its sides and top for the glass alone. The shadow ends before it.)
   float border = min(min(px.x - uRoom.x, px.y - uRoom.y), min(uSize.x - px.x - uRoom.x, uSize.y - px.y));
-  float sh = clamp((near + far) * shadowAmount * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
+  float sh = 0.0;
+  if (outsideVisible && shadowAmount > 0.0 && outside > 0.0) {
+    float near = 1.0 - smoothstep(-6.0 * scale, shadowSoft, caster(local - vec2(0.0, shadowOffset)));
+    float far = 1.0 - smoothstep(-10.0 * scale, shadowSoft * 1.5, caster(local - vec2(0.0, shadowOffset * 1.6)));
+    sh = clamp((near + far) * shadowAmount * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
+  }
   // One glass over the other, the upper one's shadow falls across the line between the two, onto
   // the lower one's side, and the shared place (ny) there says "above my middle: no shadow": the
   // shadow would stop at the line. So stacked glasses each cast their own shadow whole, on both
@@ -1683,7 +1769,7 @@ void main() {
   }
   vec4 outsideCol = vec4(0.0, 0.0, 0.0, 1.0 - dim(1.0 - sh));
 #ifdef FACE
-  if (faced) {
+  if (faced && outsideVisible) {
     float shade = uFaceCast.z * (1.0 - faceEdge(caster(local - vec2(0.0, uFaceCast.x * uCssPx)) / (uFaceCast.y * uCssPx)));
     float d = dist / uCssPx;
     if (d < 2.5) {
@@ -1724,11 +1810,6 @@ void main() {
 
   // Outside the glass the shadow (and the halo) is the whole pixel: about half of every canvas
   // stops here, before the bevel, the bend and the light are worked out.
-  float aa = max(fwidth(dist), 1e-4);
-#ifdef FACE
-  if (faced && !blends) aa = 0.8 * uDevicePx;
-#endif
-  float mask = 1.0 - smoothstep(-aa, aa, dist);
   // Past the line, the neighbour's own canvas draws the body: here only this glass's share of the
   // shadow the two cast together. Along the line the two canvases cross-fade over a few px: the
   // one beneath draws its glass a little past the line, and the one above fades in over it, so
@@ -1814,12 +1895,15 @@ void main() {
 
   // Surface normal from the bevel height field.
   float e = 1.25 * scale;
-  float h = height(local, bevel);
-  vec2 grad = vec2(height(local + vec2(e, 0.0), bevel) - h, height(local + vec2(0.0, e), bevel) - h) / e;
+  // Height and direction use the same three samples of the distance field.
+  float dx = shape(local + vec2(e, 0.0));
+  float dy = shape(local + vec2(0.0, e));
+  float h = bevelHeight(dist, bevel);
+  vec2 grad = vec2(bevelHeight(dx, bevel) - h, bevelHeight(dy, bevel) - h) / e;
   vec3 normal = normalize(vec3(-grad * 42.0 * scale, 1.0));
   float depth = clamp(1.0 - h, 0.0, 1.0);
   float edge = 1.0 - smoothstep(0.0, bevel * edgeBand, -dist);
-  vec2 dir = normalize(vec2(shape(local + vec2(e, 0.0)) - dist, shape(local + vec2(0.0, e)) - dist) + 1e-6);
+  vec2 dir = normalize(vec2(dx - dist, dy - dist) + 1e-6);
 
   vec3 glass;
 #ifdef FACE
@@ -2021,49 +2105,55 @@ void main() {
   // from the page's surface by more than a neighbour's colour can reach in through those soft
   // patches (uUnder: from where, and where in full): on a plain page it is the surface itself.
   float into = clamp(-dist / mirrorShape.x, 0.0, 1.0);
-  float look = mirrorShape.y * (1.0 - into);
-  vec2 rimAt = uCenter + local - dir * dist;
-  vec2 across = vec2(-dir.y, dir.x) * mirrorShape.z * 0.7;
-  bool mirrors = uMirror.x + uMirror.y > 0.0 && into < 1.0;
-  float inside = min(uHalf.x, uHalf.y);
-  vec3 seen = vec3(0.0);
-  vec3 under = mirrors ? vec3(0.0) : uSurface;
-  for (int i = 0; i < 3; i++) {
-    float ahead = look * (0.4 + 0.3 * float(i));
-    vec2 at = rimAt + dir * ahead;
-    seen += (around(at, mirrorShape.z) * 0.4 + around(at + across, mirrorShape.z) * 0.3 + around(at - across, mirrorShape.z) * 0.3) * uSeen[i];
-    if (mirrors) {
-      vec2 below = rimAt - dir * min(ahead, inside);
-      under += (around(below, mirrorShape.z) * 0.4 + around(below + across, mirrorShape.z) * 0.3 + around(below - across, mirrorShape.z) * 0.3) * uSeen[i];
-    }
-  }
-  vec3 lies = abs(under - uSurface);
-  under = mix(uSurface, under, smoothstep(uUnder.x, uUnder.y, max(max(lies.r, lies.g), lies.b)));
-  // The light is white where it lands; the far side and the bottom are lit by what bounces back
-  // from the surroundings, and take their colour (white from anything dark or grey).
-  float seenMax = max(max(seen.r, seen.g), seen.b);
-  vec3 bounce = mix(vec3(1.0), seen / max(seenMax, 1e-3), smoothstep(0.08, 0.5, seenMax) * uBounce.y);
-  vec3 rimCol = mix(vec3(1.0), bounce, down * 0.6);
-  rimCol = mix(rimCol, bounce * uBounce.x, back * 0.85);
-  glass += rimCol * (rimLine * rimDir * uRim + fresnel * front * uFresnel * step(0.001, uRim)) * lit;
-
-  // Reflection: the rim mirrors what differs from what the glass lies on (the page's surface, or
-  // the picture under it). A neighbour of another colour shows on the rim that faces it; a darker
-  // one dims it a little. What lies under the glass itself shows through it and is mirrored
-  // nowhere: the tint covers the glass to its edge.
-  // (uMirror: on the line, in the band inside it, that band's depth, the dimming. uSeen.w: the gain.)
-  // much: how far what is seen differs from what is under; hue: that difference at full strength.
-  vec3 differs = (seen - under) * uSeen.w;
-  float much = max(max(abs(differs.r), abs(differs.g)), abs(differs.b));
-  vec3 hue = differs / max(much, 1e-4);
-  much = min(much, 1.0);
-  // On the rim it is the rim light's own line, no thicker; the band begins inside that line.
   float band = pow(1.0 - into, uFall) * uMirror.y * smoothstep(0.0, rimW * 1.8, -dist);
-  float mirror = min(lit * max(rimLine * uMirror.x, band), 1.0) * much * mirrorShare;
-  // What it lacks of the colour under the glass is taken out of the glass; then the glass is
-  // lifted towards the neighbour's colour: dark glass mirrors it on any page.
-  glass *= 1.0 - max(-hue, 0.0) * mirror * uMirror.w;
-  glass += max(clamp(under + hue, 0.0, 1.0) - glass, 0.0) * mirror;
+  float mirrorGain = min(lit * max(rimLine * uMirror.x, band), 1.0);
+  float rimGain = rimLine * rimDir * uRim + fresnel * front * uFresnel * step(0.001, uRim);
+  // The surroundings affect only these two terms. Avoid 9–18 texture
+  // reads per fragment where neither contributes, including flat panels.
+  if (lit != 0.0 && (rimGain != 0.0 || mirrorGain != 0.0)) {
+    float look = mirrorShape.y * (1.0 - into);
+    vec2 rimAt = uCenter + local - dir * dist;
+    vec2 across = vec2(-dir.y, dir.x) * mirrorShape.z * 0.7;
+    bool mirrors = uMirror.x + uMirror.y > 0.0 && into < 1.0;
+    float inside = min(uHalf.x, uHalf.y);
+    vec3 seen = vec3(0.0);
+    vec3 under = mirrors ? vec3(0.0) : uSurface;
+    for (int i = 0; i < 3; i++) {
+      float ahead = look * (0.4 + 0.3 * float(i));
+      vec2 at = rimAt + dir * ahead;
+      seen += (around(at, mirrorShape.z) * 0.4 + around(at + across, mirrorShape.z) * 0.3 + around(at - across, mirrorShape.z) * 0.3) * uSeen[i];
+      if (mirrors) {
+        vec2 below = rimAt - dir * min(ahead, inside);
+        under += (around(below, mirrorShape.z) * 0.4 + around(below + across, mirrorShape.z) * 0.3 + around(below - across, mirrorShape.z) * 0.3) * uSeen[i];
+      }
+    }
+    vec3 lies = abs(under - uSurface);
+    under = mix(uSurface, under, smoothstep(uUnder.x, uUnder.y, max(max(lies.r, lies.g), lies.b)));
+    // The light is white where it lands; the far side and the bottom are lit by what bounces back
+    // from the surroundings, and take their colour (white from anything dark or grey).
+    float seenMax = max(max(seen.r, seen.g), seen.b);
+    vec3 bounce = mix(vec3(1.0), seen / max(seenMax, 1e-3), smoothstep(0.08, 0.5, seenMax) * uBounce.y);
+    vec3 rimCol = mix(vec3(1.0), bounce, down * 0.6);
+    rimCol = mix(rimCol, bounce * uBounce.x, back * 0.85);
+    glass += rimCol * rimGain * lit;
+
+    // Reflection: the rim mirrors what differs from what the glass lies on (the page's surface, or
+    // the picture under it). A neighbour of another colour shows on the rim that faces it; a darker
+    // one dims it a little. What lies under the glass itself shows through it and is mirrored
+    // nowhere: the tint covers the glass to its edge.
+    // (uMirror: on the line, in the band inside it, that band's depth, the dimming. uSeen.w: the gain.)
+    // much: how far what is seen differs from what is under; hue: that difference at full strength.
+    vec3 differs = (seen - under) * uSeen.w;
+    float much = max(max(abs(differs.r), abs(differs.g)), abs(differs.b));
+    vec3 hue = differs / max(much, 1e-4);
+    much = min(much, 1.0);
+    // On the rim it is the rim light's own line, no thicker; the band begins inside that line.
+    float mirror = mirrorGain * much * mirrorShare;
+    // What it lacks of the colour under the glass is taken out of the glass; then the glass is
+    // lifted towards the neighbour's colour: dark glass mirrors it on any page.
+    glass *= 1.0 - max(-hue, 0.0) * mirror * uMirror.w;
+    glass += max(clamp(under + hue, 0.0, 1.0) - glass, 0.0) * mirror;
+  }
 
   // Glow: light let in at one point, fading smoothly with distance. It brightens whatever glass
   // is near, evenly from the middle to the rim, a melted blob included (the halo is above),
@@ -2509,18 +2599,35 @@ function createEngine(): GlassEngine | null {
    * neither never compiles it. `prepare` starts on it ahead of its first frame, off the main thread
    * where the browser can; asked for its state before then, it would hold that thread up.
    */
-  let faced: { started: WebGLProgram; ready?: Drawing } | null | undefined
-  const prepare = () => {
-    if (faced !== undefined) return
-    faced = null
-    const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n'))
+  type PendingProgram = { started: WebGLProgram; ready?: Drawing }
+  let faced: PendingProgram | null | undefined
+  let card: PendingProgram | null | undefined
+  const startSurface = (defines: string) => {
+    const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n' + defines))
     const started = gl.createProgram()
-    if (!shader || !started) return
+    if (!shader || !started) return null
     gl.attachShader(started, vs)
     gl.attachShader(started, shader)
     gl.bindAttribLocation(started, attr, 'a')
     gl.linkProgram(started)
-    faced = { started }
+    return { started }
+  }
+  // Start linking before the tap. A failed specialization always uses FACE.
+  const prepareCard = () => {
+    if (card === undefined) card = startSurface('#define PANEL\n')
+  }
+  const cardOf = () => {
+    if (!card) return facedOf()
+    if (card.ready) return card.ready
+    if (gl.getProgramParameter(card.started, gl.LINK_STATUS)) return (card.ready = drawing = drawingOf(card.started))
+    console.warn('[liquid-glass] panel failed to compile', gl.getAttachedShaders(card.started)?.map(s => gl.getShaderInfoLog(s)))
+    card = null
+    return facedOf()
+  }
+  const prepare = () => {
+    if (faced !== undefined) return
+    faced = startSurface('')
+    if (touch.matches) prepareCard()
   }
   const facedOf = () => {
     prepare()
@@ -3246,6 +3353,7 @@ function createEngine(): GlassEngine | null {
     let p: Painted | undefined
     /** The layers painted on this frame, to upload. */
     let layers: Layers | undefined
+    let reuseFront = false
     // A painter that takes only `back` has no front layer: none is cleared or uploaded.
     const fronted = !!r?.paint && r.paint.length > 1
     const skip = backSkipOf(m, dpr)
@@ -3266,7 +3374,10 @@ function createEngine(): GlassEngine | null {
         // and fitted to its canvas, so that it covers the glass's canvas exactly as before.
         const bw = skip ? Math.max(2, Math.ceil(devW / 2 ** skip)) : devW
         const bh = skip ? Math.max(2, Math.ceil(devH / 2 ** skip)) : devH
-        const l = layersFor(bw, bh, fronted ? devW : 0, fronted ? devH : 0)
+        reuseFront = fronted && r.paint !== undefined && !!r.reuseFront && sized &&
+          !!p.front.tex && p.front.w === devW && p.front.h === devH
+        const stageFront = fronted && !reuseFront
+        const l = layersFor(bw, bh, stageFront ? devW : 0, stageFront ? devH : 0)
         const backCtx = l.back.ctx!
         // A cache-aware painter may retain the existing texture. Don't even clear the
         // reusable staging canvas for a frame whose pixels will never be uploaded.
@@ -3285,12 +3396,12 @@ function createEngine(): GlassEngine | null {
           backCtx.setTransform(1, 0, 0, 1, 0, 0)
           backCtx.clearRect(0, 0, bw, bh)
           backCtx.setTransform(sx, 0, 0, sy, 0, 0)
-          if (fronted && l.front) {
+          if (stageFront && l.front) {
             l.front.ctx!.setTransform(1, 0, 0, 1, 0, 0)
             l.front.ctx!.clearRect(0, 0, devW, devH)
             l.front.ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
           }
-          fresh = r.paint(backCtx, (l.front ?? front).ctx!) === false && sized && held
+          fresh = r.paint(backCtx, (l.front ?? front).ctx!, reuseFront) === false && sized && held
         }
         if (!fresh) {
           layers = l
@@ -3624,7 +3735,7 @@ function createEngine(): GlassEngine | null {
     if (p && layers) p.held = upload(p.back, layers.back.canvas, true, part)
     else gl.bindTexture(gl.TEXTURE_2D, p?.back.tex ?? blank.back)
     gl.activeTexture(gl.TEXTURE1)
-    if (p && layers?.front && fronted) upload(p.front, layers.front.canvas, false)
+    if (p && layers?.front && fronted && !reuseFront) upload(p.front, layers.front.canvas, false)
     else gl.bindTexture(gl.TEXTURE_2D, (fronted && p?.front.tex) || blank.front)
     // A new picture of the surroundings that shows what the last one did takes its place; one
     // that shows something new is mixed into what the glass reads, a little more on every frame.
@@ -3643,7 +3754,10 @@ function createEngine(): GlassEngine | null {
     }
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, seen?.pic.tex || blank.back)
-    const wanted = face || r?.tab || m.frame ? facedOf() : plain
+    const detachedCard = touch.matches && m.frame?.body === 1 && m.strength === 0 && !face && !blob &&
+      !count && !m.droplet && !dropCount && !m.border && !m.outline && !band &&
+      r?.cachedBack && !r.tab && !bezel && !radial && !r.magnify && !r.dispersion && (r.blur ?? 0) > 0
+    const wanted = detachedCard ? cardOf() : face || r?.tab || m.frame ? facedOf() : plain
     if (drawing !== wanted) {
       drawing = wanted
       gl.useProgram(wanted.program)
@@ -3899,7 +4013,7 @@ function createEngine(): GlassEngine | null {
     'scroll',
     (e) => {
       const box = e.target instanceof Element ? e.target : null
-      if (!box || !mirrored.size) return
+      if (!box || !mirrored.size || isForegroundScroll(e)) return
       if (!scrolling.boxes.has(box)) {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined

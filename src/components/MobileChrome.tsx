@@ -3,11 +3,7 @@ import { createPopoverController } from '@ui-sdk/react/popover';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
-  BookOpen01Icon,
   Cancel01Icon,
-  CheckListIcon,
-  File02Icon,
-  FlashIcon,
   Home01Icon,
   Menu01Icon,
   Search01Icon,
@@ -21,7 +17,7 @@ import {
   GlassPopoverTrigger,
 } from '@/components/liquid-glass/glass-popover';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
-import { GlassTabBar, type GlassTabBarItem } from '@/components/liquid-glass/glass-tab-bar';
+import { StudyTabBar, modeTab } from './StudyTabBar';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { TicketListPanel } from '@/components/TicketListPanel';
@@ -47,23 +43,6 @@ const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   value: s.id,
   label: s.shortTitle,
 }));
-
-function getModeIcon(mode: string) {
-  switch (mode) {
-    case 'notes':
-    case 'theory':
-      return <HugeiconsIcon icon={BookOpen01Icon} />;
-    case 'cards':
-    case 'trainer':
-    case 'trainers':
-      return <HugeiconsIcon icon={FlashIcon} />;
-    case 'log':
-    case 'gaps':
-      return <HugeiconsIcon icon={File02Icon} />;
-    default:
-      return <HugeiconsIcon icon={CheckListIcon} />;
-  }
-}
 
 export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
   const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudyNavigation();
@@ -99,17 +78,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
     tocController.close();
     requestAnimationFrame(() => startTransition(() => selectTicket(id)));
   }, [tocController, selectTicket]);
-  const tabItems: GlassTabBarItem<string>[] = useMemo(
-    () =>
-      meta
-        ? meta.modes.map((m) => ({
-            value: m.value,
-            label: m.label,
-            icon: getModeIcon(m.value),
-          }))
-        : [],
-    [meta],
-  );
+  const tabItems = useMemo(() => meta?.modes.map(modeTab) ?? [], [meta]);
 
   if (!subject || !meta) return null;
 
@@ -270,13 +239,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-safe lg:hidden"
       >
         <div className="pointer-events-auto">
-          <GlassTabBar
+          <StudyTabBar
             aria-label={`Разделы: ${meta.title}`}
             items={tabItems}
             value={route.mode}
             onValueChange={setMode}
-            className="mobile-tabbar-sized"
-            style={{ width: tabItems.length * 72 + 16 }}
           />
         </div>
       </motion.div>

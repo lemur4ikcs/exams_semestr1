@@ -178,6 +178,7 @@ export function GeometryTrainer() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <GlassTabs
             aria-label="Режим тренажёра по аналитической геометрии"
+            className="max-[340px]:[&>button]:px-2"
             size="md"
             value={subMode}
             onValueChange={(v) => setSubMode(v as GeoTrainerSub)}
@@ -190,6 +191,7 @@ export function GeometryTrainer() {
           {subMode === 'quiz' ? (
             <GlassTabs
               aria-label="Диапазон вопросов теста"
+              className="max-[380px]:[&>button]:px-[clamp(4px,calc((100vw-276px)/10),12px)]"
               size="sm"
               value={quizRange}
               onValueChange={(v) => {

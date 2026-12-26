@@ -1,10 +1,7 @@
-import { applyCalculusLectureCorrections } from '@/lib/calculusLectureCorrections';
 import officialQuestions from '@/data/calculus-exam-questions.json';
-import calculusRaw from '@/data/calculus.json';
 import geometryRaw from '@/data/geometry.json';
 import physicsRaw from '@/data/physics.json';
 import type {
-  CalculusDataset,
   GeometryDataset,
   PhysicsDataset,
   SubjectId,
@@ -13,7 +10,6 @@ import type {
 export const PHYSICS_DATA = physicsRaw as PhysicsDataset;
 export const GEOMETRY_DATA = geometryRaw as GeometryDataset;
 export const CALCULUS_OFFICIAL_COUNT = officialQuestions.length;
-export const CALCULUS_DATA = applyCalculusLectureCorrections(calculusRaw as CalculusDataset);
 
 export interface SubjectMeta {
   id: SubjectId;
