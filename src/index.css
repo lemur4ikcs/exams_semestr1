@@ -220,11 +220,15 @@ button,
   }
 }
 
-.mobile-tabbar-sized [data-glass-host] {
+@media (width >= 1024px) {
+  .study-tabbar { --phone-tabbar-extra: 10.4px; }
+}
+
+.study-tabbar [data-glass-host] {
   height: calc(52px + var(--phone-tabbar-extra, 0px));
 }
 
-.mobile-tabbar-sized [role="tab"] > span:first-child {
+.study-tabbar [role="tab"] > span:first-child {
   width: 22px;
   height: 22px;
 }
@@ -299,7 +303,7 @@ button,
   line-height: 1.68;
   color: var(--ink-primary);
   max-width: 100%;
-  overflow-x: hidden;
+  overflow: hidden;
   overflow-wrap: break-word;
   word-wrap: break-word;
 }
@@ -321,7 +325,10 @@ button,
   overflow-x: auto;
   overscroll-behavior-x: contain;
   white-space: nowrap;
-  padding-block: 0.1em;
+  /* Allow for ink overhangs of accents and italic glyphs. */
+  overflow-y: hidden;
+  padding: 0.2em 0.12em;
+  margin-block: -0.1em;
 }
 
 .study-prose,
@@ -607,8 +614,16 @@ button,
 /* Phone proofs: avoid stacking the sheet gutter, blue frame, tile padding,
    card padding and a number column on every line of a long derivation. */
 @media (width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse) {
+  main:has(> div > article) { padding-inline: 0.1875rem; }
+  main article { padding-inline: 0.5rem; }
+  main article .study-prose :is(.added-block, .proof-body, .proof-head),
+  main article .supplemented-block,
+  main article details {
+    padding-inline: 0.5rem;
+  }
+
   .calc-proof-frame {
-    margin-inline: -0.625rem;
+    margin-inline: -0.375rem;
     padding-inline: 0.1875rem;
   }
 

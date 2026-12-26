@@ -2,21 +2,27 @@ import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
+  Atom01Icon,
+  Compass01Icon,
+  FunctionIcon,
   Cancel01Icon,
   Home01Icon,
   Search01Icon,
   SidebarLeft01Icon,
 } from '@hugeicons/core-free-icons';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassButton } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
+import { StudyTabBar, modeTab } from './StudyTabBar';
 
+const subjectIcons = { physics: Atom01Icon, 'analytic-geometry': Compass01Icon, calculus: FunctionIcon };
 const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   value: s.id,
   label: s.shortTitle,
+  icon: <HugeiconsIcon icon={subjectIcons[s.id]} />,
 }));
 
 export const DesktopTopBar = memo(function DesktopTopBar() {
@@ -32,10 +38,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
 
   const subject = route.view === 'hub' ? null : route.view;
   const meta = subject ? SUBJECT_MAP[subject] : null;
-  const modeOptions = useMemo(
-    () => (meta ? meta.modes.map((m) => ({ value: m.value, label: m.label })) : []),
-    [meta],
-  );
+  const modeOptions = useMemo(() => meta?.modes.map(modeTab) ?? [], [meta]);
 
   if (!subject || !meta) return null;
 
@@ -44,7 +47,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
   return (
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
-        {/* Uniform 48px control row with centered subjects and >=8px (gap-2) separation */}
+        {/* Centered subjects, with room for search and settings */}
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           {/* Column 1: Home and Sidebar toggle pinned to the left */}
           <div className="pointer-events-auto flex items-center gap-2 justify-self-start">
@@ -69,23 +72,21 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
 
           {/* Column 2: Subject switcher strictly centered and anchored */}
           <div className="pointer-events-auto justify-self-center">
-            <GlassTabs
+            <StudyTabBar
               aria-label="Предметы"
-              size="lg"
               value={subject}
               onValueChange={(next) => navigateSubject(next as SubjectId)}
-              options={SUBJECT_OPTIONS}
+              items={SUBJECT_OPTIONS}
             />
           </div>
 
           {/* Column 3: Modes immediately right of subjects + Search & Settings at far right */}
           <div className="flex w-full min-w-0 items-center justify-between gap-2 [&>*]:pointer-events-auto">
-            <GlassTabs
+            <StudyTabBar
               aria-label={`Режимы: ${meta.title}`}
-              size="lg"
               value={route.mode}
               onValueChange={setMode}
-              options={modeOptions}
+              items={modeOptions}
             />
 
             <div className="ml-auto flex shrink-0 items-center gap-2">

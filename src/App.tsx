@@ -212,7 +212,7 @@ function StudyShell() {
       {isDesktop ? <DesktopTopBar /> : <MobileChrome chromeHidden={chromeHidden} />}
 
       {/* Main Split Workspace: relative + overflow containers trap absolute children & prevent html scroll bleed */}
-      <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:[--study-bar:calc(48px+1.25rem)]">
+      <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:[--study-bar:calc(62.4px+1.25rem)]">
         {showSidebar && (
           <motion.aside
             key={`toc-${subject}`}
