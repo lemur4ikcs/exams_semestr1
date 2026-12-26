@@ -55,7 +55,7 @@ function watchEquations(root: HTMLElement) {
     const parent = formula.parentElement!;
     const display = parent.classList.contains('katex-display');
     const box = display ? parent : formula;
-    const content = display ? formula : formula.querySelector('.katex-html');
+    const content = display ? formula : formula.querySelector('.study-formula-body, .katex-html');
     if (!content) continue;
     const pair = { box };
     boxes.set(box, pair);
@@ -66,11 +66,37 @@ function watchEquations(root: HTMLElement) {
   return () => observer.disconnect();
 }
 
+// KaTeX auto-render emits an anonymous span followed by a text node.
+// Bind closing punctuation to the end of the expression, including when
+// the last symbol is only reachable by scrolling horizontally.
+function bindPunctuation(el: HTMLElement) {
+  for (const formula of el.querySelectorAll<HTMLElement>('.katex')) {
+    const wrapper = formula.parentElement;
+    if (!wrapper || wrapper.classList.contains('katex-display')) continue;
+    const next = wrapper.nextSibling ?? (wrapper.parentElement?.matches('strong, b, em, i')
+      ? wrapper.parentElement.nextSibling : null);
+    if (!next || next.nodeType !== Node.TEXT_NODE) continue;
+    const tail = next.textContent?.match(/^[)\]»”.,;:!?…]+/)?.[0];
+    const visible = tail && formula.querySelector('.katex-html');
+    if (!tail || !visible) continue;
+    const suffix = document.createElement('span');
+    suffix.className = 'study-punctuation';
+    suffix.textContent = tail;
+    // Leave punctuation outside KaTeX's aria-hidden visual layer.
+    const body = document.createElement('span');
+    body.className = 'study-formula-body';
+    visible.replaceWith(body);
+    body.append(visible, suffix);
+    (next as Text).deleteData(0, tail.length);
+  }
+}
+
 function render(el: HTMLElement) {
   try {
     window.renderMathInElement!(el, {
       delimiters: DELIMITERS, throwOnError: false, strict: 'ignore',
     });
+    if (el.querySelector('.katex')) bindPunctuation(el);
     return true;
   } catch {
     return false; // Preserve the original raw-text fallback. Never cache failure.

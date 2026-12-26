@@ -218,7 +218,7 @@ export const TicketListPanel = memo(function TicketListPanel({
             Ничего не подходит под фильтр.
           </div>
         ) : (
-          <div className="space-y-0.5">
+          <div className={cn('space-y-0.5', insideGlass && 'divide-y divide-[var(--border-strong)]')}>
             {filtered.map((item) => {
               const showSection =
                 item.section &&

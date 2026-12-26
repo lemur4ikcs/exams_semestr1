@@ -231,6 +231,7 @@ function StudyShell() {
 
         <main
           ref={contentScrollRef}
+          data-header-visible={!isDesktop && !chromeHidden ? '' : undefined}
           className="apple-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip px-1.5 pb-[calc(6rem+var(--phone-tabbar-extra,0px))] pt-[calc(env(safe-area-inset-top,0px)+76px)] sm:px-5 lg:px-1 lg:pb-16 lg:pt-[calc(var(--study-bar)+0.25rem)] lg:scroll-pt-[calc(var(--study-bar)+0.25rem)]"
         >
           <motion.div

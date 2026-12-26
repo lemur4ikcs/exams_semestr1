@@ -1,3 +1,4 @@
+import { observeReaderActions } from './observeReaderActions';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -17,6 +18,7 @@ import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
 import { TicketPager } from '@/components/TicketPager';
+import { geometryProperties } from '@/lib/geometryProperties';
 import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
@@ -80,7 +82,7 @@ export function GeometryReader() {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div ref={observeReaderActions} className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <GlassButton
               size="md"
@@ -166,10 +168,10 @@ export function GeometryReader() {
                 </span>
               </div>
 
-              <MathHtml html={block.html} />
+              <MathHtml html={geometryProperties(block.html)} />
 
               {block.proof && (
-                <div className="subject-card-backdrop mt-4 rounded-2xl p-1.5 sm:p-2">
+                <div className="geometry-proof-frame subject-card-backdrop mt-4 rounded-2xl p-1.5 sm:p-2">
                   <GlassAccordion
                     key={`${question.id}-proof-${idx}-${hideProofs ? 'closed' : 'open'}`}
                     variant="tiles"
@@ -181,7 +183,7 @@ export function GeometryReader() {
                         <span className="text-sm font-semibold">Доказательство</span>
                       </GlassAccordionTrigger>
                       <GlassAccordionContent>
-                        <MathHtml html={block.proof} className="pt-1" />
+                        <MathHtml html={geometryProperties(block.proof)} className="pt-1" />
                       </GlassAccordionContent>
                     </GlassAccordionItem>
                   </GlassAccordion>

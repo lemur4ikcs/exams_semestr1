@@ -1,3 +1,4 @@
+import { observeReaderActions } from './observeReaderActions';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { CheckmarkCircle02Icon, File02Icon, RefreshIcon, Tick02Icon } from '@hugeicons/core-free-icons';
@@ -198,7 +199,7 @@ export default function CalculusExamReader({ questionId, legacySource, recall = 
         </div>
         <p className="m-0">Пунктиром отмечена самостоятельно написанная часть ответа. Это не цитата из лекций А. П. Горячева.</p>
       </aside>}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div ref={observeReaderActions} className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <GlassButton size="md" material="tinted" className={status === 'known' ? 'bg-[#1f7a36] text-white' : 'bg-[#0071e3] text-white'}
             iconPosition="start" icon={<HugeiconsIcon icon={status === 'known' ? CheckmarkCircle02Icon : Tick02Icon} />} onClick={() => rate('known')}>

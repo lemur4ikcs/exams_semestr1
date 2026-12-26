@@ -61,7 +61,7 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, isForegroundScroll, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
+import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, isForegroundScroll, obscuredControl, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 import { DEFAULT_SURFACE, FROSTED, faceOf, frameOf, useGlassSurface, type GlassSurface } from './glass-surface'
 
@@ -252,6 +252,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let triggerView: GlassView | null = null
   let panelView: GlassView | null = null
   let viewportList = false
+  let scope: Element | null = null
 
   const open: Spring = { x: 0, v: 0 }
   const bridge: Spring = { x: 0, v: 0 }
@@ -998,7 +999,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             drawDom(page.ctx, document.body, {
               origin: { left: box.L, top: box.T },
               region,
-              skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
+              skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip') || obscuredControl(scope, el),
               onStale: () => {
                 page.stale = true
                 repaint()
@@ -1039,7 +1040,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     height,
     paint: (around, reach) => {
       drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
-        skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
+        skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip') || obscuredControl(scope, el),
         onStale: dirty,
       })
     },
@@ -1069,8 +1070,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
     tint = light ? [1, 1, 1] : [0, 0, 0]
     cover = TINT
-    cardCover = light ? CARD.tint : CARD.darkTint
-    cardTint = light ? [1, 1, 1] : CARD.dark
+    // Dense reading lists need to suppress the text behind the glass.
+    cardCover = viewportList ? 0.94 : light ? CARD.tint : CARD.darkTint
+    cardTint = viewportList
+      ? (light ? [0.94, 0.95, 0.97] : [0.055, 0.063, 0.09])
+      : light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted
       // GlassButtonGroup is): the glass takes that colour whole, and the surface follows it.
@@ -1106,6 +1110,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (!canvas || !el || !ctx || !engine) return () => {}
     const e = engine
     host = el
+    scope = el.closest('[data-glass-scope]')
     el.dataset.glassAnchor = ''
     if (tempo) el.dataset.glassTempo = tempo
     const page = newPage()
@@ -1540,6 +1545,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       delete el.dataset.glassTone
       triggerView = null
       host = null
+      scope = null
     }
   }
 

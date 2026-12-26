@@ -203,6 +203,15 @@ button,
     radial-gradient(120% 120% at 0% 0%, rgba(64, 156, 255, 0.22) 0%, rgba(20, 42, 82, 0.36) 55%, rgba(20, 23, 32, 0.9) 100%);
 }
 
+/* Only proofs use the subdued backing. Notes retain their own styling. */
+.subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
+  background: linear-gradient(135deg, #e1e5eb, #eff1f5);
+}
+
+.dark .subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
+  background: linear-gradient(135deg, #191c24, #101218);
+}
+
 /* Instant tactile press response */
 .apple-press {
   transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
@@ -264,6 +273,19 @@ button,
 }
 .mobile-subject-select [data-compact-centered] > svg {
   width: 10px;
+  pointer-events: none;
+}
+
+.mobile-toc-popover[data-glass-popup][data-glass-off] {
+  background: rgb(240 242 247 / 96%);
+}
+
+.dark .mobile-toc-popover[data-glass-popup][data-glass-off] {
+  background: rgb(14 16 23 / 96%);
+}
+
+main[data-header-visible] [data-covered-action]:not(:focus-visible, :has(:focus-visible)) {
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -332,7 +354,7 @@ button,
 }
 
 /* The intrinsic box excludes paint-only overhangs such as vector arrows. */
-.study-prose .katex:not(:where(.katex-display > .katex)) > .katex-html {
+.study-prose .katex:not(:where(.katex-display > .katex)) > :is(.katex-html, .study-formula-body) {
   display: inline-block;
   width: max-content;
 }
@@ -396,6 +418,22 @@ button,
 
 .study-prose li {
   margin: 0.35em 0;
+}
+
+.study-prose li.study-numbered {
+  list-style: none;
+  position: relative;
+}
+
+.study-ordinal {
+  position: absolute;
+  right: calc(100% + 0.3em);
+  font-variant-numeric: tabular-nums;
+}
+
+.study-prose .katex .study-punctuation {
+  font: normal calc(1em / 1.5) / 1 system-ui, sans-serif;
+  color: inherit;
 }
 
 .study-prose strong {

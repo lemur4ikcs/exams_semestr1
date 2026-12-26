@@ -1,3 +1,4 @@
+import { observeReaderActions } from './observeReaderActions';
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -75,7 +76,7 @@ export function CalculusReader() {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div ref={observeReaderActions} className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <GlassButton
             size="md"
             material="tinted"

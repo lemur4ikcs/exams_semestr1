@@ -154,6 +154,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
     <>
       {/* Safari-style auto-hiding compact mobile top bar (compositor-only translateY + opacity) */}
       <motion.header
+        data-glass-scope="mobile-header"
         initial={false}
         animate={{
           y: chromeHidden && !searchOpen && !tocOpen ? -88 : 0,
