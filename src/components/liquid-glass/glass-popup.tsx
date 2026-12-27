@@ -453,6 +453,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
   let listEl: HTMLElement | null = null
   const listOf = () => (listEl?.isConnected && content?.contains(listEl) ? listEl : (listEl = content?.querySelector<HTMLElement>(LIST) ?? null))
+  const clearListMotion = () => {
+    if (!viewportList) return
+    const list = listOf()
+    if (list) for (const prop of ['opacity', 'translate', 'scale', 'clip-path', 'filter']) list.style.removeProperty(prop)
+  }
   const panelRect = () => {
     const c = content?.getBoundingClientRect()
     return c && c.width > 2 && c.height > 2 ? c : null
@@ -868,9 +873,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     set(host, '--glass-lit', litAt(0, 0), '')
     // (A light kept to the control never reaches the surface's content.)
-    set(list, '--glass-list-lit', m && s.lit?.blob ? litAt(m.cx - s.body.cx, m.cy - s.body.cy) : '', '')
+    const light = m && s.lit?.blob ? litAt(m.cx - s.body.cx, m.cy - s.body.cy) : ''
+    if (!viewportList) set(list, '--glass-list-lit', light, '')
     if (!m || !l || !s.c || (Math.abs(open.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995)) {
-      for (const name of RIDE) set(list, name, '', '')
+      if (viewportList) {
+        for (const name of ['translate', 'scale', 'clip-path']) set(list, name, '', '')
+        set(list, 'filter', light, '')
+      } else for (const name of RIDE) set(list, name, '', '')
       return
     }
     // While the glass is still round, the list's corners would stick out of it and be cut: the
@@ -885,11 +894,25 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const y = m.cy + (ly - (s.c.top + s.c.height / 2)) * ky
     const inset = [l.H / 2 + (m.cy - m.hy - y) / ky, l.W / 2 - (m.cx + m.hx - x) / kx, l.H / 2 - (m.cy + m.hy - y) / ky, l.W / 2 + (m.cx - m.hx - x) / kx]
     const soft = MORPH.contentBlur * (1 - smooth(0, 1, clamp(calm.x)))
-    set(list, '--glass-ride-x', `${(x - lx).toFixed(2)}px`, '')
-    set(list, '--glass-ride-y', `${(y - ly).toFixed(2)}px`, '')
-    set(list, '--glass-zoom', `${kx.toFixed(4)} ${ky.toFixed(4)}`, '')
-    set(list, '--glass-clip', `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${(m.r / kx).toFixed(1)}px / ${(m.r / ky).toFixed(1)}px)`, '')
-    set(list, '--glass-soft', softBlur(soft, 2), '')
+    const dx = `${(x - lx).toFixed(2)}px`
+    const dy = `${(y - ly).toFixed(2)}px`
+    const zoom = `${kx.toFixed(4)} ${ky.toFixed(4)}`
+    const clip = `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${(m.r / kx).toFixed(1)}px / ${(m.r / ky).toFixed(1)}px)`
+    const blur = softBlur(soft, 2)
+    if (viewportList) {
+      // Keep exactly the same motion on the carrier. Inherited custom
+      // properties would invalidate styles on every ticket each frame.
+      set(list, 'translate', `${dx} ${dy}`, '')
+      set(list, 'scale', zoom, '')
+      set(list, 'clip-path', clip, '')
+      set(list, 'filter', [light, blur].filter(Boolean).join(' '), '')
+      return
+    }
+    set(list, '--glass-ride-x', dx, '')
+    set(list, '--glass-ride-y', dy, '')
+    set(list, '--glass-zoom', zoom, '')
+    set(list, '--glass-clip', clip, '')
+    set(list, '--glass-soft', blur, '')
   }
 
   /** `card`: 0 draws the control's glass (the surface melted into it wears its own), 1 the surface alone. */
@@ -1073,7 +1096,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // Dense reading lists need to suppress the text behind the glass.
     cardCover = viewportList ? 0.94 : light ? CARD.tint : CARD.darkTint
     cardTint = viewportList
-      ? (light ? [0.94, 0.95, 0.97] : [0.055, 0.063, 0.09])
+      ? (light ? [0.94, 0.95, 0.97] : [10 / 255, 11 / 255, 16 / 255])
       : light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted
@@ -1594,6 +1617,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const x0 = s.seam.left - L
         const y0 = s.seam.top - T
         // (A morphing surface lies over the control and draws it too: nothing is cut out.)
+        // The large, fixed-position TOC has a motion/shadow canvas extending
+        // outside the layout viewport. Keep its full source texture (including
+        // offscreen texels used by refraction); only its *final* shaded output
+        // can be clipped. The extra pixels protect the filtered page edge.
+        const outputClip = viewportList && (window.visualViewport?.scale ?? 1) === 1
+          ? { left: -L - 2, top: -T - 2, right: innerWidth - L + 2, bottom: innerHeight - T + 2 }
+          : undefined
         write(canvas, 'clip-path', s.parted || s.morph ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
         // The surface's drop shadow is CSS, the card's own from the start: it follows the surface
         // as it swells out of the control.
@@ -1634,13 +1664,6 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // While the two canvases draw one shape, this one takes the control's light of a press
         // (LIGHT) rather than none of its own: lit on one side of the seam only, the control's box showed as a lighter square.
         const lightOf = !s.parted && !s.morph && triggerView ? triggerView : undefined
-        // The large, fixed-position TOC has a motion/shadow canvas extending
-        // outside the layout viewport. Keep its full source texture (including
-        // offscreen texels used by refraction); only its *final* shaded output
-        // can be clipped. The extra pixels protect the filtered page edge.
-        const outputClip = viewportList && (window.visualViewport?.scale ?? 1) === 1
-          ? { left: -L - 2, top: -T - 2, right: innerWidth - L + 2, bottom: innerHeight - T + 2 }
-          : undefined
         if (s.grow) return { ...lensFor(box, s, page, dirty, s.card), ...single(s, box), reflection: s.parted ? undefined : mirrorOf(box, a.height), lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
         return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), outputClip, ...alone, lightOf, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top }
       },
@@ -1650,7 +1673,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         if (triggerView) triggerView.dirty = true
       },
       lost: () => {
-        if (viewportList) listOf()?.style.removeProperty('opacity')
+        clearListMotion()
         el.dataset.glassOff = ''
       },
     }
@@ -1715,7 +1738,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       clearTimeout(page.timer)
       panelPage = null
       panelDrawn = false
-      if (viewportList) listOf()?.style.removeProperty('opacity')
+      clearListMotion()
       viewportList = false
       itemsObserver?.disconnect()
       itemsObserver = null

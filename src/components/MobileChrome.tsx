@@ -51,6 +51,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
   const [tocOpen, setTocOpen] = useState(false);
   const tocController = useMemo(() => createPopoverController(), []);
 
+  useEffect(() => {
+    setSearchOpen(false);
+    tocController.close();
+  }, [route.view, route.mode, route.ticketId, tocController]);
+
   const subject = route.view === 'hub' ? null : route.view;
   const meta = subject ? SUBJECT_MAP[subject] : null;
   const showTicketBtn = route.mode === 'notes' || route.mode === 'theory';
@@ -129,7 +134,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         align="center"
         className="mobile-toc-popover h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-16px)] !w-[calc(100vw-12px)] !max-w-[calc(100vw-12px)] !rounded-[28px] !p-3"
       >
-        <div className="flex shrink-0 items-center justify-between pb-2 text-[var(--ink-primary)]">
+        <div className="toc-heading flex shrink-0 items-center justify-between pb-2 text-[var(--ink-primary)]">
           <GlassPopoverTitle className="text-[15px] font-semibold">
             Оглавление · {meta.shortTitle}
           </GlassPopoverTitle>
@@ -140,6 +145,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         <div className="min-h-0 flex-1 overflow-hidden">
           <TicketListPanel
             insideGlass
+            open={tocOpen}
             subject={subject}
             activeTicketId={route.ticketId}
             resetAfterClose={tocReset}
@@ -205,6 +211,12 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Поиск по всем билетам"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.defaultPrevented) setSearchOpen(false);
+            }}
             onClick={() => setSearchOpen(false)}
             className="fixed inset-0 z-50 flex items-start bg-black/45 px-2.5 pt-safe backdrop-blur-[2px] lg:hidden"
           >

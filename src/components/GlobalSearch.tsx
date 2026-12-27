@@ -77,11 +77,7 @@ export function GlobalSearch({
         const subject = layer.value as SubjectId;
         const ticketId = Number(item.value);
         if (Number.isFinite(ticketId)) {
-          if (subject === 'calculus') {
-            window.location.hash = `#/calculus/exam/${ticketId}`;
-          } else {
-            navigateSubject(subject, ticketId);
-          }
+          navigateSubject(subject, ticketId);
           onSelectComplete?.();
         }
       }}

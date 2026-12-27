@@ -136,12 +136,10 @@ function StudyShell() {
   const isDesktop = useIsDesktop();
   const [chromeHidden, setChromeHidden] = useState(false);
   const contentScrollRef = useRef<HTMLDivElement>(null);
-  const lastScrollTop = useRef(0);
 
   // Scroll reading pane to top when changing ticket or mode, and reveal mobile chrome
   useEffect(() => {
     setChromeHidden(false);
-    lastScrollTop.current = 0;
     if (contentScrollRef.current) {
       contentScrollRef.current.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } else {
@@ -155,22 +153,24 @@ function StudyShell() {
     const scroller = contentScrollRef.current;
     if (!scroller) return;
 
+    // Measure travel since the last change of direction, including small
+    // deltas on high refresh rate displays. Ignore Safari's elastic overscroll.
+    let anchor = scroller.scrollTop;
+    let hidden = false;
+    setChromeHidden(false);
     const onScroll = () => {
-      const y = scroller.scrollTop;
-      const delta = y - lastScrollTop.current;
-      if (y < 48) {
-        setChromeHidden(false);
-      } else if (delta > 14) {
-        setChromeHidden(true);
-      } else if (delta < -8) {
-        setChromeHidden(false);
-      }
-      lastScrollTop.current = y;
+      const y = Math.max(0, Math.min(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight));
+      anchor = hidden ? Math.max(anchor, y) : Math.min(anchor, y);
+      const next = y >= 48 && (hidden ? anchor - y <= 8 : y - anchor > 14);
+      if (next === hidden) return;
+      anchor = y;
+      hidden = next;
+      setChromeHidden(next);
     };
 
     scroller.addEventListener('scroll', onScroll, { passive: true });
     return () => scroller.removeEventListener('scroll', onScroll);
-  }, [isDesktop, route.view]);
+  }, [isDesktop, route.view, route.mode, route.ticketId, route.officialQuestion]);
 
   // Desktop keyboard prev/next ticket shortcuts (ArrowLeft/Right outside inputs)
   useEffect(() => {
@@ -180,9 +180,11 @@ function StudyShell() {
     const total = SUBJECT_MAP[route.view].total;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable ||
+        e.target.closest('input, textarea, select, [role="tablist"], [role="radiogroup"], [role="slider"], [role="combobox"]'))) return;
+      if (document.querySelector('[aria-modal="true"], [data-glass-popup][data-open]')) return;
       if (e.key === 'ArrowLeft' && route.ticketId > 1) {
         selectTicket(route.ticketId - 1);
       } else if (e.key === 'ArrowRight' && route.ticketId < total) {

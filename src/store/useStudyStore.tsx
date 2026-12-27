@@ -52,6 +52,12 @@ const LS_LAST_VISIT = 'exam_prep_last_visit_v1';
 const LS_SCHEDULE_PLAN = 'exam_prep_schedule_v1';
 const LS_SCHEDULE_DAILY = 'exam_prep_daily_log_v1';
 
+const guestKeys = new Set([
+  LS_PHYSICS_LEARNED, LS_PHYSICS_REPEAT, LS_PHYSICS_FORMULAS, LS_PHYSICS_ACTIVE,
+  LS_GEOMETRY, LS_GEOMETRY_FALLBACK, LS_CALCULUS, OFFICIAL_RATINGS_KEY,
+  LS_CALCULUS_OFFICIAL_ACTIVE, LS_THEME, LS_FONT_SIZE, LS_LAST_VISIT, LS_SCHEDULE_PLAN, LS_SCHEDULE_DAILY,
+]);
+
 export type GeometryStatus = 'learned' | 'repeat';
 
 export interface CalculusProgress {
@@ -416,7 +422,7 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   const [pathPart, queryPart] = raw.split('?');
   const segs = pathPart.split('/').filter(Boolean);
   const maybeSubject = segs[0] as SubjectId;
-  if (!(maybeSubject in SUBJECT_MAP)) {
+  if (!Object.prototype.hasOwnProperty.call(SUBJECT_MAP, maybeSubject)) {
     return { view: 'hub', ticketId: 1, mode: 'notes' };
   }
   const meta = SUBJECT_MAP[maybeSubject];
@@ -649,15 +655,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       if (!cloud.current) publish(loadGuestFields());
     };
     const fromOtherTab = (event: StorageEvent) => {
-      if (
-        event.key === null ||
-        event.key === OFFICIAL_RATINGS_KEY ||
-        event.key === LS_CALCULUS_OFFICIAL_ACTIVE ||
-        event.key === LS_THEME ||
-        event.key === LS_FONT_SIZE ||
-        event.key === LS_SCHEDULE_PLAN ||
-        event.key === LS_SCHEDULE_DAILY
-      ) {
+      if (event.key === null || guestKeys.has(event.key)) {
         refreshGuest();
       }
     };
@@ -684,7 +682,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
     document.documentElement.dataset.theme = resolvedTheme;
     // Update theme-color meta tags dynamically so phone status bar matches theme
-    const color = resolvedTheme === 'dark' ? '#0b0d13' : '#f3f5fa';
+    const color = resolvedTheme === 'dark' ? '#08090d' : '#f3f5fa';
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', color);
     });
@@ -694,22 +692,35 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.setProperty('--reading-font-size', `${fontSize}px`);
   }, [fontSize]);
 
+  // Entering a reader starts with its TOC open. A ticket change (including
+  // Back/Forward) inside that reader keeps the student's visibility choice.
+  useEffect(() => {
+    if (route.view !== 'hub' && (route.mode === 'notes' || route.mode === 'theory')) setSidebarOpen(true);
+  }, [route.view, route.mode]);
+
   // Listen to browser hashchange (back/forward buttons)
   useEffect(() => {
     const onHash = () => {
       const parsed = parseHashRoute(activeBySubject);
+      setLightboxSvg(null);
+      // Back/Forward and direct links from the trainers also change the
+      // current ticket. Exclude course lists without a selected question.
+      if (parsed.view !== 'hub' && (parsed.view !== 'calculus' || parsed.officialQuestion !== undefined)) {
+        const subject = parsed.view;
+        edit({
+          [subject === 'calculus' ? 'active:calculus-official' : `active:${subject}`]: parsed.ticketId,
+          'visit:last': { subject, ticketId: parsed.ticketId, mode: parsed.mode },
+        });
+      }
       setRoute((prev) =>
         prev.view === parsed.view && prev.ticketId === parsed.ticketId && prev.mode === parsed.mode && prev.officialQuestion === parsed.officialQuestion && prev.officialRecall === parsed.officialRecall && prev.officialLegacySource === parsed.officialLegacySource
           ? prev
           : parsed,
       );
-      if (parsed.view !== 'hub' && (parsed.mode === 'notes' || parsed.mode === 'theory')) {
-        setSidebarOpen(true);
-      }
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, [activeBySubject]);
+  }, [activeBySubject, edit]);
 
   useEffect(() => {
     if (route.view !== 'calculus' || /^#\/?calculus\/exam(?:[/?]|$)/.test(window.location.hash)) return;
@@ -771,7 +782,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
             'visit:last': { subject: 'calculus', ticketId: question, mode: nextMode },
           });
         }
-        if (next.mode === 'theory') setSidebarOpen(true);
         return;
       }
       const meta = SUBJECT_MAP[subject];
@@ -784,10 +794,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setRoute(next);
       writeHashRoute(next);
       recordVisit(subject, clampedTicket, nextMode);
-      // Desktop TOC is always open by default when entering Theory
-      if (nextMode === 'notes' || nextMode === 'theory') {
-        setSidebarOpen(true);
-      }
     },
     [edit, recordVisit],
   );
@@ -807,7 +813,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
             'visit:last': { subject: 'calculus', ticketId: route.officialQuestion, mode },
           });
         }
-        if (next.mode === 'theory') setSidebarOpen(true);
         return;
       }
       const meta = SUBJECT_MAP[route.view];
@@ -816,9 +821,6 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       setRoute(next);
       writeHashRoute(next);
       recordVisit(route.view, route.ticketId, mode);
-      if (mode === 'notes' || mode === 'theory') {
-        setSidebarOpen(true);
-      }
     },
     [route, edit, recordVisit],
   );

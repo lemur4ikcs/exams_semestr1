@@ -1,5 +1,5 @@
 import { MathHtml } from './MathHtml';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
@@ -7,15 +7,26 @@ import { GlassButton } from '@/components/liquid-glass';
 import { useStudyLightbox } from '@/store/useStudyStore';
 
 export function SvgLightbox() {
+  const dialog = useRef<HTMLDivElement>(null);
   const { lightboxSvg, closeLightbox } = useStudyLightbox();
 
   useEffect(() => {
     if (!lightboxSvg) return;
+    const previous = document.activeElement;
+    const close = dialog.current?.querySelector('button');
+    close?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        close?.focus({ preventScroll: true });
+      }
       if (e.key === 'Escape') closeLightbox();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
   }, [lightboxSvg, closeLightbox]);
 
   return (
@@ -27,7 +38,8 @@ export function SvgLightbox() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={closeLightbox}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-1 sm:p-4 backdrop-blur-sm"
+          ref={dialog}
           role="dialog"
           aria-modal="true"
           aria-label="Просмотр схемы"
@@ -38,7 +50,7 @@ export function SvgLightbox() {
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ type: 'spring', bounce: 0, duration: 0.32 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[88dvh] w-full max-w-3xl flex-col gap-3 overflow-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-sheet)] p-5 shadow-2xl"
+            className="relative flex max-h-[88dvh] w-full max-w-3xl flex-col gap-3 overflow-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--surface-sheet)] p-2 sm:p-5 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3">
               <MathHtml
@@ -55,7 +67,7 @@ export function SvgLightbox() {
               />
             </div>
             <div
-              className="flex min-h-[240px] items-center justify-center rounded-2xl bg-[var(--surface-subtle)] p-4 [&_svg]:max-h-[68dvh] [&_svg]:w-full [&_svg]:max-w-[680px]"
+              className="-mx-2 flex min-h-[240px] items-center justify-center rounded-2xl bg-[var(--surface-subtle)] py-1 sm:mx-0 sm:p-4 [&_svg]:h-auto [&_svg]:max-h-[68dvh] [&_svg]:w-full [&_svg]:max-w-[680px]"
               dangerouslySetInnerHTML={{ __html: lightboxSvg.svgHtml }}
             />
           </motion.div>

@@ -544,7 +544,7 @@ export function GlassSearch({
               <CommandInput
                 aria-label={label}
                 // Command is an inline list, open at all times to itself: the field says what the glass shows.
-                render={<input aria-expanded={open} />}
+                render={<input autoFocus={arrive} aria-expanded={open} />}
                 placeholder={placeholder}
                 onKeyDown={onKeyDown}
                 autoComplete="off"

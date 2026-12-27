@@ -23,6 +23,7 @@ interface TicketListPanelProps {
   className?: string;
   /** When mounted inside a Liquid Glass popover, use lightweight native pills instead of nested WebGL2 GlassTabs. */
   insideGlass?: boolean;
+  open?: boolean;
   /** Closed, retained mobile panels start the next opening in their original state. */
   resetAfterClose?: number;
 }
@@ -50,6 +51,7 @@ export const TicketListPanel = memo(function TicketListPanel({
   onSelectTicket,
   className,
   insideGlass = false,
+  open = true,
   resetAfterClose = 0,
 }: TicketListPanelProps) {
   const {
@@ -70,6 +72,28 @@ export const TicketListPanel = memo(function TicketListPanel({
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [resetAfterClose, subject]);
 
+  // Only scroll the list itself. scrollIntoView would also move the
+  // surrounding popover or the reading pane in some mobile browsers.
+  useEffect(() => {
+    if (!open) return;
+    const list = scrollRef.current;
+    if (!list) return;
+    if (query || filter !== 'all') {
+      list.scrollTop = 0;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const row = list.querySelector<HTMLElement>('[aria-current="true"]')?.parentElement;
+      if (!row) return;
+      const top = row.offsetTop;
+      const height = row.offsetHeight;
+      if (top < list.scrollTop || top + height > list.scrollTop + list.clientHeight) {
+        list.scrollTop = top - Math.max(0, (list.clientHeight - height) / 2);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeTicketId, subject, open, filter, query]);
+
   const meta = SUBJECT_MAP[subject];
   const prog = subjectProgress[subject];
 
@@ -80,7 +104,7 @@ export const TicketListPanel = memo(function TicketListPanel({
         id: t.id,
         title: t.title,
         section: secTitles.get(t.section) ?? t.section,
-        searchBlob: `${t.id} ${t.title} ${t.search}`.toLowerCase(),
+        searchBlob: `${t.id} ${t.title} ${t.search}`.toLowerCase().replace(/ё/g, 'е'),
         status: physicsLearned[t.id] ? 'done' : physicsRepeat[t.id] ? 'repeat' : 'none',
       }));
     }
@@ -91,7 +115,7 @@ export const TicketListPanel = memo(function TicketListPanel({
           id: q.id,
           title: q.title,
           section: q.section,
-          searchBlob: `${q.id} ${q.section} ${q.title}`.toLowerCase(),
+          searchBlob: `${q.id} ${q.section} ${q.title}`.toLowerCase().replace(/ё/g, 'е'),
           status: st === 'learned' ? 'done' : st === 'repeat' ? 'repeat' : 'none',
         };
       });
@@ -109,25 +133,25 @@ export const TicketListPanel = memo(function TicketListPanel({
   }, [subject, physicsLearned, physicsRepeat, geometryStatuses, officialRatings]);
 
   const filtered = useMemo(() => {
-    const raw = query.trim().toLowerCase();
-    const q = subject === 'calculus' ? raw.replace(/^№\s*/, '').replace(/ё/g, 'е') : raw;
+    const q = query.trim().toLowerCase().replace(/^№\s*/, '').replace(/ё/g, 'е');
     return rows.filter((r) => {
-      if (filter === 'todo' && r.status === 'done') return false;
-      if (subject === 'calculus' && filter === 'todo' && r.status === 'repeat') return false;
+      if (filter === 'todo' && r.status !== 'none') return false;
       if (filter === 'done' && r.status !== 'done') return false;
       if (filter === 'repeat' && r.status !== 'repeat') return false;
       if (!q) return true;
-      if (subject === 'calculus' && /^\d+$/.test(q)) return r.id === Number(q);
+      if (/^\d+$/.test(q)) return r.id === Number(q);
       return r.searchBlob.includes(q);
     });
   }, [rows, filter, query, subject]);
 
+  // The popover checks focusability of every button when it opens. Skipped
+  // content-visibility rows each force a separate layout during that scan.
   let lastSection = '';
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       {/* Header & progress */}
-      <div className={cn('shrink-0 space-y-3 p-3', !insideGlass && 'border-b border-[var(--border-hairline)]')}>
+      <div className={cn('toc-filters shrink-0 space-y-3 p-3', !insideGlass && 'border-b border-[var(--border-hairline)]')}>
         <div className="flex items-baseline justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
@@ -212,7 +236,7 @@ export const TicketListPanel = memo(function TicketListPanel({
       </div>
 
       {/* Scrollable list */}
-      <div ref={scrollRef} className="apple-scroll min-h-0 flex-1 overflow-y-auto p-2">
+      <div ref={scrollRef} className="apple-scroll relative min-h-0 flex-1 overflow-y-auto p-2">
         {filtered.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-[var(--ink-secondary)]">
             Ничего не подходит под фильтр.
@@ -227,7 +251,7 @@ export const TicketListPanel = memo(function TicketListPanel({
               const isActive = item.id === activeTicketId;
 
               return (
-                <div key={item.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_56px]">
+                <div key={item.id} className={insideGlass ? undefined : '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'}>
                   {showSection && (
                     <div className="px-2.5 pb-1 pt-3 text-xs font-semibold text-[var(--ink-secondary)]">
                       {item.section}
