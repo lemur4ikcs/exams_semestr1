@@ -314,17 +314,20 @@ export function GeometryTrainer() {
           </div>
 
           {subMode === 'quiz' ? (
-            <GlassTabs
-              aria-label="Диапазон вопросов теста"
-              className="max-[380px]:[&>button]:px-[clamp(4px,calc((100vw-276px)/10),12px)]"
-              size="sm"
-              value={quizRange}
-              onValueChange={(v) => {
-                setQuizRange(v);
-                resetQuizSetup();
-              }}
-              options={quizRanges}
-            />
+            <div className="apple-scroll -mx-1 max-w-full overflow-x-auto px-1 pb-0.5">
+              <div className="inline-flex">
+                <GlassTabs
+                  aria-label="Диапазон вопросов теста"
+                  size="sm"
+                  value={quizRange}
+                  onValueChange={(v) => {
+                    setQuizRange(v);
+                    resetQuizSetup();
+                  }}
+                  options={quizRanges}
+                />
+              </div>
+            </div>
           ) : subMode !== 'weak' ? (
             <GlassTabs
               aria-label="Фильтр вопросов"

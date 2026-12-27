@@ -23,8 +23,9 @@ export function GlobalSearch({
 }: GlobalSearchProps) {
   const { navigateSubject } = useChooseStudySubject();
 
-  const layers: GlassSearchLayer[] = useMemo(
-    () => [
+  const layers: GlassSearchLayer[] = useMemo(() => {
+    const physicsSections = new Map(PHYSICS_DATA.sections.map((s) => [s.id, s.title]));
+    return [
       {
         value: 'physics',
         label: 'Физика',
@@ -33,7 +34,13 @@ export function GlobalSearch({
           value: String(t.id),
           label: `№${t.id}. ${t.title}`,
           description: `Физика · ${t.pages}`,
-          keywords: [String(t.id), 'физика', t.section, t.search.slice(0, 260)],
+          keywords: [
+            String(t.id),
+            'физика',
+            t.section,
+            physicsSections.get(t.section) ?? '',
+            t.search.slice(0, 260),
+          ],
         })),
       },
       {
@@ -58,9 +65,8 @@ export function GlobalSearch({
           keywords: [String(q.id), `матан ${q.id}`, `матанализ ${q.id}`, `вопрос ${q.id}`, 'математический анализ'],
         })),
       },
-    ],
-    [],
-  );
+    ];
+  }, []);
 
   return (
     <GlassSearch

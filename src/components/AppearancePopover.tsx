@@ -8,7 +8,6 @@ import {
   Mail01Icon,
 } from '@hugeicons/core-free-icons';
 import {
-  GlassButton,
   GlassSlideToConfirm,
   GlassTabs,
 } from '@/components/liquid-glass';
@@ -158,19 +157,20 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
             </div>
 
             <div className="border-t border-[var(--border-hairline)] pt-3">
-              <GlassButton
-                size="sm"
-                material="tinted"
-                className="w-full justify-center bg-red-600/90 text-white"
-                icon={<HugeiconsIcon icon={Delete02Icon} />}
+              <button
+                type="button"
+                className="apple-press flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#cc0014] px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#b00011] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#cc0014]"
                 onClick={() => {
                   resetDialog.open();
                 }}
               >
-                {activeSubjectMeta
-                  ? `Сбросить прогресс (${activeSubjectMeta.shortTitle})`
-                  : 'Сбросить весь прогресс'}
-              </GlassButton>
+                <HugeiconsIcon icon={Delete02Icon} size={15} />
+                <span>
+                  {activeSubjectMeta
+                    ? `Сбросить прогресс (${activeSubjectMeta.shortTitle})`
+                    : 'Сбросить весь прогресс'}
+                </span>
+              </button>
             </div>
           </div>
           )}
@@ -193,7 +193,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
               size="sm"
               pendingLabel="Сбрасываем…"
               successLabel="Сброшено"
-              fillClassName="bg-red-600"
+              fillClassName="bg-[#cc0014]"
               onConfirm={handleConfirmReset}
             >
               Сдвиньте для сброса

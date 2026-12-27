@@ -56,6 +56,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
     tocController.close();
   }, [route.view, route.mode, route.ticketId, tocController]);
 
+  useEffect(() => {
+    tocController.close();
+    setTocOpen(false);
+  }, [isPhone, tocController]);
+
   const subject = route.view === 'hub' ? null : route.view;
   const meta = subject ? SUBJECT_MAP[subject] : null;
   const showTicketBtn = route.mode === 'notes' || route.mode === 'theory';
@@ -119,11 +124,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
       <GlassPopoverTrigger
         aria-label="Открыть оглавление билетов"
         className={isPhone
-          ? 'min-w-11 !gap-0.5 !px-0 text-[13.5px] max-[375px]:[&_svg]:!size-3.5 min-[375px]:!gap-1 min-[375px]:!px-2.5'
+          ? 'min-w-11 !gap-1 !px-2 text-[13px] max-[375px]:[&_svg]:!size-3.5 min-[375px]:!px-2.5 min-[375px]:text-[13.5px]'
           : 'ml-auto !gap-1.5 !px-3 text-[13.5px]'}
       >
         <HugeiconsIcon icon={Menu01Icon} />
-        <span className="tabular">№{route.ticketId}</span>
+        <span className="tabular"><span className="max-[359px]:hidden">№</span>{route.ticketId}</span>
       </GlassPopoverTrigger>
       <GlassPopoverContent
         keepMounted={keepTickets}
@@ -226,7 +231,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
             >
               <GlobalSearch
                 arrive
-                placeholder="Билет, тема или формула…"
+                placeholder="Поиск по билетам…"
                 onSelectComplete={() => setSearchOpen(false)}
               />
               <GlassButton
