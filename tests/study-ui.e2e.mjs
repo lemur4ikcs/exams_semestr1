@@ -44,12 +44,14 @@ async function scenario(width) {
     await main.locator('.katex').first().waitFor();
   };
   await page.goto(origin);
+  await byName('Продолжить как гость').click();
   await byName('Настроить расписание').click();
   await page.locator('#exam-date-physics').fill('2031-06-15');
   await byName('Увеличить цель: Физика').click();
   await byName('Сохранить план').click();
   await byName('Изменить').waitFor();
   await page.reload();
+  assert.equal(await byName('Продолжить как гость').count(), 0);
   await byName('Изменить').click();
   assert.equal(await page.locator('#exam-date-physics').inputValue(), '2031-06-15');
   await byName('Отмена').click();

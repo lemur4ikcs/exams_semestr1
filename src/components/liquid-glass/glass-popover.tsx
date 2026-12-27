@@ -15,6 +15,8 @@ export type GlassPopoverProps = PopoverProps & {
   tempo?: GlassTempo
   /** Which glass the control is made of: `hybrid`, the kit's own `liquid` or the milky `frosted` (see glass-surface.tsx). Default: the nearest GlassSurfaceProvider's, else `hybrid`. */
   surface?: GlassSurface
+  /** Whether opening lights up the expanding glass and content. Default `true`. */
+  openGlow?: boolean
 }
 
 export type GlassPopoverTriggerProps = { children?: ReactNode; className?: string } & Omit<ComponentProps<typeof PopoverTrigger>, 'children' | 'className' | 'render'>
@@ -51,8 +53,8 @@ const OVER = {
   edge: OVER_EDGE,
 }
 
-export function GlassPopover({ children, from = 'bottom', tempo, surface, ...options }: GlassPopoverProps) {
-  const popup = useGlassPopup({ opening: 'morph', from, tempo, surface })
+export function GlassPopover({ children, from = 'bottom', tempo, surface, openGlow = true, ...options }: GlassPopoverProps) {
+  const popup = useGlassPopup({ opening: 'morph', from, tempo, surface, openGlow })
   return (
     <Popover {...options}>
       <GlassPopupContext.Provider value={popup}>{children}</GlassPopupContext.Provider>

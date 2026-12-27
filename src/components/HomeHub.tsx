@@ -177,7 +177,7 @@ export function HomeHub() {
                               <SubjectIcon id={subj.id} size={17} />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <h3 className="type-title truncate text-[15px] font-semibold leading-tight text-white sm:text-[16px]">
+                              <h3 className="type-title text-[15px] font-semibold leading-tight text-white sm:text-[16px]">
                                 {subj.title}
                               </h3>
                               <p className="truncate text-[11.5px] leading-tight text-white/85">

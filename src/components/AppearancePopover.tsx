@@ -8,7 +8,6 @@ import {
   Mail01Icon,
 } from '@hugeicons/core-free-icons';
 import {
-  GlassButton,
   GlassSlideToConfirm,
   GlassTabs,
 } from '@/components/liquid-glass';
@@ -33,7 +32,7 @@ import {
 import { ExamAccountPanel } from '@/components/ExamAccountPanel';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { SUBJECT_MAP } from '@/lib/datasets';
-import { useStudyAppearance } from '@/store/useStudyStore';
+import { useStudyAppearance, useStudySyncStatus } from '@/store/useStudyStore';
 import type { ThemePreference } from '@/types/study';
 
 interface AppearancePopoverProps {
@@ -57,6 +56,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
     resetGeometryProgress,
     resetCalculusProgress,
   } = useStudyAppearance();
+  const { accountEmail } = useStudySyncStatus();
 
   const [accountView, setAccountView] = useState(false);
   const accountEntryId = useId();
@@ -119,10 +119,24 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
           {accountView ? <ExamAccountPanel onBack={backToSettings} /> : (
           <div className="mt-4 space-y-4">
             <button type="button" id={accountEntryId} onClick={() => setAccountView(true)}
-              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-left text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+              className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-left text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
               <HugeiconsIcon icon={Mail01Icon} size={20} className="shrink-0 text-[var(--accent-ink)]" />
-              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Аккаунт</span>
-                <span className="block text-xs text-[var(--ink-secondary)]">Вход по коду из письма</span>
+              <span className="min-w-0 flex-1">
+                {accountEmail ? (
+                  <>
+                    <span className="block truncate text-sm font-semibold" title={accountEmail}>
+                      {accountEmail}
+                    </span>
+                    <span className="block text-xs text-[var(--ink-secondary)]">
+                      Аккаунт · прогресс сохраняется
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="block text-sm font-semibold">Аккаунт</span>
+                    <span className="block text-xs text-[var(--ink-secondary)]">Вход по коду из письма</span>
+                  </>
+                )}
               </span>
               <HugeiconsIcon icon={ArrowRight01Icon} size={17} className="shrink-0 text-[var(--ink-secondary)]" />
             </button>
@@ -158,19 +172,20 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
             </div>
 
             <div className="border-t border-[var(--border-hairline)] pt-3">
-              <GlassButton
-                size="sm"
-                material="tinted"
-                className="w-full justify-center bg-red-600/90 text-white"
-                icon={<HugeiconsIcon icon={Delete02Icon} />}
+              <button
+                type="button"
+                className="apple-press flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#cc0014] px-4 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#b00011] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#cc0014]"
                 onClick={() => {
                   resetDialog.open();
                 }}
               >
-                {activeSubjectMeta
-                  ? `Сбросить прогресс (${activeSubjectMeta.shortTitle})`
-                  : 'Сбросить весь прогресс'}
-              </GlassButton>
+                <HugeiconsIcon icon={Delete02Icon} size={15} />
+                <span>
+                  {activeSubjectMeta
+                    ? `Сбросить прогресс (${activeSubjectMeta.shortTitle})`
+                    : 'Сбросить весь прогресс'}
+                </span>
+              </button>
             </div>
           </div>
           )}
@@ -193,7 +208,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
               size="sm"
               pendingLabel="Сбрасываем…"
               successLabel="Сброшено"
-              fillClassName="bg-red-600"
+              fillClassName="bg-[#cc0014]"
               onConfirm={handleConfirmReset}
             >
               Сдвиньте для сброса

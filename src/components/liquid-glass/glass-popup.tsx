@@ -237,6 +237,7 @@ const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: nu
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
 function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom) {
   let openDurationScale = 1
+  let openGlow = true
   /** Its own tempo (the `tempo` prop), if it has one; else the page's (see GlassTempo in engine.ts). */
   let tempo: GlassTempo | undefined
   const quick = () => tempoOf(tempo) === 'quick'
@@ -495,7 +496,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // A choice in a list lights the list around itself (GLOW.select): a list that stretches or
     // morphs out does it here, where that light can leave with the surface; a growing one
     // (a menu) leaves it to the engine, as every other surface does.
-    if (!host || (grows && inList)) return
+    if (!host || (grows && inList) || (!openGlow && !inList)) return
     // A growing surface takes no more of this light than the press: it stays at its point and
     // fades, without widening with the surface.
     if (grows) wide = false
@@ -762,7 +763,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // a surface on its way back in is never lit whole. A press on the control while the surface
     // is out (the one that closes it) lights the control alone.
     const tune = glowTune()
-    const wide = glowWide && blob && tune.cover > 0 ? smooth(0, 1, t) : 0
+    const wide = openGlow && glowWide && blob && tune.cover > 0 ? smooth(0, 1, t) : 0
     const spreading = clamp(glowSpread.x)
     // A soft close takes a choice's light along: it slides into the control with the surface and
     // fades there in its own time, where the opening played backwards puts it out as it leaves.
@@ -1765,7 +1766,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   const setOpenDurationScale = (next: number) => {
     openDurationScale = Number.isFinite(next) && next > 0 ? next : 1
   }
-  return { setTrigger, setPanel, setTempo, setSurface, setOpenDurationScale }
+  const setOpenGlow = (next: boolean) => {
+    openGlow = next
+  }
+  return { setTrigger, setPanel, setTempo, setSurface, setOpenDurationScale, setOpenGlow }
 }
 
 export type GlassPopup = ReturnType<typeof createMorph>
@@ -1860,11 +1864,12 @@ export function GlassPopupText({ children, delay = 0, className }: { children: s
 export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
 
 /** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
-export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, openDurationScale = 1, surface }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; openDurationScale?: number; surface?: GlassSurface } = {}): GlassPopup {
+export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, openDurationScale = 1, surface, openGlow = true }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; openDurationScale?: number; surface?: GlassSurface; openGlow?: boolean } = {}): GlassPopup {
   const popup = useMemo(() => createMorph(matchWidth, opening, from), [matchWidth, opening, from])
   // (Read on every frame: a change takes effect at once, with nothing made again.)
   popup.setTempo(tempo)
   popup.setOpenDurationScale(openDurationScale)
+  popup.setOpenGlow(openGlow)
   popup.setSurface(useGlassSurface(surface, DEFAULT_SURFACE))
   return popup
 }

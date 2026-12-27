@@ -356,20 +356,25 @@ button,
 .study-prose .katex {
   /* Contain the absolutely positioned MathML inside its own equation. */
   position: relative;
-  font-size: 1.5em;
+  font-size: 1.3em;
   max-width: 100%;
 }
 
-/* Long inline expressions need their own scroll range too. Keep display
-   math on its existing centered, horizontally scrollable line. */
+/* Keep inline math on the prose baseline when it fits; only equations
+   that exceed the line enable their own horizontal scroll range. */
 .study-prose .katex:not(:where(.katex-display > .katex)) {
   display: inline-block;
+  vertical-align: baseline;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.study-prose .katex[data-math-overflow]:not(:where(.katex-display > .katex)) {
   vertical-align: middle;
   overflow-x: auto;
-  overscroll-behavior-x: contain;
-  white-space: nowrap;
-  /* Allow for ink overhangs of accents and italic glyphs. */
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  /* Allow for ink overhangs of accents and italic glyphs while scrolling. */
   padding: 0.2em 0.12em;
   margin-block: -0.1em;
 }
@@ -453,7 +458,7 @@ button,
 }
 
 .study-prose .katex .study-punctuation {
-  font: normal calc(1em / 1.5) / 1 system-ui, sans-serif;
+  font: normal calc(1em / 1.3) / 1 system-ui, sans-serif;
   color: inherit;
 }
 

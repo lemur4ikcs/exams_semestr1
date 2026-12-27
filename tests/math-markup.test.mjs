@@ -42,9 +42,15 @@ test('vector ink does not trigger a scrollbar, but a wider formula does after re
       resize(formula);
       resize(content);
       assert.equal(formula['data-math-fits'], true);
+      assert.equal(formula['data-math-overflow'], false);
+      content.clientWidth = 57.4;
+      resize(content);
+      assert.equal(formula['data-math-fits'], true);
+      assert.equal(formula['data-math-overflow'], false);
       content.clientWidth = 160;
       resize(content);
       assert.equal(formula['data-math-fits'], false);
+      assert.equal(formula['data-math-overflow'], true);
       content.clientWidth = 51;
       stop();
       assert.equal(observed.size, 0);

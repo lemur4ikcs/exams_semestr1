@@ -18,7 +18,7 @@ import {
   SUBJECT_MAP,
   TOTAL_TICKETS_COUNT,
 } from '@/lib/datasets';
-import { examAuth } from '@/lib/examAuth';
+import { examAuth, type ExamSession } from '@/lib/examAuth';
 import {
   DEFAULT_SCHEDULE_PLAN,
   recordTicketLearnedToday,
@@ -525,7 +525,10 @@ type NavigationValue = Pick<StudyContextValue, 'route' | 'navigateHub' | 'naviga
   'selectTicket' | 'setMode' | 'sidebarOpen' | 'setSidebarOpen'>;
 type AppearanceValue = Pick<StudyContextValue, 'route' | 'themePref' | 'setThemePref' |
   'fontSize' | 'setFontSize' | 'resetPhysicsProgress' | 'resetGeometryProgress' | 'resetCalculusProgress'>;
-type SyncValue = Pick<StudyContextValue, 'syncStatus' | 'refreshSync'>;
+type SyncValue = Pick<StudyContextValue, 'syncStatus' | 'refreshSync'> & {
+  accountEmail: string | null;
+  authResolved: boolean;
+};
 type LightboxActions = Pick<StudyContextValue, 'openLightbox' | 'closeLightbox'>;
 type LightboxValue = LightboxActions & Pick<StudyContextValue, 'lightboxSvg'>;
 type ProgressValue = Omit<StudyContextValue,
@@ -544,6 +547,8 @@ const LightboxActionsContext = createContext<LightboxActions | null>(null);
 export function StudyProvider({ children }: { children: ReactNode }) {
   const [fields, setFields] = useState<FieldValues>(loadGuestFields);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [authResolved, setAuthResolved] = useState<boolean>(() => !examAuth.studyScope());
   const currentFields = useRef(fields);
   const cloud = useRef<ReturnType<typeof createStudySync> | null>(null);
   const publish = useCallback((next: FieldValues) => {
@@ -569,10 +574,19 @@ export function StudyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const scope = examAuth.studyScope();
-    if (!scope) return;
+    if (!scope) {
+      setAuthResolved(true);
+      return;
+    }
+    let live = true;
     let activeUser: string | null = null;
+    let handled = false;
     const claimKey = `${scope}:legacy-study-owner`;
-    const unsubscribe = examAuth.subscribe(session => {
+    const applySession = (session: ExamSession | null) => {
+      if (!live) return;
+      handled = true;
+      setAccountEmail(session?.user.email ?? null);
+      setAuthResolved(true);
       const id = session?.user.id ?? null;
       if (id === activeUser) return;
       cloud.current?.stop();
@@ -604,8 +618,15 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         sync.seedOnce('site-v3-schedule', loadScheduleSeed());
         sync.seedOnce('trainer-results', loadTrainerResults());
       }
+    };
+    const unsubscribe = examAuth.subscribe(applySession);
+    void examAuth.getSession().then((session) => {
+      if (!handled) applySession(session);
+    }).catch(() => {
+      if (live && !handled) setAuthResolved(true);
     });
     return () => {
+      live = false;
       unsubscribe();
       cloud.current?.stop();
       cloud.current = null;
@@ -1111,7 +1132,10 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     resetPhysicsProgress, resetGeometryProgress, resetCalculusProgress,
   }), [route, themePref, setThemePref, fontSize, setFontSize,
     resetPhysicsProgress, resetGeometryProgress, resetCalculusProgress]);
-  const sync = useMemo(() => ({ syncStatus, refreshSync }), [syncStatus, refreshSync]);
+  const sync = useMemo(
+    () => ({ syncStatus, refreshSync, accountEmail, authResolved }),
+    [syncStatus, refreshSync, accountEmail, authResolved],
+  );
   const lightboxActions = useMemo(() => ({ openLightbox, closeLightbox }), [openLightbox, closeLightbox]);
   const lightbox = useMemo(() => ({ ...lightboxActions, lightboxSvg }), [lightboxActions, lightboxSvg]);
 

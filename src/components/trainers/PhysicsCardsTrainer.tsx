@@ -629,7 +629,7 @@ export function PhysicsCardsTrainer() {
                 fillClassName="bg-[#0071e3]"
                 onConfirm={handleStartExam}
               >
-                Сдвиньте, чтобы вытянуть билет
+                Вытянуть билет
               </GlassSlideToConfirm>
             </div>
           ) : (
