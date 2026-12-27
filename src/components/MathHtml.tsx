@@ -3,6 +3,8 @@ import { setStudyMath } from '@/lib/math';
 import { useStudyLightboxActions } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
+const DIAGRAM = '.diagram-box, .diagram-card, figure.svg-figure';
+
 interface MathHtmlProps {
   html: string;
   className?: string;
@@ -72,16 +74,16 @@ export const MathHtml = memo(function MathHtml({
 
       // Open SVG diagram lightbox on tap/click
       if (zoomableDiagrams) {
-        const diagram = target.closest<HTMLElement>('.diagram-box, .diagram-card');
+        const diagram = target.closest<HTMLElement>(DIAGRAM);
         if (diagram) {
           const svg = diagram.querySelector('svg');
           if (svg) {
             // Use the authored caption. KaTeX textContent concatenates
             // the MathML, original TeX and visual glyphs without accents.
-            const index = Array.from(el.querySelectorAll('.diagram-box, .diagram-card')).indexOf(diagram);
+            const index = Array.from(el.querySelectorAll(DIAGRAM)).indexOf(diagram);
             const source = document.createElement('template');
             source.innerHTML = html;
-            const original = source.content.querySelectorAll('.diagram-box, .diagram-card')[index];
+            const original = source.content.querySelectorAll(DIAGRAM)[index];
             const caption = original?.querySelector('.diagram-caption, figcaption')?.innerHTML;
             openLightbox(svg.outerHTML, caption);
           }
@@ -89,8 +91,25 @@ export const MathHtml = memo(function MathHtml({
       }
     };
 
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLElement && e.target.matches(DIAGRAM)) {
+        e.preventDefault();
+        e.target.click();
+      }
+    };
+    if (zoomableDiagrams) {
+      for (const diagram of el.querySelectorAll<HTMLElement>(DIAGRAM)) {
+        diagram.tabIndex = 0;
+        diagram.setAttribute('role', 'button');
+        diagram.setAttribute('aria-haspopup', 'dialog');
+      }
+      el.addEventListener('keydown', handleKey);
+    }
     el.addEventListener('click', handleClick);
-    return () => el.removeEventListener('click', handleClick);
+    return () => {
+      el.removeEventListener('click', handleClick);
+      el.removeEventListener('keydown', handleKey);
+    };
   }, [html, openLightbox, zoomableDiagrams]);
 
   return <div ref={ref} className={cn('study-prose math-content', className)} />;

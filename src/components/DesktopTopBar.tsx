@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -56,6 +56,10 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
     setSidebarOpen,
   } = useStudyNavigation();
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+
+  useEffect(() => {
+    setSearchModalOpen(false);
+  }, [route.view, route.mode, route.ticketId]);
 
   const subject = route.view === 'hub' ? null : route.view;
   const meta = subject ? SUBJECT_MAP[subject] : null;
@@ -140,6 +144,12 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Поиск по всем билетам"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.defaultPrevented) setSearchModalOpen(false);
+            }}
             onClick={() => setSearchModalOpen(false)}
             className="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[2px] lg:flex min-[1520px]:hidden"
           >

@@ -151,7 +151,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     }
 
     const clearPill = () => {
-      for (const name of ['left', 'right', 'top', 'bottom', 'width', 'height', 'opacity']) pill.style.removeProperty(name)
+      for (const name of ['left', 'right', 'top', 'bottom', 'width', 'height', 'opacity', 'transform', 'transform-origin', 'border-radius']) pill.style.removeProperty(name)
     }
     const stop = () => {
       stopDriving?.()
@@ -178,12 +178,17 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       host.style.scale = `${bar.sx.toFixed(5)} ${bar.sy.toFixed(5)}`
       stretchGlass(host, bar.sx, bar.sy, STRETCH)
       const h = pillHeight(f)
-      pill.style.left = `${(lens.x - lens.w / 2).toFixed(2)}px`
-      pill.style.right = 'auto'
-      pill.style.top = `${((size.h - h) / 2).toFixed(2)}px`
-      pill.style.bottom = 'auto'
-      pill.style.width = `${lens.w.toFixed(2)}px`
-      pill.style.height = `${h.toFixed(2)}px`
+      // Move a fixed box without relaying out the tabs. Compensate the
+      // radius on both axes to preserve the original circular end caps.
+      if (!pill.style.transform) {
+        pill.style.left = pill.style.top = '0px'
+        pill.style.right = pill.style.bottom = 'auto'
+        pill.style.width = pill.style.height = '100px'
+        pill.style.transformOrigin = '0 0'
+      }
+      const radius = Math.min(lens.w, h) / 2
+      pill.style.borderRadius = `${100 * radius / lens.w}% / ${100 * radius / h}%`
+      pill.style.transform = `translate(${(lens.x - lens.w / 2).toFixed(2)}px, ${((size.h - h) / 2).toFixed(2)}px) scale(${lens.w / 100}, ${h / 100})`
       pill.style.opacity = (1 - up).toFixed(3)
       canvas.style.opacity = Math.min(1, up / COVERS).toFixed(3)
       host.toggleAttribute('data-glass-moving', up >= COVERS)

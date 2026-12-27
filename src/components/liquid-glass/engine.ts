@@ -1,3 +1,5 @@
+import { withSnapshotFrame } from './dom-snapshot'
+
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
 
@@ -3856,7 +3858,7 @@ function createEngine(): GlassEngine | null {
 
   let raf = 0
   let last = 0
-  const frame = (now: number) => {
+  const frame = (now: number) => withSnapshotFrame(() => {
     raf = 0
     if (dead) return
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60
@@ -3980,7 +3982,7 @@ function createEngine(): GlassEngine | null {
     // A fade of the surroundings asks for the next frame and for nothing else: it is no motion on
     // the page, and no picture waits for it to end.
     if (turning.size || waiting) wake()
-  }
+  })
   const wake = () => {
     if (!raf && !dead) raf = requestAnimationFrame(frame)
   }

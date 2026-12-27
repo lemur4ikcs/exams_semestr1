@@ -346,7 +346,7 @@ export function GeometryTrainer() {
                       <MathHtml html={currentQuiz.q} />
                     </div>
 
-                    <div className="mt-4 grid gap-2.5">
+                    <div className="mt-4 grid grid-cols-1 gap-2.5">
                       {currentQuiz.options.map((opt, idx) => {
                         const isPicked = selectedOpt === idx;
                         const isCorrect = idx === currentQuiz.correct;

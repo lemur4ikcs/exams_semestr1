@@ -287,7 +287,7 @@ export function CalculusClozeTrainer() {
                   key={idx}
                   type="button"
                   onClick={() => setRevealedBlanks((prev) => ({ ...prev, [bIdx]: false }))}
-                  className="mx-1 inline-flex items-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 align-baseline text-[var(--accent-ink)]"
+                  className="mx-1 inline-flex max-w-[calc(100%-0.5rem)] items-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 align-baseline text-[var(--accent-ink)]"
                 >
                   <MathHtml html={part.content} className="inline" />
                 </button>

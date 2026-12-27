@@ -792,6 +792,21 @@ export function textBehind(host: Element) {
 }
 let probe: HTMLCanvasElement | undefined
 
+// Several lenses photograph the same reader synchronously. Share its
+// measurements only inside one engine tick. Glass controls and their
+// animated children still need their own live geometry.
+type Measurements = { styles: Map<Element, CSSStyleDeclaration>; rects: Map<Element, DOMRect> }
+let frame: Measurements | undefined
+
+export function withSnapshotFrame(draw: () => void) {
+  frame = { styles: new Map(), rects: new Map() }
+  try {
+    draw()
+  } finally {
+    frame = undefined
+  }
+}
+
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions, textOnly = false) {
   const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options
   const originX = origin.left
@@ -803,8 +818,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   const range = document.createRange()
   const fonts = new Map<string, TextMetrics>()
 
-  const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
+  const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect, shared = false) => {
     if (skip?.(element)) return
+    shared = !!frame && (shared || element.tagName === 'MAIN') && !element.hasAttribute('data-glass-host')
     // (Each of these is read once: a computed value is worked out again on every read.)
     const display = style.display
     if (display === 'none' || style.visibility === 'hidden') return
@@ -844,7 +860,13 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           children.push({ node, childStyle: null, layer: 1, z: 0 })
           continue
         }
-        const childStyle = getComputedStyle(node)
+        if (node.hasAttribute('data-glass-skip') && skip?.(node)) continue
+        const cache = shared && !node.hasAttribute('data-glass-host') ? frame : undefined
+        let childStyle = cache?.styles.get(node)
+        if (!childStyle) {
+          childStyle = getComputedStyle(node)
+          cache?.styles.set(node, childStyle)
+        }
         // Most siblings on the way down to the region lie outside it, and nothing of such a box is
         // painted (see `walk`): it is left out here, before its place among its siblings is worked
         // out, which takes most of what is read of an element. Kept whatever its box: an element
@@ -853,7 +875,11 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         let rect: DOMRect | undefined
         const position = childStyle.position
         if (position !== 'fixed' && position !== 'sticky' && childStyle.display !== 'contents') {
-          rect = node.getBoundingClientRect()
+          rect = cache?.rects.get(node)
+          if (!rect) {
+            rect = node.getBoundingClientRect()
+            cache?.rects.set(node, rect)
+          }
           if (isEmpty(rect) || !intersects(rect)) continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
@@ -862,7 +888,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       // The sort is stable: within a layer, document order.
       children.sort((a, b) => a.layer - b.layer || a.z - b.z)
       for (const { node, childStyle, rect } of children) {
-        if (childStyle) walk(node as Element, opacity, false, childStyle, rect)
+        if (childStyle) walk(node as Element, opacity, false, childStyle, rect, shared)
         else if (node.nodeType === Node.TEXT_NODE) {
           ctx.globalAlpha = opacity
           const lines = drawText(ctx, node as Text, style, originX, originY, lang, intersects, range, fonts)

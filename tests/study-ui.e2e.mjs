@@ -1,0 +1,150 @@
+// npm run build && CHROMIUM_PATH=/path/to/chromium node tests/study-ui.e2e.mjs
+// Set BROWSER=webkit for Playwright WebKit. All requests stay in the local fixture.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve, sep } from 'node:path';
+
+const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
+const webkit = process.env.BROWSER === 'webkit';
+const browser = await (webkit ? playwright.webkit : playwright.chromium).launch({
+  executablePath: webkit ? process.env.WEBKIT_PATH : process.env.CHROMIUM_PATH,
+  args: webkit ? [] : ['--disable-webgl'],
+});
+const dist = resolve('dist');
+const origin = 'https://exam.test/';
+const errors = [];
+
+async function scenario(width) {
+  const mobile = width < 1024;
+  const context = await browser.newContext({
+    viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',
+  });
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    const path = resolve(dist, url.pathname.slice(1) || 'index.html');
+    if (url.origin + '/' !== origin || !path.startsWith(dist + sep)) return route.abort();
+    await route.fulfill({ path });
+  });
+  // Exercise the fallback without a GPU. The separate motion benchmarks use WebGL.
+  if (webkit) await context.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+      return name.startsWith('webgl') ? null : original.call(this, name, ...args);
+    };
+  });
+  const page = await context.newPage();
+  context.setDefaultTimeout(10000);
+  context.on('weberror', err => errors.push(String(err.error())));
+  const byName = name => page.getByRole('button', { name, exact: true });
+  const main = page.locator('main');
+  const route = () => new URL(page.url()).hash;
+  const reading = async id => {
+    await page.waitForURL(origin + '#/physics/' + id);
+    await main.locator('article header').getByText(new RegExp('Билет ' + id + ' из')).first().waitFor();
+    await main.locator('.katex').first().waitFor();
+  };
+  await page.goto(origin);
+  await byName('Настроить расписание').click();
+  await page.locator('#exam-date-physics').fill('2031-06-15');
+  await byName('Увеличить цель: Физика').click();
+  await byName('Сохранить план').click();
+  await byName('Изменить').waitFor();
+  await page.reload();
+  await byName('Изменить').click();
+  assert.equal(await page.locator('#exam-date-physics').inputValue(), '2031-06-15');
+  await byName('Отмена').click();
+  await byName('Физика: открыть теорию').click();
+  await reading(1);
+  if (mobile) {
+    await main.evaluate(el => { el.scrollTop = 320; });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '0');
+    await main.evaluate(async el => {
+      for (let i = 0; i < 8; i++) {
+        el.scrollTop -= 3;
+        await new Promise(requestAnimationFrame);
+      }
+    });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '1');
+    await page.setViewportSize({ width: 844, height: 320 });
+    await byName('Открыть оглавление билетов').tap();
+    const list = page.locator('.mobile-toc-popover .apple-scroll');
+    await list.waitFor();
+    assert.ok(await list.evaluate(el => el.clientHeight > 90));
+    await page.keyboard.press('ArrowRight');
+    assert.equal(route(), '#/physics/1');
+  }
+  const filter = page.getByLabel('Фильтр списка билетов');
+  await filter.fill('№ 2');
+  const rows = page.locator(mobile ? '.mobile-toc-popover .apple-scroll button' : 'aside .apple-scroll button');
+  assert.equal(await rows.count(), 1);
+  await rows.first().click();
+  await reading(2);
+  if (mobile) {
+    await byName('Закрыть оглавление').waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width, height: 844 });
+  } else {
+    await byName('Скрыть оглавление').click();
+    await page.keyboard.press('ArrowRight');
+    await reading(3);
+    await byName('Показать оглавление').waitFor();
+    await page.goBack();
+    await reading(2);
+    await byName('Показать оглавление').waitFor();
+  }
+  const diagram = main.locator('.diagram-box').first();
+  await diagram.focus();
+  await page.keyboard.press('Enter');
+  const viewer = page.getByRole('dialog', { name: 'Просмотр схемы' });
+  await viewer.waitFor();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(route(), '#/physics/2');
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden' });
+  assert.ok(await diagram.evaluate(el => el === document.activeElement));
+  await main.evaluate(el => { el.scrollTop = 0; });
+  await byName('Настройки: аккаунт, чтение и тема').click();
+  await byName('Закрыть настройки').waitFor();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('slider').first().press('End');
+  await page.waitForFunction(() => localStorage.exam_prep_font_size_v1 === '22');
+  assert.equal(route(), '#/physics/2');
+  await page.reload();
+  await reading(2);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('main .study-prose')).fontSize === '22px');
+  await byName('Поиск по всем билетам').click();
+  const search = page.getByRole('dialog', { name: 'Поиск по всем билетам' }).locator('input');
+  await search.fill('Асимптоты');
+  await page.getByText(/^№95\. Асимптоты/).first().click();
+  await page.waitForURL(origin + '#/calculus/exam/95');
+  await page.waitForFunction(() => localStorage.exam_calculus_official95_active_v1 === '95');
+  await main.locator('.katex').first().waitFor();
+  assert.ok(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.evaluate(() => { location.hash = '#/calculus/exam/1'; });
+  const figure = main.locator('figure.svg-figure').first();
+  await figure.waitFor();
+  await figure.evaluate(el => el.click());
+  await viewer.waitFor();
+  await viewer.locator('svg[viewBox]').last().waitFor();
+  await byName('Закрыть схему').click();
+  await viewer.waitFor({ state: 'hidden' });
+
+  // A new guest tab may mark a ticket for review without changing the daily log.
+  const second = await context.newPage();
+  await second.goto(origin + '#/physics/2');
+  await page.evaluate(() => { location.hash = '#/physics/2'; });
+  await reading(2);
+  await second.getByRole('button', { name: 'Повторить', exact: true }).click();
+  await byName('На повторении').waitFor();
+  await second.close();
+  await page.evaluate(() => { location.hash = '#/constructor'; });
+  await byName('Физика: открыть теорию').waitFor();
+  await context.close();
+  console.log('PASS', browser.browserType().name(), width);
+}
+
+try {
+  for (const width of [320, 1440]) await scenario(width);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}
