@@ -1,5 +1,11 @@
 # Прогресс
 
+## Выравнивание строчных формул KaTeX по базовой линии текста (dev)
+
+- В `src/index.css` для строчных формул `.study-prose .katex:not(:where(.katex-display > .katex))` возвращено выравнивание по базовой линии (`vertical-align: baseline; overflow: visible;`) без лишних вертикальных отступов — ранее глобальные `vertical-align: middle` и `overflow-x: auto; overflow-y: hidden` смещали формулы с верхними стрелками/выносными элементами (например, $\vec{b}$ рядом со словом «от») заметно ниже соседнего текста.
+- В `src/lib/math.ts` (`watchEquations`) добавлен атрибут `data-math-overflow` с допуском `0.5 px` на субпиксельное округление: горизонтальная прокрутка (`overflow-x: auto; overflow-y: hidden;`) и защитные отступы включаются только для формул, реально превышающих ширину строки. Оформление и размер формул (`1.5em`), а также выключные уравнения `.katex-display` не менялись.
+- **Проверки:** обновлены тесты в `tests/math-markup.test.mjs` — `node --experimental-strip-types --test tests/*.test.mjs` прошёл **61/61**; `npm run build` (`check:sync && tsc -b && vite build`) без ошибок (`index-BIiMOvnP.js`, `index-DdpfmJ4s.css`). В браузере проверены `1440×900`, `390×844` и `320×844` при тексте `22px` (включая фрагмент $\overrightarrow{AB}\in\vec{b}$ от $O\in\pi$ в вопросе №3 по ангему, физику, матанализ, шпаргалку и тренажёр пропусков): базовая линия совпадает, верхнего обрезания и переполнения страницы нет. Ветка `main` не изменялась.
+
 ## Вкладка «Слабые» во всех трёх предметах (dev)
 
 - Добавлены общий расчёт очереди `src/lib/weakQueue.ts` и единый компонент `src/components/trainers/WeakReviewSession.tsx` в стиле сайта.

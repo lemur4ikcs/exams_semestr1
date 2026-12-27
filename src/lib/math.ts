@@ -47,7 +47,11 @@ function watchEquations(root: HTMLElement) {
       affected.add(pair);
     }
     for (const { box, available, required } of affected) {
-      if (available && required) box.toggleAttribute('data-math-fits', required <= available);
+      if (available && required) {
+        const fits = required <= available + 0.5;
+        box.toggleAttribute('data-math-fits', fits);
+        box.toggleAttribute('data-math-overflow', !fits);
+      }
     }
   });
 
