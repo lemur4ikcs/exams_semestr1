@@ -277,7 +277,7 @@ export function StudyScheduleCard() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid grid-cols-1 items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                 <HugeiconsIcon icon={Calendar03Icon} size={20} />
