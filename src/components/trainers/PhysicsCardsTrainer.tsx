@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -21,8 +21,13 @@ import {
   SessionProgressHeader,
   SessionSummaryCard,
 } from '@/components/trainers/TrainerSessionChrome';
+import {
+  WeakReviewSession,
+  type WeakReviewItem,
+} from '@/components/trainers/WeakReviewSession';
 import { buildPhysicsFormulaCloze } from '@/lib/physicsFormulaCloze';
 import { extractPhysicsProofs } from '@/lib/subjectTrainers';
+import { buildWeakQueue, type WeakQueueMode } from '@/lib/weakQueue';
 import { PHYSICS_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
@@ -51,14 +56,16 @@ export function PhysicsCardsTrainer() {
     togglePhysicsLearned,
     togglePhysicsRepeat,
     markPhysicsFormulaDone,
+    setTrainerResult,
     navigateSubject,
   } = useStudy();
 
   const [mode, setMode] = useState<PhysicsTrainerMode>('formulas');
+  const [weakMode, setWeakMode] = useState<WeakQueueMode>('marked-only');
   const [section, setSection] = useState<string>('all');
   const [roundSize, setRoundSize] = useState<'5' | '10' | 'all'>('10');
 
-  // Session state for Formulas & Weak-spots
+  // Session state for Formulas & Cards
   const [sessionIds, setSessionIds] = useState<number[] | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -96,16 +103,65 @@ export function PhysicsCardsTrainer() {
     );
   }, [section]);
 
+  const scopedTicketIds = useMemo(
+    () => scopedTickets.map((t) => t.id),
+    [scopedTickets],
+  );
+
   const physicsProofs = useMemo(
     () => extractPhysicsProofs(scopedTickets),
     [scopedTickets],
   );
 
-  const weakTickets = useMemo(() => {
-    const repeated = scopedTickets.filter((t) => physicsRepeat[t.id]);
-    const unlearned = scopedTickets.filter((t) => !physicsRepeat[t.id] && !physicsLearned[t.id]);
-    return [...repeated, ...unlearned];
-  }, [scopedTickets, physicsRepeat, physicsLearned]);
+  const isPhysicsMarked = useCallback(
+    (id: number) => Boolean(physicsRepeat[id]),
+    [physicsRepeat],
+  );
+
+  const isPhysicsLearned = useCallback(
+    (id: number) => Boolean(physicsLearned[id]),
+    [physicsLearned],
+  );
+
+  const weakQueue = useMemo(
+    () =>
+      buildWeakQueue(
+        scopedTicketIds,
+        isPhysicsMarked,
+        isPhysicsLearned,
+        weakMode,
+      ),
+    [scopedTicketIds, isPhysicsMarked, isPhysicsLearned, weakMode],
+  );
+
+  const getWeakItem = useCallback(
+    (id: number): WeakReviewItem | null => {
+      const t = PHYSICS_DATA.tickets.find((item) => item.id === id);
+      if (!t) return null;
+      return {
+        id: t.id,
+        badge: `Билет №${t.id}`,
+        meta: t.pages,
+        title: t.title,
+        isMarked: Boolean(physicsRepeat[t.id]),
+        promptTitle: 'Проверьте себя по пунктам билета',
+        promptHtml: t.cardQuestionHtml,
+        answerHeading: 'Эталонные формулы и вывод',
+        renderAnswer: () => <MathHtml html={t.cardAnswerHtml} />,
+        theoryLabel: `Теория №${t.id}`,
+        onOpenTheory: () => navigateSubject('physics', t.id, 'notes'),
+      };
+    },
+    [physicsRepeat, navigateSubject],
+  );
+
+  const handleWeakGrade = useCallback(
+    (id: number, passed: boolean) => {
+      if (passed) togglePhysicsLearned(id, true);
+      else togglePhysicsRepeat(id, true);
+    },
+    [togglePhysicsLearned, togglePhysicsRepeat],
+  );
 
   const resetSession = () => {
     setSessionIds(null);
@@ -118,11 +174,7 @@ export function PhysicsCardsTrainer() {
   };
 
   const startSession = (customIds?: number[]) => {
-    const source =
-      customIds ??
-      (mode === 'weak'
-        ? weakTickets.map((t) => t.id)
-        : shuffleIds(scopedTickets.map((t) => t.id)));
+    const source = customIds ?? shuffleIds(scopedTicketIds);
 
     if (source.length === 0) {
       toast.info('В выбранном разделе нет подходящих билетов');
@@ -216,7 +268,7 @@ export function PhysicsCardsTrainer() {
     exam:
       'Симулятор реального экзамена: случайный билет, таймер, чек-лист пунктов и сверка с эталоном.',
     weak:
-      'Очередь из билетов, отмеченных на повторение и ещё не изученных в выбранном разделе.',
+      'Разбор слабых мест: выберите только отмеченные «Повторить» или очередь из отмеченных и неизученных.',
   };
 
   return (
@@ -239,7 +291,7 @@ export function PhysicsCardsTrainer() {
                   { value: 'proofs', label: `Доказательства (${physicsProofs.length})` },
                   { value: 'cards', label: 'Карточки' },
                   { value: 'exam', label: 'Экзамен' },
-                  { value: 'weak', label: `Слабые (${weakTickets.length})` },
+                  { value: 'weak', label: `Слабые (${weakQueue.activeIds.length})` },
                 ]}
               />
             </div>
@@ -275,13 +327,33 @@ export function PhysicsCardsTrainer() {
           label="Физика · Собери вывод"
           title="Собери вывод по физике"
           description="Расставьте перемешанные шаги вывода в правильном порядке"
-          onMissed={(item) => togglePhysicsRepeat(item.ticketId, true)}
+          onSolved={(item) => setTrainerResult('physics', 'proof', item.id, 'done')}
+          onMissed={(item) => {
+            setTrainerResult('physics', 'proof', item.id, 'repeat');
+            togglePhysicsRepeat(item.ticketId, true);
+          }}
           onOpenTheory={(id) => navigateSubject('physics', id, 'notes')}
         />
       )}
 
-      {/* MODE: FORMULAS CLOZE, CARDS & WEAK-SPOTS SESSION */}
-      {(mode === 'formulas' || mode === 'cards' || mode === 'weak') && (
+      {/* MODE: WEAK SPOTS */}
+      {mode === 'weak' && (
+        <WeakReviewSession
+          key={section}
+          subjectLabel="Физика"
+          emptyAllLearnedText="Все билеты раздела изучены"
+          orderedIds={scopedTicketIds}
+          isMarked={isPhysicsMarked}
+          isLearned={isPhysicsLearned}
+          weakMode={weakMode}
+          onWeakModeChange={setWeakMode}
+          getItem={getWeakItem}
+          onGrade={handleWeakGrade}
+        />
+      )}
+
+      {/* MODE: FORMULAS CLOZE & CARDS SESSION */}
+      {(mode === 'formulas' || mode === 'cards') && (
         <>
           {!sessionIds ? (
             <div className="rounded-[22px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-5 shadow-[var(--sheet-shadow)] sm:p-7">
@@ -290,14 +362,10 @@ export function PhysicsCardsTrainer() {
                   <h2 className="type-title text-lg font-semibold text-[var(--ink-primary)]">
                     {mode === 'formulas'
                       ? 'Раунд по пропускам формул'
-                      : mode === 'cards'
-                        ? 'Карточки по физике'
-                        : 'Разбор слабых мест'}
+                      : 'Карточки по физике'}
                   </h2>
                   <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    {mode === 'weak'
-                      ? `В очереди: ${weakTickets.length} (сначала отмеченные «Повторить», затем неизученные)`
-                      : `Доступно билетов в разделе: ${scopedTickets.length}`}
+                    {`Доступно билетов в разделе: ${scopedTickets.length}`}
                   </p>
                 </div>
 
@@ -319,12 +387,9 @@ export function PhysicsCardsTrainer() {
                   size="lg"
                   material="tinted"
                   className="w-full justify-center bg-[#0071e3] text-white sm:w-auto"
-                  disabled={mode === 'weak' && weakTickets.length === 0}
                   onClick={() => startSession()}
                 >
-                  {mode === 'weak' && weakTickets.length === 0
-                    ? 'Все билеты раздела изучены'
-                    : 'Начать раунд'}
+                  Начать раунд
                 </GlassButton>
               </div>
             </div>
@@ -333,9 +398,7 @@ export function PhysicsCardsTrainer() {
               title={
                 mode === 'formulas'
                   ? 'Раунд «Пропуски формул» завершён'
-                  : mode === 'cards'
-                    ? 'Раунд карточек завершён'
-                    : 'Разбор слабых мест завершён'
+                  : 'Раунд карточек завершён'
               }
               correctCount={correctCount}
               totalCount={sessionIds.length}
@@ -356,9 +419,7 @@ export function PhysicsCardsTrainer() {
                   label={
                     mode === 'formulas'
                       ? 'Физика · Пропуски формул'
-                      : mode === 'cards'
-                        ? 'Физика · Карточки'
-                        : 'Физика · Разбор слабых мест'
+                      : 'Физика · Карточки'
                   }
                   onExit={resetSession}
                 />
@@ -491,7 +552,7 @@ export function PhysicsCardsTrainer() {
 
                     {/* Thumb-friendly action bar */}
                     <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
-                      {(mode === 'weak' || mode === 'cards') && !weakRevealed ? (
+                      {mode === 'cards' && !weakRevealed ? (
                         <GlassButton
                           size="lg"
                           material="tinted"

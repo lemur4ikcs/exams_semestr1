@@ -145,3 +145,26 @@ test('full-site fields converge across two devices and propagate clear',async t=
   a.x.refresh()
   await wait(()=>a.last()['calculus:official:17']===null)
 })
+
+test('a rejected field stays pending without blocking other edits or pulls', async t=>{
+  const base=backend()
+  let supported=false
+  const rpc=async (uid,values)=>{
+    if(!supported && values['result:physics:new:1'])throw {code:'22023',message:'Unknown progress key'}
+    return base(uid,values)
+  }
+  const a=fixture(t,'future','U',rpc)
+  a.x.start({'result:physics:new:1':'done','physics:ticket:1':'learned'})
+  await wait(()=>a.status()==='error')
+  assert.equal((await base('U',{}))['physics:ticket:1'].v,'learned')
+  assert.equal(a.last()['result:physics:new:1'],'done')
+  assert.equal((await base('U',{}))['result:physics:new:1'],undefined)
+  await base('U',{'geometry:ticket:1':{v:'repeat',t:100,c:'laptop'}})
+  a.x.edit({'pref:theme':'dark'})
+  await wait(()=>a.status()==='error' && a.last()['geometry:ticket:1']==='repeat')
+  assert.equal((await base('U',{}))['pref:theme'].v,'dark')
+  supported=true
+  a.x.refresh()
+  await wait(()=>a.status()==='synced')
+  assert.equal((await base('U',{}))['result:physics:new:1'].v,'done')
+})

@@ -28,11 +28,10 @@ import {
   type StudySchedulePlan,
 } from '@/lib/studySchedule';
 import { createStudySync, type FieldValues, type SyncStatus } from '@/lib/studySync';
-import type { CalculusDataset, SubjectId, ThemePreference } from '@/types/study';
+import { progressKeysFor, trainerKey, trainerResultsFrom, type CalculusIndex, type TrainerResult, type TrainerResults } from '@/lib/studyFields';
+import type { SubjectId, ThemePreference } from '@/types/study';
 
-declare const __CALCULUS_PROGRESS_INDEX__: {
-  [K in keyof CalculusDataset]: Pick<CalculusDataset[K][number], 'id'>[];
-};
+declare const __CALCULUS_PROGRESS_INDEX__: CalculusIndex;
 const calculusIndex = __CALCULUS_PROGRESS_INDEX__;
 
 // Legacy localStorage keys preserved 1-to-1 so existing student progress never resets
@@ -52,7 +51,10 @@ const LS_LAST_VISIT = 'exam_prep_last_visit_v1';
 const LS_SCHEDULE_PLAN = 'exam_prep_schedule_v1';
 const LS_SCHEDULE_DAILY = 'exam_prep_daily_log_v1';
 
+const LS_TRAINER_RESULTS = 'exam_prep_trainer_results_v1';
+
 const guestKeys = new Set([
+  LS_TRAINER_RESULTS,
   LS_PHYSICS_LEARNED, LS_PHYSICS_REPEAT, LS_PHYSICS_FORMULAS, LS_PHYSICS_ACTIVE,
   LS_GEOMETRY, LS_GEOMETRY_FALLBACK, LS_CALCULUS, OFFICIAL_RATINGS_KEY,
   LS_CALCULUS_OFFICIAL_ACTIVE, LS_THEME, LS_FONT_SIZE, LS_LAST_VISIT, LS_SCHEDULE_PLAN, LS_SCHEDULE_DAILY,
@@ -214,20 +216,7 @@ function loadLastVisit(): LastVisit {
   return { subject: 'physics', ticketId: loadPhysicsActive(), mode: 'notes' };
 }
 
-const progressKeys = {
-  physics: [
-    ...PHYSICS_DATA.tickets.map(({id}) => `physics:ticket:${id}`),
-    ...PHYSICS_DATA.tickets.map(({id}) => `physics:formula:${id}`),
-  ],
-  'analytic-geometry': GEOMETRY_DATA.questions.map(({id}) => `geometry:ticket:${id}`),
-  calculus: [
-    ...calculusIndex.tickets.map(({id}) => `calculus:ticket:${id}`),
-    ...calculusIndex.cardItems.map(({id}) => `calculus:card:${id}`),
-    ...calculusIndex.clozeItems.map(({id}) => `calculus:cloze:${id}`),
-    ...calculusIndex.proofItems.map(({id}) => `calculus:proof:${id}`),
-  ],
-  calculusOfficial: officialQuestions.map(({id}) => `calculus:official:${id}`),
-};
+const progressKeys = progressKeysFor(calculusIndex);
 
 function clampFontSize(raw: unknown): number {
   const n = Number(raw);
@@ -279,8 +268,14 @@ function loadScheduleSeed(): FieldValues {
   return values;
 }
 
+function loadTrainerResults(): TrainerResults {
+  try {
+    return trainerResultsFrom(JSON.parse(safeGet(LS_TRAINER_RESULTS) ?? '{}'));
+  } catch { return {}; }
+}
+
 function loadGuestFields(): FieldValues {
-  const values: FieldValues = {};
+  const values: FieldValues = loadTrainerResults();
   const learned = loadBoolMap(LS_PHYSICS_LEARNED);
   const repeat = loadBoolMap(LS_PHYSICS_REPEAT);
   const formulas = new Set(loadNumberList(LS_PHYSICS_FORMULAS));
@@ -380,6 +375,7 @@ function saveGuestFields(fields: FieldValues, changes: FieldValues) {
   const hasPrefix = (prefix: string) => keys.some(key => key.startsWith(prefix));
   const has = (key: string) => Object.prototype.hasOwnProperty.call(changes, key);
   // Navigation is the common path: save just the route, not every subject or its marks.
+  if (hasPrefix('result:')) safeSet(LS_TRAINER_RESULTS, JSON.stringify(trainerResultsFrom(fields)));
   if (has('active:physics')) safeSet(LS_PHYSICS_ACTIVE, String(fields['active:physics']));
   if (has('active:calculus-official')) safeSet(LS_CALCULUS_OFFICIAL_ACTIVE, String(fields['active:calculus-official']));
   if (has('pref:theme')) safeSet(LS_THEME, String(fields['pref:theme']));
@@ -505,6 +501,9 @@ interface StudyContextValue {
   toggleCalculusProofSolved: (proofId: string, solved?: boolean) => void;
   resetCalculusProgress: () => boolean;
 
+  trainerResults: TrainerResults;
+  setTrainerResult: (subject: SubjectId, kind: string, id: string | number, result: TrainerResult | null) => void;
+
   // Schedule & Daily Reminder
   schedulePlan: StudySchedulePlan;
   dailyStudyLog: DailyStudyLog;
@@ -603,6 +602,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       if (claim === id || !claim) {
         sync.seedOnce('site-v2', loadSiteSyncV2Seed());
         sync.seedOnce('site-v3-schedule', loadScheduleSeed());
+        sync.seedOnce('trainer-results', loadTrainerResults());
       }
     });
     return () => {
@@ -891,8 +891,15 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     edit({ [`physics:formula:${ticketId}`]: done ? true : null });
   }, [edit]);
 
+  const trainerResults = useMemo(() => trainerResultsFrom(fields), [fields]);
+  const setTrainerResult = useCallback<StudyContextValue['setTrainerResult']>((subject, kind, id, result) => {
+    edit({ [trainerKey(subject, kind, id)]: result });
+  }, [edit]);
+
   const reset = useCallback((subject: SubjectId) => {
-    edit(Object.fromEntries(progressKeys[subject].map(key => [key, null])));
+    const results = Object.keys(currentFields.current).filter(k => k.startsWith(`result:${subject}:`));
+    const keys = subject === 'calculus' ? progressKeys.calculusOfficial : progressKeys[subject];
+    edit(Object.fromEntries([...keys, ...results].map(key => [key, null])));
   }, [edit]);
   const resetPhysicsProgress = useCallback(() => reset('physics'), [reset]);
   const resetGeometryProgress = useCallback(() => reset('analytic-geometry'), [reset]);
@@ -905,9 +912,9 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     else edit(changes);
   }, [edit, withDailyLearned]);
   const resetCalculusProgress = useCallback(() => {
-    edit(Object.fromEntries(progressKeys.calculusOfficial.map(key => [key, null])));
+    reset('calculus');
     return true;
-  }, [edit]);
+  }, [reset]);
 
   const setGeometryStatus = useCallback((id: number, status: GeometryStatus | null) => {
     const key = `geometry:ticket:${id}`;
@@ -1041,6 +1048,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       markCalculusCloze,
       toggleCalculusProofSolved,
       resetCalculusProgress,
+      trainerResults,
+      setTrainerResult,
       schedulePlan,
       dailyStudyLog,
       setSchedulePlan,
@@ -1080,6 +1089,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       markCalculusCloze,
       toggleCalculusProofSolved,
       resetCalculusProgress,
+      trainerResults,
+      setTrainerResult,
       schedulePlan,
       dailyStudyLog,
       setSchedulePlan,

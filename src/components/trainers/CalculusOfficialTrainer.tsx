@@ -1,13 +1,15 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { BookOpen01Icon, CheckmarkCircle02Icon, EyeIcon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { SessionProgressHeader, SessionSummaryCard } from '@/components/trainers/TrainerSessionChrome';
+import { WeakReviewSession, type WeakReviewItem } from '@/components/trainers/WeakReviewSession';
 import { OfficialAnswer } from '@/components/readers/CalculusExamReader';
 import questions from '@/data/calculus-exam-questions.json';
 import { type OfficialRating } from '@/lib/calculusOfficialProgress';
 import { officialCalculusUrl } from '@/lib/calculusOfficialRoute';
+import { buildWeakQueue, type WeakQueueMode } from '@/lib/weakQueue';
 import { useStudy } from '@/store/useStudyStore';
 
 const CalculusClozeTrainer = lazy(() =>
@@ -24,12 +26,12 @@ const CalculusExamSimulator = lazy(() =>
 );
 
 type Props = { questionId?: number; legacySource?: number };
-type CalcMode = 'recall' | 'cloze' | 'proof-builder' | 'cards' | 'exam';
+type CalcMode = 'recall' | 'cloze' | 'proof-builder' | 'cards' | 'exam' | 'weak';
 type Scope = 'all' | 'repeat';
 type Size = '10' | '20' | 'all';
 type Round = { ids: number[]; index: number; score: number; missed: number[] };
 
-const MODE_OPTIONS = [
+const BASE_MODE_OPTIONS = [
   { value: 'recall', label: 'Самопроверка' },
   { value: 'cloze', label: 'Пропуски' },
   { value: 'proof-builder', label: 'Доказательства' },
@@ -38,6 +40,7 @@ const MODE_OPTIONS = [
 ];
 
 const byId = new Map(questions.map(q => [q.id, q]));
+const OFFICIAL_IDS = questions.map(q => q.id);
 const fresh = (ids: number[]): Round => ({ ids, index: 0, score: 0, missed: [] });
 function shuffled(ids: number[]) {
   const values = [...ids];
@@ -54,7 +57,60 @@ export default function CalculusOfficialTrainer(props: Props) {
 }
 
 function TrainerShell({ questionId, legacySource }: Props) {
+  const { officialRatings, setOfficialRating } = useStudy();
   const [mode, setMode] = useState<CalcMode>('recall');
+  const [weakMode, setWeakMode] = useState<WeakQueueMode>('marked-only');
+
+  const isMarked = useCallback(
+    (id: number) => officialRatings[id] === 'repeat',
+    [officialRatings],
+  );
+
+  const isLearned = useCallback(
+    (id: number) => officialRatings[id] === 'known',
+    [officialRatings],
+  );
+
+  const weakQueue = useMemo(
+    () => buildWeakQueue(OFFICIAL_IDS, isMarked, isLearned, weakMode),
+    [isMarked, isLearned, weakMode],
+  );
+
+  const modeOptions = useMemo(
+    () => [
+      ...BASE_MODE_OPTIONS,
+      { value: 'weak', label: `Слабые (${weakQueue.activeIds.length})` },
+    ],
+    [weakQueue.activeIds.length],
+  );
+
+  const getWeakItem = useCallback(
+    (id: number): WeakReviewItem | null => {
+      const q = byId.get(id);
+      if (!q) return null;
+      return {
+        id: q.id,
+        badge: `Вопрос №${q.id}`,
+        meta: q.status === 'partial' ? 'Есть пробелы в материалах' : undefined,
+        title: q.title,
+        isMarked: officialRatings[q.id] === 'repeat',
+        answerHeading: 'Ответ',
+        renderAnswer: () => <OfficialAnswer questionId={q.id} />,
+        theoryLabel: `Теория №${q.id}`,
+        onOpenTheory: () => {
+          window.location.hash = officialCalculusUrl(q.id);
+        },
+      };
+    },
+    [officialRatings],
+  );
+
+  const handleWeakGrade = useCallback(
+    (id: number, passed: boolean) => {
+      setOfficialRating(id, passed ? 'known' : 'repeat');
+    },
+    [setOfficialRating],
+  );
 
   return (
     <section aria-label="Тренажёры по математическому анализу" className="mx-auto w-full max-w-[1240px] space-y-4">
@@ -66,15 +122,34 @@ function TrainerShell({ questionId, legacySource }: Props) {
               size="md"
               value={mode}
               onValueChange={(v) => setMode(v as CalcMode)}
-              options={MODE_OPTIONS}
+              options={modeOptions}
             />
           </div>
         </div>
+        {mode === 'weak' && (
+          <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            Разбор слабых мест: выберите только отмеченные «Повторить» или очередь из отмеченных и неизученных.
+          </p>
+        )}
       </div>
 
       {mode === 'recall' && <RecallRound questionId={questionId} legacySource={legacySource} />}
 
-      {mode !== 'recall' && (
+      {mode === 'weak' && (
+        <WeakReviewSession
+          subjectLabel="Математический анализ"
+          emptyAllLearnedText="Все вопросы изучены"
+          orderedIds={OFFICIAL_IDS}
+          isMarked={isMarked}
+          isLearned={isLearned}
+          weakMode={weakMode}
+          onWeakModeChange={setWeakMode}
+          getItem={getWeakItem}
+          onGrade={handleWeakGrade}
+        />
+      )}
+
+      {mode !== 'recall' && mode !== 'weak' && (
         <Suspense
           fallback={
             <p role="status" className="rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] p-6 text-center text-sm text-[var(--ink-secondary)] shadow-[var(--sheet-shadow)]">
