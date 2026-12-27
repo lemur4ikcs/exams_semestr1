@@ -35,7 +35,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export function GeometryTrainer() {
-  const { geometryStatuses, setGeometryStatus, navigateSubject } = useStudy();
+  const { geometryStatuses, setGeometryStatus, navigateSubject, setTrainerResult } = useStudy();
   const [subMode, setSubMode] = useState<GeoTrainerSub>('quiz');
 
   // Blitz Quiz session state
@@ -283,7 +283,11 @@ export function GeometryTrainer() {
           label="Аналитическая геометрия · Собери доказательство"
           title="Собери доказательство по ангему"
           description="Расставьте перемешанные шаги доказательства в правильном порядке"
-          onMissed={(item) => setGeometryStatus(item.ticketId, 'repeat')}
+          onSolved={(item) => setTrainerResult('analytic-geometry', 'proof', item.id, 'done')}
+          onMissed={(item) => {
+            setTrainerResult('analytic-geometry', 'proof', item.id, 'repeat');
+            setGeometryStatus(item.ticketId, 'repeat');
+          }}
           onOpenTheory={(id) => navigateSubject('analytic-geometry', id, 'theory')}
         />
       )}

@@ -110,7 +110,7 @@ export function sanitizeDailyLog(raw: unknown, today: string = localDateKey()): 
   for (const id of SUBJECT_IDS) {
     const list = doneRaw[id];
     if (Array.isArray(list)) {
-      done[id] = [...new Set(list.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 200))].sort(
+      done[id] = [...new Set(list.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999999))].sort(
         (a, b) => a - b,
       );
     } else {

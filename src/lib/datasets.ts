@@ -1,6 +1,6 @@
-import officialQuestions from '@/data/calculus-exam-questions.json';
-import geometryRaw from '@/data/geometry.json';
-import physicsRaw from '@/data/physics.json';
+import officialQuestions from '../data/calculus-exam-questions.json' with { type: 'json' };
+import geometryRaw from '../data/geometry.json' with { type: 'json' };
+import physicsRaw from '../data/physics.json' with { type: 'json' };
 import type {
   GeometryDataset,
   PhysicsDataset,

@@ -73,6 +73,14 @@ export function createStudySync(o:Options) {
   let rendered='', status:SyncStatus|undefined
   // Immutable journal entries: one tab can never overwrite another tab's unsent operation.
   const journal=new Map<string,SyncFields>()
+  // A new or malformed field must not hold back the rest of the journal.
+  // Defer only a specific version, never discard it or report it as synced.
+  const deferred=new Map<string,SyncStamp>()
+  let batchSize=100
+  function ready(k:string,e:SyncStamp){
+    const held=deferred.get(k)
+    return (!held || cmp(held,e)!==0) && (!cache[k] || cmp(e,cache[k])>0)
+  }
   let request:AbortController|undefined
   function readJournal(){
     const disk=keys(ops)
@@ -113,15 +121,19 @@ export function createStudySync(o:Options) {
     set(key,JSON.stringify(patch));journal.set(key,patch);merge(pending,patch);clock=Math.max(clock,now)
     return true
   }
-  function schedule(ms:number){
+  function schedule(ms:number,retryDeferred=false){
     if(!active)return
-    clearTimeout(timer); timer=setTimeout(()=>{timer=undefined;void flush()},ms)
+    clearTimeout(timer); timer=setTimeout(()=>{
+      timer=undefined
+      if(retryDeferred)deferred.clear()
+      void flush()
+    },ms)
   }
   async function flush(){
     if(!active||busy)return
     readJournal()
     if(isOffline()){changeStatus('offline');return}
-    const batch=Object.fromEntries(Object.entries(pending).filter(([k,e])=>!cache[k] || cmp(e,cache[k])>0).slice(0,100))
+    const batch=Object.fromEntries(Object.entries(pending).filter(([k,e])=>ready(k,e)).slice(0,batchSize))
     const uploading=Object.keys(batch).length>0
     if(uploading||status!=='synced')changeStatus('syncing')
     busy=true
@@ -141,15 +153,35 @@ export function createStudySync(o:Options) {
           del(key);journal.delete(key)
         }
       }
-      readJournal();publish();failures=0
-      if(journal.size) {changeStatus('syncing');schedule(50)} else changeStatus('synced')
-    } catch {
+      readJournal();publish();failures=0;batchSize=100
+      if(!journal.size) {
+        deferred.clear()
+        changeStatus('synced')
+      } else if(Object.entries(pending).some(([k,e])=>ready(k,e))) {
+        changeStatus('syncing');schedule(50)
+      } else {
+        changeStatus('error');failures=1;schedule(60000,true)
+      }
+    } catch (error) {
       if(!active)return
+      // Only a field validation error permits splitting. Timeouts, auth
+      // errors and storage limits retain the original batch and backoff.
+      if(uploading && !isOffline() && object(error) && error.code==='22023' &&
+        typeof error.message==='string' && /^(Unknown progress key|Invalid progress (value|clock)|Invalid cell|Progress key too long|Progress clock out of range)$/.test(error.message)){
+        const fields=Object.entries(batch)
+        if(fields.length>1) batchSize=Math.ceil(fields.length/2)
+        else {
+          deferred.set(fields[0][0],fields[0][1])
+          batchSize=100
+        }
+        schedule(175)
+        return
+      }
       changeStatus(isOffline()?'offline':'error')
       if(!isOffline()) schedule(Math.min(60000,1000*2**Math.min(6,failures++)))
     } finally {clearTimeout(deadline);controller.signal.removeEventListener('abort',rejectAbort);request=undefined;busy=false}
   }
-  function refresh(){ if(active){changeStatus(isOffline()?'offline':'syncing');schedule(0)} }
+  function refresh(){ if(active){changeStatus(isOffline()?'offline':'syncing');schedule(0,true)} }
   function localChange(e:StorageEvent){
     if(!active || (e.key!==null && !e.key.startsWith(ns)))return
     loadCache();readJournal();publish()

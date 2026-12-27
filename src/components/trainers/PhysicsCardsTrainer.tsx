@@ -51,6 +51,7 @@ export function PhysicsCardsTrainer() {
     togglePhysicsLearned,
     togglePhysicsRepeat,
     markPhysicsFormulaDone,
+    setTrainerResult,
     navigateSubject,
   } = useStudy();
 
@@ -275,7 +276,11 @@ export function PhysicsCardsTrainer() {
           label="Физика · Собери вывод"
           title="Собери вывод по физике"
           description="Расставьте перемешанные шаги вывода в правильном порядке"
-          onMissed={(item) => togglePhysicsRepeat(item.ticketId, true)}
+          onSolved={(item) => setTrainerResult('physics', 'proof', item.id, 'done')}
+          onMissed={(item) => {
+            setTrainerResult('physics', 'proof', item.id, 'repeat');
+            togglePhysicsRepeat(item.ticketId, true);
+          }}
           onOpenTheory={(id) => navigateSubject('physics', id, 'notes')}
         />
       )}

@@ -1,3 +1,5 @@
+import questions from '../data/calculus-exam-questions.json' with { type: 'json' };
+
 export type OfficialRating = 'repeat' | 'known';
 export type OfficialRatings = Partial<Record<number, OfficialRating>>;
 export const OFFICIAL_RATINGS_KEY = 'exam_calculus_official95_self_check_v1';
@@ -7,7 +9,7 @@ export function decodeOfficialRatings(raw: string | null): OfficialRatings {
     const input: unknown = JSON.parse(raw ?? '{}');
     if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
     return Object.fromEntries(Object.entries(input).filter(([id, value]) =>
-      /^[1-9]\d*$/.test(id) && Number(id) <= 95 && (value === 'repeat' || value === 'known'),
+      /^[1-9]\d*$/.test(id) && Number(id) <= questions.length && (value === 'repeat' || value === 'known'),
     ));
   } catch {
     return {};
