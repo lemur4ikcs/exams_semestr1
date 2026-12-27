@@ -7,6 +7,7 @@ import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
 import { SvgLightbox } from '@/components/SvgLightbox';
 import { TicketListPanel } from '@/components/TicketListPanel';
+import { WelcomeDialog } from '@/components/WelcomeDialog';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { StudyProvider, useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
@@ -293,6 +294,7 @@ export default function App() {
     <AppErrorBoundary>
       <StudyProvider>
         <StudyShell />
+        <WelcomeDialog />
         <GlassToaster side="top" align="end" />
       </StudyProvider>
     </AppErrorBoundary>

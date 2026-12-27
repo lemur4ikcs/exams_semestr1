@@ -109,7 +109,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
     />
   );
   const ticketControl = showTicketBtn ? (
-    <GlassPopover key="tickets" controller={tocController}
+    <GlassPopover key="tickets" controller={tocController} openGlow={false}
       onOpenChange={(open) => {
         setTocOpen(open);
         if (open) setTocLive(true);

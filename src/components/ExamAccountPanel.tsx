@@ -45,7 +45,15 @@ function messageFor(error: unknown) {
   return errors[key] || 'Не удалось выполнить действие. Попробуйте ещё раз.';
 }
 
-export function ExamAccountPanel({ onBack }: { onBack: () => void }) {
+export function ExamAccountPanel({
+  onBack,
+  backLabel = '‹ К настройкам',
+  onSignedIn,
+}: {
+  onBack: () => void;
+  backLabel?: string;
+  onSignedIn?: (email: string) => void;
+}) {
   const id = useId();
   const { syncStatus, refreshSync } = useStudySyncStatus();
   const progressStatus = {
@@ -148,6 +156,7 @@ export function ExamAccountPanel({ onBack }: { onBack: () => void }) {
       remember(null);
       if (!mounted.current) return;
       setSession(account); setPending(null); setCode('');
+      onSignedIn?.(account.user.email);
       requestAnimationFrame(() => signedInLine.current?.focus());
     });
   }
@@ -168,7 +177,7 @@ export function ExamAccountPanel({ onBack }: { onBack: () => void }) {
   return (
     <section aria-label="Вход по электронной почте" className="mt-2 text-sm text-[var(--ink-primary)]"
       onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation(); }}>
-      <button ref={back} type="button" className={link} onClick={onBack}>‹ К настройкам</button>
+      <button ref={back} type="button" className={link} onClick={onBack}>{backLabel}</button>
       {!online && <p role="status" className="mb-3 text-sm text-[var(--ink-secondary)]">Для входа нужен интернет. Учиться можно и без входа.</p>}
       {!configured ? <p role="status">Вход пока не настроен. Материалы доступны без аккаунта.</p>
         : loading ? <p role="status">Проверяем вход…</p>

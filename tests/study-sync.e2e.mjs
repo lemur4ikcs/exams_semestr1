@@ -120,7 +120,7 @@ try {
   const upload = (id,val,uid=A) => waitFor(()=>docs.get(uid)[field(id)]?.v===val,'uploaded ticket '+id+' as '+val);
   const openAccount = async page => {
     await page.getByRole('button',{name:'Настройки: аккаунт, чтение и тема'}).click();
-    await page.getByRole('button',{name:/Аккаунт.*Вход по коду из письма/}).click();
+    await page.getByRole('button',{name:/Аккаунт/}).click();
   };
   const closeAccount = page => page.getByRole('button',{name:'Закрыть настройки'}).click();
 
