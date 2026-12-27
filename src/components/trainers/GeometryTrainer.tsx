@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -16,14 +16,20 @@ import {
   SessionSummaryCard,
 } from '@/components/trainers/TrainerSessionChrome';
 import {
+  WeakReviewSession,
+  type WeakReviewItem,
+} from '@/components/trainers/WeakReviewSession';
+import { geometryProperties } from '@/lib/geometryProperties';
+import {
   buildGeometryFormulaCloze,
   extractGeometryProofs,
 } from '@/lib/subjectTrainers';
+import { buildWeakQueue, type WeakQueueMode } from '@/lib/weakQueue';
 import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
 
-type GeoTrainerSub = 'quiz' | 'cloze' | 'proofs' | 'cards';
+type GeoTrainerSub = 'quiz' | 'cloze' | 'proofs' | 'cards' | 'weak';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -37,6 +43,7 @@ function shuffle<T>(arr: T[]): T[] {
 export function GeometryTrainer() {
   const { geometryStatuses, setGeometryStatus, navigateSubject, setTrainerResult } = useStudy();
   const [subMode, setSubMode] = useState<GeoTrainerSub>('quiz');
+  const [weakMode, setWeakMode] = useState<WeakQueueMode>('marked-only');
 
   // Blitz Quiz session state
   const [quizRange, setQuizRange] = useState<string>('all');
@@ -84,6 +91,76 @@ export function GeometryTrainer() {
   const allProofs = useMemo(
     () => extractGeometryProofs(GEOMETRY_DATA.questions),
     [],
+  );
+
+  const geometryIds = useMemo(
+    () => GEOMETRY_DATA.questions.map((q) => q.id),
+    [],
+  );
+
+  const isGeoMarked = useCallback(
+    (id: number) => geometryStatuses[id] === 'repeat',
+    [geometryStatuses],
+  );
+
+  const isGeoLearned = useCallback(
+    (id: number) => geometryStatuses[id] === 'learned',
+    [geometryStatuses],
+  );
+
+  const weakQueue = useMemo(
+    () => buildWeakQueue(geometryIds, isGeoMarked, isGeoLearned, weakMode),
+    [geometryIds, isGeoMarked, isGeoLearned, weakMode],
+  );
+
+  const getWeakItem = useCallback(
+    (id: number): WeakReviewItem | null => {
+      const q = GEOMETRY_DATA.questions.find((item) => item.id === id);
+      if (!q) return null;
+      return {
+        id: q.id,
+        badge: `Вопрос №${q.id}`,
+        meta: q.section,
+        title: q.title,
+        isMarked: geometryStatuses[q.id] === 'repeat',
+        answerHeading: 'Ответ по конспекту',
+        renderAnswer: () => (
+          <div className="space-y-4">
+            {q.blocks.map((block, idx) => (
+              <div
+                key={`${q.id}-weak-b-${idx}`}
+                className="border-t border-[var(--border-hairline)] pt-3 first:border-t-0 first:pt-0"
+              >
+                <div className="mb-1.5 text-xs font-semibold text-[var(--ink-secondary)]">
+                  {block.label}
+                </div>
+                <MathHtml html={geometryProperties(block.html)} />
+                {block.proof && (
+                  <details className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-sheet)]/70 px-3">
+                    <summary className="cursor-pointer py-2 text-xs font-semibold text-[var(--ink-secondary)]">
+                      Доказательство
+                    </summary>
+                    <div className="pb-3">
+                      <MathHtml html={geometryProperties(block.proof)} />
+                    </div>
+                  </details>
+                )}
+              </div>
+            ))}
+          </div>
+        ),
+        theoryLabel: `Теория №${q.id}`,
+        onOpenTheory: () => navigateSubject('analytic-geometry', q.id, 'theory'),
+      };
+    },
+    [geometryStatuses, navigateSubject],
+  );
+
+  const handleWeakGrade = useCallback(
+    (id: number, passed: boolean) => {
+      setGeometryStatus(id, passed ? 'learned' : 'repeat');
+    },
+    [setGeometryStatus],
   );
 
   const scopedProofs = useMemo(
@@ -230,6 +307,7 @@ export function GeometryTrainer() {
                   { value: 'cloze', label: `Пропуски (${clozeCards.length})` },
                   { value: 'proofs', label: `Доказательства (${allProofs.length})` },
                   { value: 'cards', label: `Карточки (${GEOMETRY_DATA.flashcards.length})` },
+                  { value: 'weak', label: `Слабые (${weakQueue.activeIds.length})` },
                 ]}
               />
             </div>
@@ -247,7 +325,7 @@ export function GeometryTrainer() {
               }}
               options={quizRanges}
             />
-          ) : (
+          ) : subMode !== 'weak' ? (
             <GlassTabs
               aria-label="Фильтр вопросов"
               size="sm"
@@ -261,7 +339,7 @@ export function GeometryTrainer() {
                 { value: 'repeat', label: 'На повторении' },
               ]}
             />
-          )}
+          ) : null}
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
@@ -271,9 +349,26 @@ export function GeometryTrainer() {
               ? 'Ключевые формулы и утверждения скрыты. Нажмите на пропуск, чтобы проверить себя, и оцените ответ.'
               : subMode === 'proofs'
                 ? 'Соберите доказательство теоремы из перемешанных шагов в правильном логическом порядке.'
-                : 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'}
+                : subMode === 'weak'
+                  ? 'Разбор слабых мест: выберите только отмеченные «Повторить» или очередь из отмеченных и неизученных.'
+                  : 'Короткие вопросы по билетам для активного вспоминания: откройте ответ и отметьте, нужно ли повторить.'}
         </p>
       </div>
+
+      {/* WEAK SPOTS */}
+      {subMode === 'weak' && (
+        <WeakReviewSession
+          subjectLabel="Аналитическая геометрия"
+          emptyAllLearnedText="Все вопросы изучены"
+          orderedIds={geometryIds}
+          isMarked={isGeoMarked}
+          isLearned={isGeoLearned}
+          weakMode={weakMode}
+          onWeakModeChange={setWeakMode}
+          getItem={getWeakItem}
+          onGrade={handleWeakGrade}
+        />
+      )}
 
       {/* PROOFS BUILDER */}
       {subMode === 'proofs' && (
