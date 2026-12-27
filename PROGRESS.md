@@ -1,5 +1,10 @@
 # Прогресс
 
+## Размер математического текста 1.3× по всему сайту (dev)
+
+- В `src/index.css` размер математического текста `.study-prose .katex` уменьшен с `1.5em` до `1.3em` относительно обычного текста по всему сайту; синхронно обновлён обратный масштаб привязанной пунктуации `.study-prose .katex .study-punctuation` (`calc(1em / 1.3)`), чтобы знаки препинания оставались в размер обычного текста.
+- **Проверки:** `node --experimental-strip-types --test tests/*.test.mjs` — **61/61** прошли; `npm run build` (`check:sync && tsc -b && vite build`) без ошибок (`index-BNooiAFS.js`, `index-CdQu0Y5i.css`). Ветка `main` не изменялась.
+
 ## Выравнивание строчных формул KaTeX по базовой линии текста (dev)
 
 - В `src/index.css` для строчных формул `.study-prose .katex:not(:where(.katex-display > .katex))` возвращено выравнивание по базовой линии (`vertical-align: baseline; overflow: visible;`) без лишних вертикальных отступов — ранее глобальные `vertical-align: middle` и `overflow-x: auto; overflow-y: hidden` смещали формулы с верхними стрелками/выносными элементами (например, $\vec{b}$ рядом со словом «от») заметно ниже соседнего текста.
