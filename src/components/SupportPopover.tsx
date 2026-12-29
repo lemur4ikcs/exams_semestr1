@@ -91,9 +91,9 @@ export function SupportProvider({ children }: { children: ReactNode }) {
           anchor={fromSettings ? anchor : undefined}
           finalFocus={fromSettings ? () => anchor?.querySelector('button') : 'trigger'}
           aria-label="Техническая поддержка"
-          className="!w-[400px] !max-w-[calc(100vw-24px)] !p-0"
+          className="!w-[400px] !max-w-[calc(100vw-24px)] !p-[6px]"
         >
-          <div className="relative overflow-hidden rounded-[26px]">
+          <div className="relative overflow-hidden rounded-[20px]">
             {!widget && (
               <div role="status" className="absolute inset-0 grid place-content-center gap-3 p-5 text-center">
                 {failed ? <>

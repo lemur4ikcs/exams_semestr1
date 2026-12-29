@@ -799,7 +799,8 @@ button,
 }
 
 .support-frame {
-  height: min(594px, max(240px, calc(var(--chat-viewport, 100dvh) - 100px)));
+  /* Reserve the 6px glass rim on both sides within the original height. */
+  height: calc(clamp(240px, var(--chat-viewport, 100dvh) - 100px, 594px) - 12px);
 }
 
 /* GlassPopover positions the panel. Override the loader's inline viewport sizing. */
