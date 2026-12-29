@@ -34,6 +34,12 @@ import type { SubjectId, ThemePreference } from '@/types/study';
 declare const __CALCULUS_PROGRESS_INDEX__: CalculusIndex;
 const calculusIndex = __CALCULUS_PROGRESS_INDEX__;
 
+declare global {
+  interface Window {
+    trackExamPage?: (hash: string) => void;
+  }
+}
+
 // Legacy localStorage keys preserved 1-to-1 so existing student progress never resets
 const LS_PHYSICS_LEARNED = 'physics_exam_1sem_all58_learned_v1';
 const LS_PHYSICS_REPEAT = 'physics_exam_1sem_all58_repeat_v1';
@@ -444,15 +450,18 @@ function parseHashRoute(fallbackActive: Record<SubjectId, number>): RouteState {
   return { view: maybeSubject, ticketId, mode: validMode };
 }
 
-function writeHashRoute(route: RouteState): void {
-  const nextHash =
-    route.view === 'hub'
+function routeHash(route: RouteState): string {
+  return route.view === 'hub'
       ? '#/'
       : route.view === 'calculus'
       ? officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps', route.mode === 'cheat')
       : `#/${route.view}/${route.ticketId}${
           route.mode !== SUBJECT_MAP[route.view].defaultMode ? `?mode=${route.mode}` : ''
         }`;
+}
+
+function writeHashRoute(route: RouteState): void {
+  const nextHash = routeHash(route);
   if (window.location.hash !== nextHash) {
     window.location.hash = nextHash;
   }
@@ -750,7 +759,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     window.history.replaceState(window.history.state, '', officialCalculusUrl(route.officialQuestion, route.officialRecall, route.officialLegacySource, route.mode === 'gaps', route.mode === 'cheat'));
   }, [route]);
 
-  // Document title
+  // Only report the normalized study route, never arbitrary URL parameters.
   useEffect(() => {
     if (route.view === 'hub') {
       document.title = 'Экзамены, первый семестр';
@@ -760,6 +769,7 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       const meta = SUBJECT_MAP[route.view];
       document.title = `${meta.title} · Билет ${route.ticketId} — Экзамены, первый семестр`;
     }
+    window.trackExamPage?.(routeHash(route));
   }, [route]);
 
   const recordVisit = useCallback((subject: SubjectId, ticketId: number, mode: string) => {
