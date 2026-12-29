@@ -13,6 +13,38 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Экзамены" />
     <title>Экзамены, первый семестр</title>
+    <!-- Yandex.Metrika: only the published site, never /dev/ or local builds. -->
+    <script>
+      (function () {
+        const site = 'https://lemur4ikcs.github.io/exams_semestr1/';
+        const page = location.origin + location.pathname;
+        if (page !== site && page !== site + 'index.html') return;
+
+        const id = 116265913;
+        window.ym = window.ym || function () {
+          (window.ym.a = window.ym.a || []).push(arguments);
+        };
+        window.ym.l = Date.now();
+        const tag = document.createElement('script');
+        tag.async = true;
+        tag.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + id;
+        tag.onerror = () => { delete window.trackExamPage; };
+        document.head.appendChild(tag);
+
+        // The router sends the first view and subsequent views after setting the title.
+        window.ym(id, 'init', {
+          defer: true, ssr: true, clickmap: true, trackLinks: true, accurateTrackBounce: true,
+          ecommerce: 'dataLayer', url: site, referrer: document.referrer
+        });
+        let lastUrl;
+        window.trackExamPage = function (hash) {
+          const url = hash === '#/' ? site : site + hash;
+          if (url === lastUrl) return;
+          lastUrl = url;
+          window.ym(id, 'hit', url, { title: document.title });
+        };
+      })();
+    </script>
     <script>
       (function () {
         try {
@@ -32,7 +64,7 @@
     <link rel="stylesheet" href="./katex/katex.min.css" />
     <script defer src="./katex/katex.min.js"></script>
     <script defer src="./katex/contrib/auto-render.min.js"></script>
-    <script type="module" crossorigin src="./assets/index-mQ0VGO2K.js"></script>
+    <script type="module" crossorigin src="./assets/index-B07L8GQc.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/vendor-react-BgWCUZd2.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-motion-L5Z1bdlz.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-icons-D2AYIf8O.js">
