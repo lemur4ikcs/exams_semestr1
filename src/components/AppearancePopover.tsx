@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
+  CustomerService01Icon,
   Delete02Icon,
   SlidersHorizontalIcon,
   ArrowRight01Icon,
@@ -31,6 +32,7 @@ import {
 } from '@/components/liquid-glass/glass-popover';
 import { ExamAccountPanel } from '@/components/ExamAccountPanel';
 import { toast } from '@/components/liquid-glass/glass-toast';
+import { openSupport } from '@/lib/siteFeedback';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyAppearance, useStudySyncStatus } from '@/store/useStudyStore';
 import type { ThemePreference } from '@/types/study';
@@ -170,6 +172,14 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
                 onChange={setFontSize}
               />
             </div>
+
+            <GlassPopoverClose
+              onClick={openSupport}
+              className="min-h-11 w-full !bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+            >
+              <HugeiconsIcon icon={CustomerService01Icon} />
+              Техническая поддержка
+            </GlassPopoverClose>
 
             <div className="border-t border-[var(--border-hairline)] pt-3">
               <button

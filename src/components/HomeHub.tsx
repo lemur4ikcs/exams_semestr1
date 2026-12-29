@@ -5,6 +5,7 @@ import {
   BookOpen01Icon,
   CheckmarkCircle02Icon,
   Compass01Icon,
+  CustomerService01Icon,
   FlashIcon,
   FunctionIcon,
   RefreshIcon,
@@ -16,6 +17,7 @@ import { StudyScheduleCard } from '@/components/StudyScheduleCard';
 import {
   SUBJECTS,
 } from '@/lib/datasets';
+import { openSupport } from '@/lib/siteFeedback';
 import { useStudy } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
@@ -110,11 +112,23 @@ export function HomeHub() {
         </header>
 
         {/* TOP SECTION: Cross-subject Quick Search */}
-        <section aria-label="Быстрый поиск по всем билетам" className="relative z-30 mt-2">
-          <GlobalSearch
-            placeholder="Поиск по билетам…"
-            className="w-full"
-          />
+        <section aria-label="Поиск по билетам и поддержка" className="relative z-30 mt-2 flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <GlobalSearch placeholder="Поиск по билетам…" />
+          </div>
+          <GlassButton
+            size="lg"
+            material="tinted"
+            aria-label="Техническая поддержка"
+            title="Техническая поддержка"
+            className="bg-[var(--accent)] text-[var(--on-accent)] max-sm:w-12 max-sm:!px-0"
+            onClick={openSupport}
+          >
+            <span className="flex items-center gap-2">
+              <HugeiconsIcon icon={CustomerService01Icon} size={20} />
+              <span className="hidden sm:inline">Поддержка</span>
+            </span>
+          </GlassButton>
         </section>
 
         {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over light-blue gradient backdrop */}

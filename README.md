@@ -7,7 +7,8 @@
 
 ## Архитектура и дизайн (`dev`)
 
-- **Стек:** React 19 + TypeScript + Tailwind CSS v4 + Vite 6 + Motion + локальный KaTeX 0.16.11 + офлайн PWA (`manifest.webmanifest` + `sw.js`). Без `<iframe>`.
+- **Стек:** React 19 + TypeScript + Tailwind CSS v4 + Vite 6 + Motion + локальный KaTeX 0.16.11 + офлайн PWA (`manifest.webmanifest` + `sw.js`). Учебные материалы открываются без `<iframe>`.
+- **Техническая поддержка.** Кнопка рядом с поиском или в настройках загружает [SiteFeedback](https://github.com/lemur4ikcs/SiteFeedback) в отдельном `<iframe>`. Параметры чата находятся в [src/lib/siteFeedback.ts](src/lib/siteFeedback.ts). Цвета обеих тем берутся из `src/index.css` и дополняются в `appearance()`.
 - **Дизайн-система:** нативный подход Apple (iOS 26 / macOS Tahoe), единая строгая палитра Apple Blue, синхронизированная светлая/тёмная тема (с авто-подстройкой под систему), системная типографика с оптическим трекингом.
 - **Liquid Glass UI (`bilalgursen/liquid-glass`):** оригинальные WebGL2-компоненты (`GlassTabs`, `GlassTabBar`, `GlassButton`, `GlassButtonGroup`, `GlassCard`, `GlassSearch`, `GlassSelect`, `GlassMenu`, `GlassPopover`, `GlassAccordion`, `GlassDialog`, `GlassSlideToConfirm`, `GlassToaster`, `RangeSlider`, `Switch`).
 - **Навигация:**
