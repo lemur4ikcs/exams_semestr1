@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { GlassButton } from '@/components/liquid-glass';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { DesktopTopBar } from '@/components/DesktopTopBar';
+import { SupportProvider } from '@/components/SupportPopover';
 import { HomeHub } from '@/components/HomeHub';
 import { MobileChrome } from '@/components/MobileChrome';
 import { SvgLightbox } from '@/components/SvgLightbox';
@@ -293,7 +294,9 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <StudyProvider>
-        <StudyShell />
+        <SupportProvider>
+          <StudyShell />
+        </SupportProvider>
         <WelcomeDialog />
         <GlassToaster side="top" align="end" />
       </StudyProvider>

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
@@ -32,7 +32,7 @@ import {
 } from '@/components/liquid-glass/glass-popover';
 import { ExamAccountPanel } from '@/components/ExamAccountPanel';
 import { toast } from '@/components/liquid-glass/glass-toast';
-import { openSupport } from '@/lib/siteFeedback';
+import { useSupport } from '@/components/SupportPopover';
 import { SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyAppearance, useStudySyncStatus } from '@/store/useStudyStore';
 import type { ThemePreference } from '@/types/study';
@@ -60,6 +60,8 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
   } = useStudyAppearance();
   const { accountEmail } = useStudySyncStatus();
 
+  const { setAnchor, openSupport } = useSupport();
+  const supportRequested = useRef(false);
   const [accountView, setAccountView] = useState(false);
   const accountEntryId = useId();
   const backToSettings = () => {
@@ -90,13 +92,23 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
 
   return (
     <>
-      <GlassPopover onOpenChange={(open) => { if (!open) setAccountView(false); }}>
-        <GlassPopoverTrigger
-          aria-label="Настройки: аккаунт, чтение и тема"
-          className={className ? `w-12 !px-0 ${className}` : 'w-12 !px-0'}
-        >
-          <HugeiconsIcon icon={SlidersHorizontalIcon} />
-        </GlassPopoverTrigger>
+      <GlassPopover
+        onOpenChange={(open) => { if (!open) setAccountView(false); }}
+        onOpenChangeComplete={(open) => {
+          if (!open && supportRequested.current) {
+            supportRequested.current = false;
+            openSupport();
+          }
+        }}
+      >
+        <div ref={activeSubjectMeta ? setAnchor : undefined} data-settings-anchor="" className="relative flex shrink-0">
+          <GlassPopoverTrigger
+            aria-label="Настройки: аккаунт, чтение и тема"
+            className={className ? `w-12 !px-0 ${className}` : 'w-12 !px-0'}
+          >
+            <HugeiconsIcon icon={SlidersHorizontalIcon} />
+          </GlassPopoverTrigger>
+        </div>
         <GlassPopoverContent
           over="edge"
           side="bottom"
@@ -174,7 +186,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
             </div>
 
             <GlassPopoverClose
-              onClick={openSupport}
+              onClick={() => { supportRequested.current = true; }}
               className="min-h-11 w-full !bg-[var(--accent-soft)] text-[var(--accent-ink)]"
             >
               <HugeiconsIcon icon={CustomerService01Icon} />

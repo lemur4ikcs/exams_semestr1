@@ -791,3 +791,21 @@ button,
   width: 0;
   height: 0;
 }
+
+.support-trigger:not([data-glass-ready]) {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+}
+
+.support-frame {
+  height: min(594px, max(240px, calc(var(--chat-viewport, 100dvh) - 100px)));
+}
+
+/* GlassPopover positions the panel. Override the loader's inline viewport sizing. */
+.support-frame > iframe {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  backdrop-filter: none !important;
+}

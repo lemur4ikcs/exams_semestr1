@@ -5,7 +5,6 @@ import {
   BookOpen01Icon,
   CheckmarkCircle02Icon,
   Compass01Icon,
-  CustomerService01Icon,
   FlashIcon,
   FunctionIcon,
   RefreshIcon,
@@ -17,7 +16,7 @@ import { StudyScheduleCard } from '@/components/StudyScheduleCard';
 import {
   SUBJECTS,
 } from '@/lib/datasets';
-import { openSupport } from '@/lib/siteFeedback';
+import { useSupport } from '@/components/SupportPopover';
 import { useStudy } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
@@ -72,6 +71,7 @@ function ProgressRing({
 }
 
 export function HomeHub() {
+  const { setAnchor } = useSupport();
   const {
     navigateSubject,
     subjectProgress,
@@ -116,19 +116,7 @@ export function HomeHub() {
           <div className="min-w-0 flex-1">
             <GlobalSearch placeholder="Поиск по билетам…" />
           </div>
-          <GlassButton
-            size="lg"
-            material="tinted"
-            aria-label="Техническая поддержка"
-            title="Техническая поддержка"
-            className="bg-[var(--accent)] text-[var(--on-accent)] max-sm:w-12 max-sm:!px-0"
-            onClick={openSupport}
-          >
-            <span className="flex items-center gap-2">
-              <HugeiconsIcon icon={CustomerService01Icon} size={20} />
-              <span className="hidden sm:inline">Поддержка</span>
-            </span>
-          </GlassButton>
+          <div ref={setAnchor} className="h-12 shrink-0" />
         </section>
 
         {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over light-blue gradient backdrop */}

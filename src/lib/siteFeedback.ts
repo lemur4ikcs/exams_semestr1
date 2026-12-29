@@ -1,5 +1,3 @@
-import { toast } from '@/components/liquid-glass/glass-toast';
-
 const origin = 'https://site-feedback.csgoosnowa.workers.dev';
 const site = 'exams_semestr1';
 
@@ -13,10 +11,10 @@ function appearance() {
     launcher: false,
     theme: dark ? 'dark' : 'light',
     glass: true,
-    animation: 'slide',
-    shadow: dark ? 'strong' : 'soft',
-    width: 400,
-    borderRadius: 28,
+    animation: 'none',
+    shadow: 'none',
+    borderRadius: 0,
+    attachIcon: '📎',
     messageRadius: 18,
     inputRadius: 24,
     buttonRadius: 24,
@@ -42,7 +40,7 @@ function appearance() {
 }
 
 type Design = ReturnType<typeof appearance>;
-type Widget = { open(): void; update(settings: Design): void; destroy(): void };
+export type Widget = { open(): void; close(): void; update(settings: Design): void; destroy(): void };
 
 declare global {
   interface Window {
@@ -50,61 +48,67 @@ declare global {
   }
 }
 
-// Load on demand, then keep one conversation across hash routes and theme changes.
-let widget: Widget | undefined;
-let loading = false;
-
-export function openSupport() {
-  if (widget) return widget.open();
-  if (loading) return;
-  loading = true;
+// The loader appends its iframe to body. Place it in its permanent slot before
+// the first navigation completes. Moving it again would reset the conversation.
+export function connectSupport(
+  slot: HTMLElement,
+  onReady: (widget: Widget) => void,
+  onClose: () => void,
+  onError: () => void,
+) {
   const script = document.createElement('script');
-  let pending: Widget | undefined;
-  const notice = toast.loading('Подключаем поддержку…');
-  const timeout = window.setTimeout(failed, 16000);
+  let widget: Widget | undefined;
+  let frame: HTMLIFrameElement | null = null;
+  const sync = () => widget?.update(appearance());
+  const observer = new MutationObserver(sync);
+  const timeout = window.setTimeout(failed, 30000);
 
-  function finish() {
-    loading = false;
-    toast.dismiss(notice);
+  function dispose() {
     clearTimeout(timeout);
-    window.removeEventListener('message', ready);
+    window.removeEventListener('message', receive);
+    observer.disconnect();
     script.onload = script.onerror = null;
+    script.remove();
+    widget?.destroy();
   }
 
   function failed() {
-    finish();
-    pending?.destroy();
-    script.remove();
-    toast.error('Не удалось открыть поддержку. Проверьте подключение и попробуйте ещё раз.');
+    dispose();
+    onError();
   }
 
-  function ready(event: MessageEvent) {
-    if (!pending || event.origin !== origin || event.data !== 'ready') return;
-    const frame = document.querySelector<HTMLIFrameElement>(`iframe[src^="${origin}/embed?"]`);
-    if (!frame || event.source !== frame.contentWindow) return;
-    finish();
-    const chat = pending;
-    widget = chat;
-    const sync = () => chat.update(appearance());
-    new MutationObserver(sync).observe(document.documentElement, { attributeFilter: ['data-theme'] });
-    sync();
-    chat.open();
+  function receive(event: MessageEvent) {
+    if (!frame || event.origin !== origin || event.source !== frame.contentWindow) return;
+    if (event.data === 'ready' && widget) {
+      clearTimeout(timeout);
+      sync();
+      onReady(widget);
+    } else if (event.data?.expanded === false) {
+      onClose();
+    }
   }
 
   function mount() {
     if (!window.SiteFeedback) return failed();
     try {
-      // The loader signals readiness only after the iframe has obtained access.
-      pending = window.SiteFeedback.mount(site, false, appearance());
-      window.addEventListener('message', ready);
+      widget = window.SiteFeedback.mount(site, false, appearance());
+      frame = document.querySelector<HTMLIFrameElement>(`body > iframe[src^="${origin}/embed?"]`);
+      if (!frame) return failed();
+      slot.append(frame);
+      window.addEventListener('message', receive);
+      observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
     } catch {
       failed();
     }
   }
 
-  if (window.SiteFeedback) return mount();
-  script.src = origin + '/widget.js';
-  script.onload = mount;
-  script.onerror = failed;
-  document.head.append(script);
+  if (window.SiteFeedback) {
+    mount();
+  } else {
+    script.src = origin + '/widget.js';
+    script.onload = mount;
+    script.onerror = failed;
+    document.head.append(script);
+  }
+  return dispose;
 }
