@@ -85,6 +85,7 @@ export function SupportProvider({ children }: { children: ReactNode }) {
         ), anchor)}
         <GlassPopoverContent
           keepMounted
+          data-glass-inset=""
           over="edge"
           side="bottom"
           align="end"
