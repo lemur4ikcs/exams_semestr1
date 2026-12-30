@@ -178,10 +178,10 @@ button,
     var(--surface-canvas);
 }
 
-/* Luminous light-blue backdrop for Home Hub GlassCard subjects (requested design) */
+/* Apple Blue backdrop for Home Hub GlassCard subjects */
 .hub-subjects-backdrop {
   background:
-    radial-gradient(92% 110% at 12% 12%, #3a9cff 0%, #147ce8 46%, #0058bd 100%);
+    radial-gradient(92% 110% at 12% 12%, #1e7be0 0%, #0d5fc2 48%, #073f8f 100%);
 }
 
 .dark .hub-subjects-backdrop {
@@ -189,10 +189,11 @@ button,
     radial-gradient(95% 115% at 12% 12%, #1e82ff 0%, #0d52bd 50%, #07285e 100%);
 }
 
-/* Match the blue glass behind white subject labels while WebGL loads
-   or is unavailable. The default 85% white fallback obscures them. */
+/* Match the deep blue glass behind white subject labels while WebGL loads
+   or is unavailable. The default white fallback washes them out. */
 :root:not(.dark) .hub-subjects-backdrop [role="button"] > [data-glass-host]:not([data-glass-ready]) {
-  background-color: rgb(255 255 255 / 36%);
+  background-color: rgb(6 39 92 / 32%);
+  border-color: rgb(255 255 255 / 22%);
 }
 
 .subject-card-backdrop {

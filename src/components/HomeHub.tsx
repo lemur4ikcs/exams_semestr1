@@ -97,11 +97,13 @@ export function HomeHub() {
   const isPhone = usePhoneViewport();
   const {
     navigateSubject,
+    resolvedTheme,
     subjectProgress,
     reviewItems,
     totalDone,
     totalCount,
   } = useStudy();
+  const isDark = resolvedTheme === 'dark';
 
   const openSubject = (id: SubjectId, mode: string) => {
     navigateSubject(id, undefined, mode);
@@ -148,18 +150,18 @@ export function HomeHub() {
           <div ref={setAnchor} className="h-12 shrink-0" />
         </section>
 
-        {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over light-blue gradient backdrop */}
+        {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over Apple Blue gradient backdrop */}
         <section
           aria-labelledby="subjects-heading"
           className="hub-subjects-backdrop relative mt-4 overflow-hidden rounded-[24px] p-3 text-white shadow-xl sm:rounded-[28px] sm:p-5"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-14 -top-20 h-72 w-72 rounded-full bg-white/18 blur-2xl"
+            className="pointer-events-none absolute -right-14 -top-20 h-72 w-72 rounded-full bg-white/10 blur-2xl dark:bg-white/18"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-sky-200/20 blur-2xl"
+            className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-sky-200/10 blur-2xl dark:bg-sky-200/20"
           />
 
           <div className="relative z-10">
@@ -200,7 +202,12 @@ export function HomeHub() {
                     }}
                     className="apple-press group cursor-pointer rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0058bd] sm:rounded-[22px]"
                   >
-                    <GlassCard className="h-full rounded-[18px] p-3 sm:rounded-[22px] sm:p-4">
+                    <GlassCard
+                      surface={isDark ? undefined : 'clear'}
+                      tintColor={isDark ? undefined : '#06275c52'}
+                      adaptive={isDark}
+                      className="h-full rounded-[18px] p-3 sm:rounded-[22px] sm:p-4"
+                    >
                       <div className="flex h-full flex-col justify-between gap-2.5 text-white">
                         <div className="space-y-2">
                           <div className="flex items-center gap-2.5">
@@ -237,7 +244,7 @@ export function HomeHub() {
                           <GlassButton
                             size="sm"
                             material="tinted"
-                            className="bg-white/22 text-white"
+                            className="bg-[#082c66]/80 text-white dark:bg-white/22"
                             iconPosition="start"
                             icon={<HugeiconsIcon icon={FlashIcon} />}
                             onClick={(e) => {
