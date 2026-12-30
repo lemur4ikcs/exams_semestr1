@@ -44,6 +44,7 @@
 
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
+import { usePhoneViewport } from '@/lib/usePhoneViewport'
 import { drawAround, drawDom } from './dom-snapshot'
 import {
   BUD,
@@ -558,7 +559,7 @@ export function GlassLayer({
   slack = 0,
   except,
   trigger,
-  disabled = false,
+  disabled: disabledByOwner = false,
   swell = true,
   flash = 0,
   pulse,
@@ -571,6 +572,8 @@ export function GlassLayer({
   look,
   floating = false,
 }: GlassLayerProps) {
+  const phone = usePhoneViewport()
+  const disabled = disabledByOwner || phone
   const given = useGlassSurface(ownSurface === 'clear' ? undefined : ownSurface)
   const around = ownSurface === 'clear' ? ownSurface : given
   const surfaced = material === 'clear' && around !== 'liquid' ? around : null
@@ -620,8 +623,9 @@ export function GlassLayer({
   useEffect(() => {
     const canvas = canvasRef.current
     const host = canvas?.parentElement
+    if (disabled) return
     const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
+    const engine = getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
     const scope = host.closest('[data-glass-scope]')

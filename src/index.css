@@ -228,11 +228,122 @@ button,
   transform: scale(0.975);
 }
 
+/* Both bars follow the same compositor transition, including a reversal mid-scroll. */
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-top-bar, .mobile-bottom-bar {
+    transition: transform 240ms cubic-bezier(.22, 1, .36, 1), opacity 240ms ease-out;
+  }
+}
+
+[data-bars-hidden] > .mobile-top-bar:not([data-keep-visible]) {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-bars-hidden] > .mobile-bottom-bar {
+  transform: translateY(100%);
+  opacity: 0;
+}
+
+[data-bars-hidden] > .mobile-bottom-bar > div {
+  pointer-events: none;
+}
+
+.mobile-toc-popover[data-glass-popup][data-glass-off] {
+  background: rgb(240 242 247 / 96%);
+}
+
+.dark .mobile-toc-popover[data-glass-popup][data-glass-off] {
+  background: rgb(10 11 16 / 96%);
+}
+
 /* Size the real host, so the lens and touch targets share the same bounds.
    Keep the compact tablet layout. Short touch viewports cover landscape phones. */
 @media (width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse) {
   .in-study-shell {
     --phone-tabbar-extra: 10.4px;
+  }
+
+  /* One translucent surface per bar. Its rim and shadow stay still as the
+     browser composites the scroller underneath. */
+  :root {
+    --bar-fill: rgb(243 249 255 / 79%);
+    --bar-edge: rgb(255 255 255 / 85%);
+    --bar-shadow: rgb(23 36 58 / 13%);
+  }
+  :root.dark {
+    --bar-fill: rgb(28 29 33 / 80%);
+    --bar-edge: rgb(255 255 255 / 22%);
+    --bar-shadow: rgb(0 0 0 / 28%);
+  }
+  .phone-toolbar, .study-tabbar [role="tablist"] {
+    background: linear-gradient(165deg, rgb(255 255 255 / 7%), transparent 55%), var(--bar-fill);
+    box-shadow: inset 0 1px 1px var(--bar-edge), inset 0 -1px 1px rgb(255 255 255 / 18%),
+      0 0 0 1px var(--border-hairline), 0 7px 22px var(--bar-shadow);
+    -webkit-backdrop-filter: saturate(135%) blur(10px);
+    backdrop-filter: saturate(135%) blur(10px);
+  }
+
+  .study-tabbar [data-glass-highlight][data-tracking] {
+    /* The selected tab can change during the spring. Keep its origin fixed. */
+    inset-inline-start: 0 !important;
+  }
+  .study-tabbar [data-glass-highlight]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 2px var(--bar-edge), inset 0 -1px 2px rgb(255 255 255 / 38%),
+      0 3px 10px var(--bar-shadow);
+    opacity: 0;
+    transition: opacity 140ms ease-out;
+  }
+  .study-tabbar [data-glass-highlight][data-lifted]::after { opacity: 1; }
+
+  /* Keep the native placement transform. Scale the entire popup from its
+     anchor so the rim, content and shadow finish together. */
+  [data-glass-popup][data-glass-off] {
+    color: var(--ink-primary);
+    transform-origin: var(--transform-origin, center top);
+    box-shadow: inset 0 1px 1px var(--bar-edge);
+  }
+  :root [data-glass-popup][data-glass-off] :is([data-glass-list], [role="listbox"], [role="menu"]) {
+    transition: none;
+    opacity: 1;
+  }
+  /* No live blur or bleed-through across a nearly full-screen reading list. */
+  :root .mobile-toc-popover[data-glass-popup][data-glass-off] {
+    background: var(--surface-canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-glass-popup][data-glass-off] {
+      transition: scale calc(300ms * var(--glass-open-duration-scale, 1)) cubic-bezier(.2, .82, .25, 1),
+        opacity 160ms ease-out;
+    }
+    [data-glass-popup][data-glass-off]:is([data-starting-style], [data-closed]) {
+      scale: .9;
+      opacity: 0;
+    }
+    /* Do not animate into the start state when a kept panel becomes visible. */
+    [data-glass-popup][data-glass-off][data-starting-style] { transition: none; }
+    [data-glass-popup][data-glass-off][data-ending-style] {
+      transition-duration: 190ms, 150ms;
+      transition-timing-function: ease-in-out;
+    }
+    button[data-glass-host] { transition: scale 140ms ease-out; }
+    button[data-glass-host]:enabled:active { scale: .97; }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .phone-toolbar, .study-tabbar [role="tablist"], :root [data-glass-popup][data-glass-off] {
+      background: var(--surface-sheet);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 
@@ -295,25 +406,11 @@ button,
   gap: clamp(1px, 1vw - 3px, 6px);
   padding: 4px clamp(3px, 3vw - 7px, 8px);
   border-radius: 999px;
-  background-color: rgb(255 255 255 / 0.7);
   color: #171717;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
 .dark .phone-toolbar {
-  background-color: rgb(23 23 23 / 0.7);
-  color: #ffffff;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
-}
-
-.phone-toolbar[data-glass-tone="light"] {
-  color: #171717;
-}
-
-.phone-toolbar[data-glass-tone="dark"] {
-  color: #ffffff;
+  color: #fff;
 }
 
 .phone-toolbar:not([data-has-tickets]) > .phone-action {
@@ -335,22 +432,11 @@ button,
   font-weight: 600;
 }
 
-/* Share the resting surface. Keep the original lenses for taps and popup morphs. */
-.phone-toolbar :is(.phone-action, .phone-tickets, [data-compact-centered]) > canvas {
-  opacity: 0;
-  transition: opacity 140ms ease-out;
-}
-
-.phone-toolbar [data-glass-host]:is(:active, [aria-expanded="true"], [data-glass-morphing]) > canvas {
-  opacity: 1;
-  transition-duration: 0s;
-}
-
-.phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
+.phone-toolbar [data-glass-host]:active {
   background-color: rgb(0 0 0 / 0.075);
 }
 
-.dark .phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
+.dark .phone-toolbar [data-glass-host]:active {
   background-color: rgb(0 0 0 / 0.34);
 }
 
@@ -412,14 +498,6 @@ button,
   stroke-width: 3;
   opacity: 1;
   pointer-events: none;
-}
-
-.mobile-toc-popover[data-glass-popup][data-glass-off] {
-  background: rgb(240 242 247 / 96%);
-}
-
-.dark .mobile-toc-popover[data-glass-popup][data-glass-off] {
-  background: rgb(10 11 16 / 96%);
 }
 
 /* Fullscreen mobile GlassPopover TOC flex layout so TicketListPanel scrolls internally */

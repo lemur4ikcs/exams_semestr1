@@ -24,7 +24,21 @@ test('vector ink does not trigger a scrollbar, but a wider formula does after re
     observe(target) { observed.add(target); }
     disconnect() { observed.clear(); }
   };
-  globalThis.window = { renderMathInElement() {} };
+  let frame;
+  const flush = () => {
+    const callback = frame;
+    frame = undefined;
+    callback();
+  };
+  globalThis.window = {
+    renderMathInElement() {},
+    requestAnimationFrame(callback) {
+      assert.equal(frame, undefined, 'only one pending update per group');
+      frame = callback;
+      return 1;
+    },
+    cancelAnimationFrame() { frame = undefined; },
+  };
   const content = { clientWidth: 51 };
   const formula = {
     parentElement: { classList: { contains: () => false } },
@@ -39,20 +53,29 @@ test('vector ink does not trigger a scrollbar, but a wider formula does after re
     for (let i = 0; i < 2; i++) {
       const stop = setStudyMath(element, String.raw`$\vec{\theta}\parallel\vec{d}$`);
       assert.ok(observed.has(formula) && observed.has(content));
+      delete formula['data-math-fits'];
       resize(formula);
       resize(content);
+      resize(content);
+      assert.equal(formula['data-math-fits'], undefined, 'no layout writes in the observer');
+      flush();
       assert.equal(formula['data-math-fits'], true);
       assert.equal(formula['data-math-overflow'], false);
       content.clientWidth = 57.4;
       resize(content);
       assert.equal(formula['data-math-fits'], true);
       assert.equal(formula['data-math-overflow'], false);
+      assert.equal(frame, undefined, 'same fit requires no write');
       content.clientWidth = 160;
       resize(content);
+      flush();
       assert.equal(formula['data-math-fits'], false);
       assert.equal(formula['data-math-overflow'], true);
       content.clientWidth = 51;
+      resize(content);
+      assert.equal(typeof frame, 'function');
       stop();
+      assert.equal(frame, undefined);
       assert.equal(observed.size, 0);
     }
   } finally {

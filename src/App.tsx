@@ -136,12 +136,11 @@ function StudyShell() {
   } = useStudyNavigation();
 
   const isDesktop = useIsDesktop();
-  const [chromeHidden, setChromeHidden] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
 
   // Scroll reading pane to top when changing ticket or mode, and reveal mobile chrome
   useEffect(() => {
-    setChromeHidden(false);
     if (contentScrollRef.current) {
       contentScrollRef.current.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     } else {
@@ -153,13 +152,13 @@ function StudyShell() {
   useEffect(() => {
     if (isDesktop || route.view === 'hub') return;
     const scroller = contentScrollRef.current;
-    if (!scroller) return;
+    const shell = shellRef.current;
+    if (!scroller || !shell) return;
 
     // Measure travel since the last change of direction, including small
     // deltas on high refresh rate displays. Ignore Safari's elastic overscroll.
     let anchor = scroller.scrollTop;
     let hidden = false;
-    setChromeHidden(false);
     const onScroll = () => {
       const y = Math.max(0, Math.min(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight));
       anchor = hidden ? Math.max(anchor, y) : Math.min(anchor, y);
@@ -167,11 +166,15 @@ function StudyShell() {
       if (next === hidden) return;
       anchor = y;
       hidden = next;
-      setChromeHidden(next);
+      // Change only the two bars. The reader and menus need no React render on scroll.
+      shell.toggleAttribute('data-bars-hidden', hidden);
     };
 
     scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => scroller.removeEventListener('scroll', onScroll);
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      shell.removeAttribute('data-bars-hidden');
+    };
   }, [isDesktop, route.view, route.mode, route.ticketId, route.officialQuestion]);
 
   // Desktop keyboard prev/next ticket shortcuts (ArrowLeft/Right outside inputs)
@@ -243,9 +246,9 @@ function StudyShell() {
   const showSidebar = isDesktop && isTheoryMode && sidebarOpen;
 
   return (
-    <div className="apple-ambient-bg relative flex h-dvh flex-col overflow-hidden">
+    <div ref={shellRef} className="apple-ambient-bg relative flex h-dvh flex-col overflow-hidden">
       {/* Mount only active viewport chrome to avoid duplicate hidden WebGL2 canvases */}
-      {isDesktop ? <DesktopTopBar /> : <MobileChrome chromeHidden={chromeHidden} />}
+      {isDesktop ? <DesktopTopBar /> : <MobileChrome />}
 
       {/* Main Split Workspace: relative + overflow containers trap absolute children & prevent html scroll bleed */}
       <div className="relative flex min-h-0 w-full flex-1 overflow-hidden lg:pl-3 lg:pr-4 lg:[--study-bar:calc(62.4px+1.25rem)]">

@@ -35,24 +35,34 @@ let timer: number | undefined;
 // for font loading, text size changes, opening a proof and pane resizing.
 function watchEquations(root: HTMLElement) {
   if (typeof ResizeObserver === 'undefined') return;
-  type Measurement = { box: HTMLElement; available?: number; required?: number };
+  type Measurement = { box: HTMLElement; available?: number; required?: number; fits?: boolean };
   const boxes = new Map<Element, Measurement>();
+  const changed = new Set<Measurement>();
+  let frame: number | undefined;
+
+  // Overflow changes padding and therefore the size being observed. Finish
+  // measuring the whole group before applying its final state on the next frame.
+  const applySizes = () => {
+    frame = undefined;
+    for (const pair of changed) {
+      pair.box.toggleAttribute('data-math-fits', pair.fits);
+      pair.box.toggleAttribute('data-math-overflow', !pair.fits);
+    }
+    changed.clear();
+  };
   const observer = new ResizeObserver(entries => {
     // contentRect excludes padding and preserves fractional CSS pixels.
-    const affected = new Set<Measurement>();
     for (const { target, contentRect } of entries) {
       const pair = boxes.get(target)!;
       if (target === pair.box) pair.available = contentRect.width;
       else pair.required = contentRect.width;
-      affected.add(pair);
+      if (!pair.available || !pair.required) continue;
+      const fits = pair.required <= pair.available + 0.5;
+      if (pair.fits === fits) continue;
+      pair.fits = fits;
+      changed.add(pair);
     }
-    for (const { box, available, required } of affected) {
-      if (available && required) {
-        const fits = required <= available + 0.5;
-        box.toggleAttribute('data-math-fits', fits);
-        box.toggleAttribute('data-math-overflow', !fits);
-      }
-    }
+    if (changed.size && frame === undefined) frame = window.requestAnimationFrame(applySizes);
   });
 
   for (const formula of root.querySelectorAll<HTMLElement>('.katex')) {
@@ -67,7 +77,10 @@ function watchEquations(root: HTMLElement) {
     observer.observe(box);
     observer.observe(content);
   }
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+  };
 }
 
 // KaTeX auto-render emits an anonymous span followed by a text node.

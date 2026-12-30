@@ -58,8 +58,9 @@
 // Without WebGL2 the surface is a plain frosted panel and the anchor keeps its CSS look.
 // COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Children, createContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
+import { usePhoneViewport } from '@/lib/usePhoneViewport'
 import { drawAround, drawDom } from './dom-snapshot'
 import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, isForegroundScroll, obscuredControl, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
@@ -1825,10 +1826,20 @@ const canvasStyle = { position: 'absolute', zIndex: -1, maxWidth: 'none', pointe
 
 /** The surface's share of the glass: the first child of the popup's content. */
 export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
+  const phone = usePhoneViewport()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const holdRef = useRef<HTMLSpanElement>(null)
   const shadowRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current), [morph])
+  // Establish the CSS surface before the first frame of the opening transition.
+  useLayoutEffect(() => {
+    const panel = canvasRef.current?.parentElement
+    if (!phone || !panel) return
+    panel.dataset.glassOff = ''
+    return () => { delete panel.dataset.glassOff }
+  }, [phone])
+  useEffect(() => {
+    if (!phone) return morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current)
+  }, [morph, phone])
   return (
     <>
       <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
@@ -1840,8 +1851,11 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
 
 /** The anchor's share of the glass: the first child of the control that opens the popup. */
 export function GlassPopupAnchor({ popup }: { popup: GlassPopup }) {
+  const phone = usePhoneViewport()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => popup.setTrigger(canvasRef.current), [popup])
+  useEffect(() => {
+    if (!phone) return popup.setTrigger(canvasRef.current)
+  }, [popup, phone])
   return (
     <>
       <GlassStyles />

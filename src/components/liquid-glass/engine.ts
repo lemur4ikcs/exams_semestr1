@@ -1,3 +1,4 @@
+import { viewportIsPhone } from '@/lib/usePhoneViewport'
 import { withSnapshotFrame } from './dom-snapshot'
 
 export type Rgb = [number, number, number]
@@ -4346,9 +4347,9 @@ function createEngine(): GlassEngine | null {
 
 let engine: GlassEngine | null | undefined
 
-/** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
+/** Keep phone glass in the compositor. Never snapshot the reader while scrolling. */
 export function getGlassEngine(): GlassEngine | null {
-  if (typeof window === 'undefined') return null
+  if (typeof window === 'undefined' || viewportIsPhone()) return null
   if (engine === undefined) engine = createEngine()
   return engine
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePhoneViewport } from '@/lib/usePhoneViewport'
 
 import type { GlassViewHandle, GlassViewSpec, GlassViewStats } from './runtime'
 
@@ -15,10 +16,11 @@ export function useGlassCanvas(spec: GlassViewSpec) {
   specRef.current = spec
   const handle = useRef<GlassViewHandle | null>(null)
   const [failed, setFailed] = useState(false)
+  const phone = usePhoneViewport()
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    if (!canvas || phone) return
     let disposed = false
     // The renderer loads lazily: it is the control's own chunk, fetched when one is on the page.
     import('./runtime')
@@ -37,7 +39,7 @@ export function useGlassCanvas(spec: GlassViewSpec) {
       handle.current?.dispose()
       handle.current = null
     }
-  }, [])
+  }, [phone])
 
   // Any React render (new props, theme, size) repaints once.
   useEffect(() => {
@@ -47,5 +49,5 @@ export function useGlassCanvas(spec: GlassViewSpec) {
   const invalidate = useCallback(() => handle.current?.invalidate(), [])
   /** Running totals of GPU passes for this canvas (zero until the renderer is up). */
   const stats = useCallback((): GlassViewStats => handle.current?.stats() ?? { renders: 0, ms: 0 }, [])
-  return { canvasRef, invalidate, stats, failed }
+  return { canvasRef, invalidate, stats, failed: phone || failed }
 }
