@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowRight01Icon,
@@ -8,9 +9,12 @@ import {
   FlashIcon,
   FunctionIcon,
   RefreshIcon,
+  Search01Icon,
 } from '@hugeicons/core-free-icons';
 import { GlassButton, GlassCard } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
+import { usePhoneViewport } from '@/lib/usePhoneViewport';
+import { MobileSearchDialog } from '@/components/MobileSearchDialog';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { StudyScheduleCard } from '@/components/StudyScheduleCard';
 import {
@@ -70,8 +74,27 @@ function ProgressRing({
   );
 }
 
+function PhoneSearch() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <GlassButton
+        size="lg"
+        icon={<HugeiconsIcon icon={Search01Icon} />}
+        iconPosition="start"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        Поиск билетов
+      </GlassButton>
+      <MobileSearchDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 export function HomeHub() {
   const { setAnchor } = useSupport();
+  const isPhone = usePhoneViewport();
   const {
     navigateSubject,
     subjectProgress,
@@ -111,11 +134,17 @@ export function HomeHub() {
           </div>
         </header>
 
-        {/* TOP SECTION: Cross-subject Quick Search */}
-        <section aria-label="Поиск по билетам и поддержка" className="relative z-30 mt-2 flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <GlobalSearch placeholder="Поиск по билетам…" />
-          </div>
+        <section
+          aria-label="Поиск по билетам и поддержка"
+          className={`relative z-30 mt-2 items-center gap-2 ${isPhone ? 'phone-hub-actions grid grid-cols-2' : 'flex'}`}
+        >
+          {isPhone ? (
+            <PhoneSearch />
+          ) : (
+            <div className="min-w-0 flex-1">
+              <GlobalSearch placeholder="Поиск по билетам…" />
+            </div>
+          )}
           <div ref={setAnchor} className="h-12 shrink-0" />
         </section>
 

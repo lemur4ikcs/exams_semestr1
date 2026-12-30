@@ -9,6 +9,7 @@ import { connectSupport, type Widget } from '@/lib/siteFeedback';
 const SupportContext = createContext<{
   setAnchor: (node: HTMLDivElement | null) => void;
   openSupport: () => void;
+  supportOpen: boolean;
 } | null>(null);
 
 export function useSupport() {
@@ -64,9 +65,10 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   }, [widget, open]);
 
   const openSupport = () => setOpen(true);
+  const iconOnly = anchor?.hasAttribute('data-phone-support');
   const fromSettings = anchor?.hasAttribute('data-settings-anchor');
   return (
-    <SupportContext.Provider value={{ setAnchor, openSupport }}>
+    <SupportContext.Provider value={{ setAnchor, openSupport, supportOpen: open }}>
       {children}
       <GlassPopover
         open={open}
@@ -77,10 +79,10 @@ export function SupportProvider({ children }: { children: ReactNode }) {
           <GlassPopoverTrigger
             aria-label="Техническая поддержка"
             title="Техническая поддержка"
-            className="support-trigger max-sm:w-12 max-sm:!px-0"
+            className={iconOnly ? 'phone-action' : 'support-trigger'}
           >
             <HugeiconsIcon icon={CustomerService01Icon} size={20} />
-            <span className="hidden sm:inline">Поддержка</span>
+            {!iconOnly && <span>Поддержка</span>}
           </GlassPopoverTrigger>
         ), anchor)}
         <GlassPopoverContent

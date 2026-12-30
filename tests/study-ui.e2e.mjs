@@ -45,6 +45,18 @@ async function scenario(width) {
   };
   await page.goto(origin);
   await byName('Продолжить как гость').click();
+  if (mobile) {
+    const search = byName('Поиск билетов');
+    const support = byName('Техническая поддержка');
+    const left = await search.boundingBox();
+    const right = await support.boundingBox();
+    assert.ok(left && right && left.y === right.y && left.width === right.width);
+    await search.tap();
+    const dialog = page.getByRole('dialog', { name: 'Поиск по всем билетам' });
+    await dialog.locator('input').waitFor();
+    await byName('Закрыть поиск').tap();
+    await dialog.waitFor({ state: 'hidden' });
+  }
   await byName('Настроить расписание').click();
   await page.locator('#exam-date-physics').fill('2031-06-15');
   await byName('Увеличить цель: Физика').click();
@@ -58,6 +70,17 @@ async function scenario(width) {
   await byName('Физика: открыть теорию').click();
   await reading(1);
   if (mobile) {
+    const controls = await page.locator('.phone-toolbar [data-glass-host]:visible').evaluateAll(nodes =>
+      nodes.map(el => ({ label: el.getAttribute('aria-label'), ...el.getBoundingClientRect().toJSON() })),
+    );
+    assert.equal(controls.length, 6);
+    assert.deepEqual(controls.slice(-3).map(item => item.label), [
+      'Поиск по всем билетам', 'Техническая поддержка', 'Настройки: аккаунт, чтение и тема',
+    ]);
+    assert.ok(controls.every(item => item.width >= 44 && item.height >= 44 && item.top === controls[0].top));
+    const gaps = controls.slice(1).map((item, i) => item.left - controls[i].right);
+    assert.ok(Math.min(...gaps) > 0 && Math.max(...gaps) - Math.min(...gaps) < 1);
+    assert.ok(Math.abs(controls[0].left - (width - controls.at(-1).right)) < 1);
     await main.evaluate(el => { el.scrollTop = 320; });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '0');
     await main.evaluate(async el => {

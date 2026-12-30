@@ -39,6 +39,7 @@ import type { ThemePreference } from '@/types/study';
 
 interface AppearancePopoverProps {
   className?: string;
+  hasSupportButton?: boolean;
 }
 
 const THEME_OPTIONS = [
@@ -47,7 +48,7 @@ const THEME_OPTIONS = [
   { value: 'dark', label: 'Тёмная' },
 ] as const;
 
-export function AppearancePopover({ className }: AppearancePopoverProps) {
+export function AppearancePopover({ className, hasSupportButton }: AppearancePopoverProps) {
   const {
     route,
     themePref,
@@ -101,7 +102,7 @@ export function AppearancePopover({ className }: AppearancePopoverProps) {
           }
         }}
       >
-        <div ref={activeSubjectMeta ? setAnchor : undefined} data-settings-anchor="" className="relative flex shrink-0">
+        <div ref={activeSubjectMeta && !hasSupportButton ? setAnchor : undefined} data-settings-anchor="" className="relative flex shrink-0">
           <GlassPopoverTrigger
             aria-label="Настройки: аккаунт, чтение и тема"
             className={className ? `w-12 !px-0 ${className}` : 'w-12 !px-0'}

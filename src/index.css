@@ -261,12 +261,52 @@ button,
   font-size: 13.5px;
 }
 
-/* Center the visible title and arrow as one row. 2×13px padding + 6px gap
-   + 10px arrow keeps the original title + 42px intrinsic button width. */
+/* Equal home actions. The full search opens above the cards. */
+.phone-hub-actions > [data-glass-host],
+.phone-hub-actions .support-trigger {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: clamp(13px, 4vw, 15px);
+  font-weight: 500;
+  gap: 6px;
+}
+
+/* Four round actions flank two flexible labels. Keep the same gap
+   between neighbours even when the ticket list isn't available. */
+.phone-toolbar {
+  --action-size: clamp(44px, 12vw, 48px);
+  display: grid;
+  align-items: center;
+  gap: clamp(4px, 5vw - 12px, 12px);
+  grid-template-columns: var(--action-size) minmax(0, 1fr) repeat(3, var(--action-size));
+}
+
+.phone-toolbar[data-has-tickets] {
+  grid-template-columns: var(--action-size) minmax(44px, .82fr) minmax(64px, 1.18fr) repeat(3, var(--action-size));
+}
+
+.phone-toolbar > [data-glass-host],
+.phone-toolbar [data-compact-centered],
+.phone-toolbar .phone-action {
+  height: var(--action-size);
+}
+
+.phone-toolbar .phone-action {
+  width: var(--action-size);
+  padding: 0;
+}
+
+.phone-action > span > svg {
+  width: 18px;
+  height: 18px;
+}
+
 .mobile-subject-select [data-glass-host][data-compact-centered] {
-  width: max-content;
-  padding-inline: 13px;
-  column-gap: 6px;
+  width: 100%;
+  padding-inline: 2px;
+  column-gap: clamp(2px, 4vw - 11px, 6px);
+  font-size: clamp(12px, 3.75vw, 14px);
   justify-content: center;
   text-align: center;
   white-space: nowrap;
