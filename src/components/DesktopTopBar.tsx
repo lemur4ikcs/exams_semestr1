@@ -13,6 +13,7 @@ import {
 import { GlassButton } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
+import { useSupport } from '@/components/SupportPopover';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
@@ -55,6 +56,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
     sidebarOpen,
     setSidebarOpen,
   } = useStudyNavigation();
+  const { setAnchor } = useSupport();
   const [searchModalOpen, setSearchModalOpen] = useState(false);
 
   useEffect(() => {
@@ -73,10 +75,10 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
   return (
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
-        {/* Centered subjects, with room for search and settings */}
+        {/* Centered subjects, with search on the left and support + settings on the right */}
         <div className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 min-[1140px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          {/* Column 1: Home and Sidebar toggle pinned to the left */}
-          <div className="pointer-events-auto flex items-center gap-2 justify-self-start">
+          {/* Column 1: Home, Sidebar toggle, and Search pinned to the left */}
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2 justify-self-start">
             <GlassButton
               size="lg"
               aria-label="На главный экран"
@@ -94,6 +96,20 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
               className="w-12 !px-0"
               onClick={() => setSidebarOpen(!sidebarOpen)}
             />
+
+            <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[270px]">
+              <GlobalSearch placeholder="Поиск…" />
+            </div>
+
+            <div className="min-[1520px]:hidden">
+              <GlassButton
+                size="lg"
+                aria-label="Поиск по всем билетам"
+                icon={<HugeiconsIcon icon={Search01Icon} />}
+                className="w-12 !px-0"
+                onClick={() => setSearchModalOpen(true)}
+              />
+            </div>
           </div>
 
           {/* Column 2: Subject switcher strictly centered and anchored */}
@@ -106,7 +122,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
             />
           </div>
 
-          {/* Column 3: Modes immediately right of subjects + Search & Settings at far right */}
+          {/* Column 3: Modes immediately right of subjects + Support & Settings at far right */}
           <div className="flex w-full min-w-0 items-center justify-between gap-2 [&>*]:pointer-events-auto">
             <StudyTabBar
               aria-label={modeLabel}
@@ -116,21 +132,8 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
             />
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[270px]">
-                <GlobalSearch placeholder="Поиск…" />
-              </div>
-
-              <div className="min-[1520px]:hidden">
-                <GlassButton
-                  size="lg"
-                  aria-label="Поиск по всем билетам"
-                  icon={<HugeiconsIcon icon={Search01Icon} />}
-                  className="w-12 !px-0"
-                  onClick={() => setSearchModalOpen(true)}
-                />
-              </div>
-
-              <AppearancePopover />
+              <div ref={setAnchor} data-desktop-support="" className="flex shrink-0" />
+              <AppearancePopover hasSupportButton />
             </div>
           </div>
         </div>

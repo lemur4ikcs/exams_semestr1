@@ -122,6 +122,20 @@ async function scenario(width) {
     await byName('Закрыть оглавление').waitFor({ state: 'hidden' });
     await page.setViewportSize({ width, height: 844 });
   } else {
+    const [homeBox, sidebarBox, searchBox, subjectsBox, supportBox, settingsBox] = await Promise.all([
+      byName('На главный экран').boundingBox(),
+      byName('Скрыть оглавление').boundingBox(),
+      byName('Поиск по всем билетам').boundingBox(),
+      page.getByRole('tablist', { name: 'Предметы' }).boundingBox(),
+      byName('Техническая поддержка').boundingBox(),
+      byName('Настройки: аккаунт, чтение и тема').boundingBox(),
+    ]);
+    assert.ok(homeBox && sidebarBox && searchBox && subjectsBox && supportBox && settingsBox);
+    assert.ok(homeBox.x + homeBox.width < sidebarBox.x && sidebarBox.x + sidebarBox.width < searchBox.x && searchBox.x + searchBox.width < subjectsBox.x);
+    assert.ok(subjectsBox.x + subjectsBox.width < supportBox.x && supportBox.x + supportBox.width < settingsBox.x);
+    assert.equal(Math.round(supportBox.width), Math.round(settingsBox.width));
+    assert.equal(Math.round(supportBox.height), Math.round(settingsBox.height));
+    assert.equal(Math.round(supportBox.y), Math.round(settingsBox.y));
     await byName('Скрыть оглавление').click();
     await page.keyboard.press('ArrowRight');
     await reading(3);
