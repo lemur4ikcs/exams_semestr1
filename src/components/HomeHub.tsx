@@ -155,15 +155,6 @@ export function HomeHub() {
           aria-labelledby="subjects-heading"
           className="hub-subjects-backdrop relative mt-4 overflow-hidden rounded-[24px] p-3 text-white shadow-xl sm:rounded-[28px] sm:p-5"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-14 -top-20 h-72 w-72 rounded-full bg-white/10 blur-2xl dark:bg-white/18"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-sky-200/10 blur-2xl dark:bg-sky-200/20"
-          />
-
           <div className="relative z-10">
             <div className="mb-2.5 flex items-baseline justify-between gap-2 px-1 sm:mb-3.5">
               <h2

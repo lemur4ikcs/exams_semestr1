@@ -181,11 +181,15 @@ button,
 /* Apple Blue backdrop for Home Hub GlassCard subjects */
 .hub-subjects-backdrop {
   background:
+    radial-gradient(42% 95% at 88% 8%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(40% 90% at 36% 100%, rgba(186, 230, 253, 0.14) 0%, rgba(186, 230, 253, 0) 70%),
     radial-gradient(92% 110% at 12% 12%, #1e7be0 0%, #0d5fc2 48%, #073f8f 100%);
 }
 
 .dark .hub-subjects-backdrop {
   background:
+    radial-gradient(42% 95% at 88% 8%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(40% 90% at 36% 100%, rgba(186, 230, 253, 0.16) 0%, rgba(186, 230, 253, 0) 70%),
     radial-gradient(95% 115% at 12% 12%, #1e82ff 0%, #0d52bd 50%, #07285e 100%);
 }
 
