@@ -4,7 +4,7 @@ import { useEffect, useRef, type ComponentProps, type CSSProperties, type ReactN
 import { frame, cancelFrame } from 'motion'
 import { usePhoneViewport } from '@/lib/usePhoneViewport'
 import { drawAround, drawDom } from './dom-snapshot'
-import { getGlassEngine, isForegroundScroll, rgbCss, surfaceColorOf, type GlassView, type Rgb } from './engine'
+import { getGlassEngine, onGlassScroll, rgbCss, surfaceColorOf, type GlassView, type Rgb } from './engine'
 import { GlassLayer, stretchGlass, type GlassOptics } from './glass-layer'
 import { paintOptions } from './glass-lens'
 import { DEFAULT_SURFACE, faceOf, useGlassSurface, type GlassSurface } from './glass-surface'
@@ -65,8 +65,7 @@ const PAD = { x: 32, top: 20, bottom: 44 }
 /** From here on the lens covers what is under it, and the tabs read as unchosen around it. */
 const COVERS = 0.25
 /** Runs the lens and the bar's stretch on the host (the tab list). */
-function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject<HTMLSpanElement | null>, canvasRef: RefObject<HTMLCanvasElement | null>, index: number, count: number, live: boolean, lensGlass: GlassTabBarLens) {
-  const phone = usePhoneViewport()
+function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject<HTMLSpanElement | null>, canvasRef: RefObject<HTMLCanvasElement | null>, index: number, count: number, live: boolean, lensGlass: GlassTabBarLens, phone: boolean) {
   const selectRef = useRef<((i: number) => void) | null>(null)
   const liveRef = useRef(live)
   liveRef.current = live
@@ -78,6 +77,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     const ctx = canvas?.getContext('2d')
     const engine = getGlassEngine()
     if (!host || !pill || !canvas || !ctx || (!phone && !engine)) return
+    const glass = host.querySelector<HTMLCanvasElement>(':scope > canvas')
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     const tabs = () => [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
@@ -90,6 +90,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     let size = measure()
     const motion = createTabBarMotion(size, Math.max(0, chosen()))
     let now: TabBarFrame | null = null
+    let rest = { left: 0, top: 0 }
     let stopDriving: (() => void) | null = null
     let lost = false
 
@@ -98,7 +99,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     const labels = { canvas: document.createElement('canvas'), stale: true }
     let surface: Rgb = [1, 1, 1]
     let pillColor = ''
-    const dprNow = () => Math.min(window.devicePixelRatio || 1, 2)
+    const dprNow = () => Math.min(window.devicePixelRatio || 1, phone ? 1 : 2)
     const fit = (c: HTMLCanvasElement, w: number, h: number) => {
       const dpr = dprNow()
       c.width = Math.max(1, Math.round(w * dpr))
@@ -165,7 +166,8 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
         pill.style.transform = ''
         delete pill.dataset.tracking
         delete pill.dataset.lifted
-      } else clearPill()
+      }
+      clearPill()
       host.style.translate = host.style.scale = ''
       delete host.dataset.glassMoving
       canvas.style.opacity = '0'
@@ -186,22 +188,26 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       host.style.scale = `${bar.sx.toFixed(5)} ${bar.sy.toFixed(5)}`
       const h = pillHeight(f)
       if (phone) {
-        // Keep the same springs, lift and drag. Transform a single resting lens
-        // instead of measuring, rasterizing and refracting the reader each frame.
+        // Move the highlight without resizing it and invalidating layout on each spring tick.
         const width = (size.w - 2 * ROW_IN) / count + 2 * PILL_OVER
         const height = size.h - 2 * PILL_OVER
         pill.toggleAttribute('data-tracking', true)
-        pill.toggleAttribute('data-lifted', up >= COVERS)
         pill.style.transform = `translate3d(${lens.x - width / 2}px,0,0) scale(${lens.w / width},${h / height})`
-        return true
+        if (!engine) {
+          pill.toggleAttribute('data-lifted', up >= COVERS)
+          return true
+        }
+      } else {
+        pill.style.left = `${(lens.x - lens.w / 2).toFixed(2)}px`
+        pill.style.right = 'auto'
+        pill.style.top = `${((size.h - h) / 2).toFixed(2)}px`
+        pill.style.bottom = 'auto'
+        pill.style.width = `${lens.w.toFixed(2)}px`
+        pill.style.height = `${h.toFixed(2)}px`
       }
-      stretchGlass(host, bar.sx, bar.sy, STRETCH)
-      pill.style.left = `${(lens.x - lens.w / 2).toFixed(2)}px`
-      pill.style.right = 'auto'
-      pill.style.top = `${((size.h - h) / 2).toFixed(2)}px`
-      pill.style.bottom = 'auto'
-      pill.style.width = `${lens.w.toFixed(2)}px`
-      pill.style.height = `${h.toFixed(2)}px`
+      // On phones the compositor stretches the cached WebGL bar with its host.
+      // Only the moving lens needs a new shader pass each frame.
+      if (!phone) stretchGlass(host, bar.sx, bar.sy, STRETCH)
       pill.style.opacity = (1 - up).toFixed(3)
       canvas.style.opacity = Math.min(1, up / COVERS).toFixed(3)
       host.toggleAttribute('data-glass-moving', up >= COVERS)
@@ -241,7 +247,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
         const unit = (size.h - 2 * PILL_OVER) / 80
         const width = size.w + 2 * PAD.x
         const height = size.h + PAD.top + PAD.bottom
-        const at = restAt()
+        const at = phone ? rest : restAt()
         return {
           left: -PAD.x,
           top: -PAD.top,
@@ -274,15 +280,15 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
               if (labels.stale) takeLabels()
               back.translate(PAD.x, PAD.top)
               const { w, h: tall } = size
-              // The page and the bar's glass are not stretched with the host: undone here, as on the bar's own canvas.
+              // Undo the host stretch for the stationary page behind it.
               back.save()
               back.translate(w / 2, tall / 2)
               back.scale(1 / bar.sx, 1 / bar.sy)
               back.translate(-w / 2, -tall / 2)
               back.drawImage(page.canvas, -bar.x - PAD.x - ROOM, -bar.y - PAD.bottom - ROOM, w + 2 * (PAD.x + ROOM), tall + 2 * (PAD.bottom + ROOM))
-              const glass = host.querySelector<HTMLCanvasElement>(':scope > canvas')
+              if (phone) back.restore()
               if (glass && glass !== canvas && glass.width > 1) back.drawImage(glass, parseFloat(glass.style.left), parseFloat(glass.style.top), parseFloat(glass.style.width), parseFloat(glass.style.height))
-              back.restore()
+              if (!phone) back.restore()
               if (up < 1) {
                 back.globalAlpha = 1 - up
                 back.fillStyle = pillColor
@@ -337,6 +343,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
         size = measure()
         motion.layout(size)
         motion.rest(motion.selected)
+        if (phone) rest = restAt()
       }
       labels.stale = true
       motion.select(i)
@@ -345,7 +352,6 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
 
     // Press, drag, release. The pointer is not captured: the bar listens on the window for the one that holds it.
     let finger = -1
-    let rest = { left: 0, top: 0 }
     /** When a press of ours last chose: the click the browser makes of it is not a second choice. */
     let letGoAt = -Infinity
     const local = (e: PointerEvent) => ({ x: e.clientX - rest.left, y: e.clientY - rest.top })
@@ -404,8 +410,8 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     const onDragStart = (e: DragEvent) => {
       if (finger !== -1) e.preventDefault()
     }
-    const onScroll = (e: Event) => {
-      if (!now || isForegroundScroll(e)) return
+    const onScroll = () => {
+      if (!now) return
       page.stale = true
       again()
     }
@@ -414,7 +420,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     addEventListener('keydown', onKeyDown, { capture: true })
     host.addEventListener('click', onClick, { capture: true })
     host.addEventListener('dragstart', onDragStart)
-    addEventListener('scroll', onScroll, { passive: true, capture: true })
+    const unsubscribeScroll = onGlassScroll(onScroll)
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting
     })
@@ -425,6 +431,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       motion.layout(size)
       page.stale = labels.stale = true
       if (!now) motion.rest(motion.selected)
+      else if (phone) rest = restAt()
     })
     ro.observe(host)
     if (engine) {
@@ -443,7 +450,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       removeEventListener('keydown', onKeyDown, { capture: true })
       host.removeEventListener('click', onClick, { capture: true })
       host.removeEventListener('dragstart', onDragStart)
-      removeEventListener('scroll', onScroll, { capture: true })
+      unsubscribeScroll()
       selectRef.current = null
     }
   }, [hostRef, pillRef, canvasRef, count, lensGlass, phone])
@@ -458,8 +465,9 @@ function Bar<T extends string>({ items, value, surface, lens, tint, blur, optics
   const pill = useRef<HTMLSpanElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const glass = useGlassSurface(surface, tint === undefined && blur === undefined && !optics ? DEFAULT_SURFACE : 'liquid') // (A tint, a frost or optics of yours are those of `liquid`.)
+  const phone = usePhoneViewport()
   const index = items.findIndex((item) => item.value === value)
-  useTabBar(host, pill, canvas, index, items.length, live, lens ?? (glass === 'liquid' ? 'liquid' : 'frosted'))
+  useTabBar(host, pill, canvas, index, items.length, live, lens ?? (glass === 'liquid' ? 'liquid' : 'frosted'), phone)
   const column = `(100% - ${2 * ROW_IN}px) / ${items.length}`
   return (
     <TabsList
@@ -469,8 +477,9 @@ function Bar<T extends string>({ items, value, surface, lens, tint, blur, optics
       className="relative isolate flex h-[62px] w-full touch-pan-y rounded-full bg-white/70 text-neutral-900 ring-1 ring-black/10 backdrop-blur-md ring-inset select-none [-webkit-tap-highlight-color:transparent] dark:bg-neutral-900/70 dark:text-white dark:ring-white/15 data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
       style={{ padding: `4px ${ROW_IN}px` }}
     >
-      {/* The glass layer must be the host's first child. */}
-      <GlassLayer surface={glass} floating tint={tint} blur={blur} live={live} swell={false} flash={FLASH} slack={{ x: 40, y: 40, fixedWidth: true }} optics={optics ? { ...OPTICS, ...optics } : OPTICS} />
+      {/* The glass layer must be first. On phones the lens supplies the press
+          light, leaving the bar texture reusable throughout the gesture. */}
+      <GlassLayer surface={glass} floating tint={tint} blur={blur} live={live} swell={false} flash={phone ? 0 : FLASH} slack={{ x: 40, y: 40, fixedWidth: true }} optics={optics ? { ...OPTICS, ...optics } : OPTICS} />
       {/* The resting selection. Its width is a variable, so that the motion can write `width` and take it away again. While it moves its place is written by the motion, and it fades as the lens takes over. */}
       <span
         ref={pill}

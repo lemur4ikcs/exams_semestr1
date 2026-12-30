@@ -265,8 +265,7 @@ button,
     --phone-tabbar-extra: 10.4px;
   }
 
-  /* One translucent surface per bar. Its rim and shadow stay still as the
-     browser composites the scroller underneath. */
+  /* Fallback while the first WebGL frame loads or if the context is unavailable. */
   :root {
     --bar-fill: rgb(243 249 255 / 79%);
     --bar-edge: rgb(255 255 255 / 85%);
@@ -334,8 +333,8 @@ button,
       transition-duration: 190ms, 150ms;
       transition-timing-function: ease-in-out;
     }
-    button[data-glass-host] { transition: scale 140ms ease-out; }
-    button[data-glass-host]:enabled:active { scale: .97; }
+    button[data-glass-host]:not([data-glass-ready]) { transition: scale 140ms ease-out; }
+    button[data-glass-host]:not([data-glass-ready]):enabled:active { scale: .97; }
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -432,11 +431,22 @@ button,
   font-weight: 600;
 }
 
-.phone-toolbar [data-glass-host]:active {
+/* Share the resting surface. Keep the original lenses for taps and popup morphs. */
+.phone-toolbar :is(.phone-action, .phone-tickets, [data-compact-centered]) > canvas {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.phone-toolbar [data-glass-host]:is(:active, [aria-expanded="true"], [data-glass-morphing]) > canvas {
+  opacity: 1;
+  transition-duration: 0s;
+}
+
+.phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
   background-color: rgb(0 0 0 / 0.075);
 }
 
-.dark .phone-toolbar [data-glass-host]:active {
+.dark .phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
   background-color: rgb(0 0 0 / 0.34);
 }
 

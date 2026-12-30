@@ -180,7 +180,7 @@ async function scenario(width) {
   await byName('Настройки: аккаунт, чтение и тема').click();
   await byName('Закрыть настройки').waitFor();
   await page.keyboard.press('ArrowRight');
-  if (mobile) assert.equal(await page.evaluate(() => window.glRequests), 0);
+  if (mobile) assert.ok(await page.evaluate(() => window.glRequests > 0), 'Try WebGL before falling back');
   await page.getByRole('slider').first().press('End');
   await page.waitForFunction(() => localStorage.exam_prep_font_size_v1 === '22');
   assert.equal(route(), '#/physics/2');

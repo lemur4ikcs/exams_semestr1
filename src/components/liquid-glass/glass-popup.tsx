@@ -58,11 +58,11 @@
 // Without WebGL2 the surface is a plain frosted panel and the anchor keeps its CSS look.
 // COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { Children, createContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
-import { usePhoneViewport } from '@/lib/usePhoneViewport'
+import { usePhoneViewport, viewportIsPhone } from '@/lib/usePhoneViewport'
 import { drawAround, drawDom } from './dom-snapshot'
-import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, isForegroundScroll, obscuredControl, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
+import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, onGlassScroll, obscuredControl, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 import { DEFAULT_SURFACE, FROSTED, faceOf, frameOf, useGlassSurface, type GlassSurface } from './glass-surface'
 
@@ -254,6 +254,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let triggerView: GlassView | null = null
   let panelView: GlassView | null = null
   let viewportList = false
+  let directMotion = false
   let scope: Element | null = null
 
   const open: Spring = { x: 0, v: 0 }
@@ -405,10 +406,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       out = Math.max(0, out - dt / LIST_OUT)
       if (!out) reveal = 0
     }
-    // A fullscreen reader list reveals as one group, not as staggered menu items.
+    // The reader and phone popovers reveal their content as one group.
     // The identical opacity belongs on its carrier: don't inherit per-frame
     // custom properties through every ticket, title and status badge.
-    if (viewportList && morphs) {
+    if (directMotion && morphs && !itemsOf()?.length) {
       const list = listOf()
       const opacity = out.toFixed(3)
       if (list && list.style.opacity !== opacity) list.style.opacity = opacity
@@ -456,12 +457,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let listEl: HTMLElement | null = null
   const listOf = () => (listEl?.isConnected && content?.contains(listEl) ? listEl : (listEl = content?.querySelector<HTMLElement>(LIST) ?? null))
   const clearListMotion = () => {
-    if (!viewportList) return
+    if (!directMotion) return
     const list = listOf()
     if (list) for (const prop of ['opacity', 'translate', 'scale', 'clip-path', 'filter']) list.style.removeProperty(prop)
   }
   const panelRect = () => {
-    const c = content?.getBoundingClientRect()
+    if (!content || content.hidden) return null
+    const c = content.getBoundingClientRect()
     return c && c.width > 2 && c.height > 2 ? c : null
   }
   /**
@@ -876,9 +878,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     set(host, '--glass-lit', litAt(0, 0), '')
     // (A light kept to the control never reaches the surface's content.)
     const light = m && s.lit?.blob ? litAt(m.cx - s.body.cx, m.cy - s.body.cy) : ''
-    if (!viewportList) set(list, '--glass-list-lit', light, '')
+    if (!directMotion) set(list, '--glass-list-lit', light, '')
     if (!m || !l || !s.c || (Math.abs(open.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995)) {
-      if (viewportList) {
+      if (directMotion) {
         for (const name of ['translate', 'scale', 'clip-path']) set(list, name, '', '')
         set(list, 'filter', light, '')
       } else for (const name of RIDE) set(list, name, '', '')
@@ -911,7 +913,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const cut = rim > 0 ? '0px' : inset.map((v) => `${v.toFixed(1)}px`).join(' ')
     const clip = `inset(${cut} round ${(radius / kx).toFixed(1)}px / ${(radius / ky).toFixed(1)}px)`
     const blur = softBlur(soft, 2)
-    if (viewportList) {
+    if (directMotion) {
       // Keep exactly the same motion on the carrier. Inherited custom
       // properties would invalidate styles on every ticket each frame.
       set(list, 'translate', `${dx} ${dy}`, '')
@@ -1147,13 +1149,14 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     ready = false
     host = el
     scope = el.closest('[data-glass-scope]')
+    const shared = !!el.closest('.phone-toolbar')
     el.dataset.glassAnchor = ''
     if (tempo) el.dataset.glassTempo = tempo
     const page = newPage()
     const pages = [page]
     const advance = (dt: number, still: boolean): boolean => {
       const goal = isOpen() ? 1 : 0
-      const live = !!panelRect()
+      const live = !morphs && !!panelRect()
       if (still) {
         open.x = cross.x = calm.x = drop.x = goal
         open.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0
@@ -1390,7 +1393,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const s = shape()
         if (!s) return null
         carry(s)
-        if (s.onPanel || (s.grow && s.parted && panelDrawn)) return null
+        // The common toolbar covers closed anchors. Keep their live press and morph.
+        if (s.onPanel || (s.grow && s.parted && panelDrawn) || (shared && !pressed && !moving && !isOpen())) return null
         const { a } = s
         // A morphing control is thrown up when its surface comes back (or goes out, thrown the other way): its canvas leaves room for the furthest that throw can go.
         const thrownUp = morphs ? Math.ceil((Math.abs(MORPH.throw) * MORPH.kick) / (Math.sqrt(Math.max(MORPH.weight, 0.1)) * Math.max(MORPH.swingSpeed, 1))) : 0
@@ -1547,13 +1551,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // A scroll changes what lies behind, never the glass: colours and sizes are not read again.
     // (When it is the page that scrolls, the glass and what is behind it go by together.)
     const onScroll = (ev: Event) => {
-      if (isForegroundScroll(ev)) return
+      if ((shared || (viewportIsPhone() && ev.target === document)) && !isOpen() && !moving) return
       if (!(ev.target instanceof Element)) for (const p of [...pages, panelPage]) if (p) p.scrolled = true
       if (triggerView) triggerView.repaint = true
       if (panelView) panelView.repaint = true
       e.wake()
     }
-    addEventListener('scroll', onScroll, { passive: true, capture: true })
+    const unsubscribeScroll = onGlassScroll(onScroll)
     e.add(view)
     return () => {
       removeEventListener('keydown', onKey, { capture: true })
@@ -1575,7 +1579,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
       ro.disconnect()
-      removeEventListener('scroll', onScroll, { capture: true })
+      unsubscribeScroll()
       for (const p of pages) clearTimeout(p.timer)
       ready = false
       delete el.dataset.glassReady
@@ -1599,6 +1603,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     engine = e
     content = el
     viewportList = el.hasAttribute('data-glass-viewport-list')
+    directMotion = viewportList || (morphs && viewportIsPhone())
     itemsCache = null
     itemsObserver = new MutationObserver(() => { itemsCache = null })
     itemsObserver.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['role', 'data-glass-item'] })
@@ -1631,11 +1636,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const x0 = s.seam.left - L
         const y0 = s.seam.top - T
         // (A morphing surface lies over the control and draws it too: nothing is cut out.)
-        // The large, fixed-position TOC has a motion/shadow canvas extending
+        // Large phone popovers have a motion/shadow canvas extending
         // outside the layout viewport. Keep its full source texture (including
         // offscreen texels used by refraction); only its *final* shaded output
         // can be clipped. The extra pixels protect the filtered page edge.
-        const outputClip = viewportList && (window.visualViewport?.scale ?? 1) === 1
+        const outputClip = directMotion && (window.visualViewport?.scale ?? 1) === 1
           ? { left: -L - 2, top: -T - 2, right: innerWidth - L + 2, bottom: innerHeight - T + 2 }
           : undefined
         write(canvas, 'clip-path', s.parted || s.morph ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
@@ -1753,7 +1758,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       panelPage = null
       panelDrawn = false
       clearListMotion()
-      viewportList = false
+      viewportList = directMotion = false
       itemsObserver?.disconnect()
       itemsObserver = null
       itemsCache = null
@@ -1826,20 +1831,10 @@ const canvasStyle = { position: 'absolute', zIndex: -1, maxWidth: 'none', pointe
 
 /** The surface's share of the glass: the first child of the popup's content. */
 export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
-  const phone = usePhoneViewport()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const holdRef = useRef<HTMLSpanElement>(null)
   const shadowRef = useRef<HTMLSpanElement>(null)
-  // Establish the CSS surface before the first frame of the opening transition.
-  useLayoutEffect(() => {
-    const panel = canvasRef.current?.parentElement
-    if (!phone || !panel) return
-    panel.dataset.glassOff = ''
-    return () => { delete panel.dataset.glassOff }
-  }, [phone])
-  useEffect(() => {
-    if (!phone) return morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current)
-  }, [morph, phone])
+  useEffect(() => morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current), [morph])
   return (
     <>
       <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
@@ -1851,11 +1846,9 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
 
 /** The anchor's share of the glass: the first child of the control that opens the popup. */
 export function GlassPopupAnchor({ popup }: { popup: GlassPopup }) {
-  const phone = usePhoneViewport()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    if (!phone) return popup.setTrigger(canvasRef.current)
-  }, [popup, phone])
+  const phone = usePhoneViewport()
+  useEffect(() => popup.setTrigger(canvasRef.current), [popup, phone])
   return (
     <>
       <GlassStyles />
