@@ -272,28 +272,28 @@ button,
   gap: 6px;
 }
 
-/* Four round actions flank two flexible labels. Keep the same gap
-   between neighbours even when the ticket list isn't available. */
+/* Three equal tracks on each side keep the subject on the screen midline.
+   The ticket button spans two tracks, or Home takes all three without it. */
 .phone-toolbar {
-  --action-size: clamp(44px, 12vw, 48px);
+  --side: repeat(3, minmax(0, 1fr));
   display: grid;
   align-items: center;
-  gap: clamp(4px, 5vw - 12px, 12px);
-  grid-template-columns: var(--action-size) minmax(0, 1fr) repeat(3, var(--action-size));
+  gap: clamp(4px, 5vw - 15px, 12px);
+  grid-template-columns: var(--side) clamp(64px, 20vw, 144px) var(--side);
 }
 
-.phone-toolbar[data-has-tickets] {
-  grid-template-columns: var(--action-size) minmax(44px, .82fr) minmax(64px, 1.18fr) repeat(3, var(--action-size));
+.phone-toolbar:not([data-has-tickets]) > .phone-action {
+  grid-column: span 3;
 }
 
 .phone-toolbar > [data-glass-host],
 .phone-toolbar [data-compact-centered],
 .phone-toolbar .phone-action {
-  height: var(--action-size);
+  height: clamp(44px, 12vw, 48px);
 }
 
 .phone-toolbar .phone-action {
-  width: var(--action-size);
+  width: 100%;
   padding: 0;
 }
 

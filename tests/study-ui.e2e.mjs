@@ -69,7 +69,8 @@ async function scenario(width) {
   await byName('Отмена').click();
   await byName('Физика: открыть теорию').click();
   await reading(1);
-  if (mobile) {
+  const checkPhoneBar = async () => {
+    const viewportWidth = page.viewportSize().width;
     const controls = await page.locator('.phone-toolbar [data-glass-host]:visible').evaluateAll(nodes =>
       nodes.map(el => ({ label: el.getAttribute('aria-label'), ...el.getBoundingClientRect().toJSON() })),
     );
@@ -77,10 +78,16 @@ async function scenario(width) {
     assert.deepEqual(controls.slice(-3).map(item => item.label), [
       'Поиск по всем билетам', 'Техническая поддержка', 'Настройки: аккаунт, чтение и тема',
     ]);
-    assert.ok(controls.every(item => item.width >= 44 && item.height >= 44 && item.top === controls[0].top));
+    const subject = controls[2];
+    assert.ok(Math.abs((subject.left + subject.right - viewportWidth) / 2) < 0.1);
+    const minWidth = viewportWidth < 390 ? 36 : 44;
+    assert.ok(controls.every(item => item.width >= minWidth && item.height >= 44 && item.top === controls[0].top));
     const gaps = controls.slice(1).map((item, i) => item.left - controls[i].right);
     assert.ok(Math.min(...gaps) > 0 && Math.max(...gaps) - Math.min(...gaps) < 1);
-    assert.ok(Math.abs(controls[0].left - (width - controls.at(-1).right)) < 1);
+    assert.ok(Math.abs(controls[0].left - (viewportWidth - controls.at(-1).right)) < 1);
+  };
+  if (mobile) {
+    await checkPhoneBar();
     await main.evaluate(el => { el.scrollTop = 320; });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '0');
     await main.evaluate(async el => {
@@ -91,6 +98,7 @@ async function scenario(width) {
     });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '1');
     await page.setViewportSize({ width: 844, height: 320 });
+    await checkPhoneBar();
     await byName('Открыть оглавление билетов').tap();
     const list = page.locator('.mobile-toc-popover .apple-scroll');
     await list.waitFor();

@@ -118,7 +118,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
       <GlassPopoverTrigger
         aria-label="Открыть оглавление билетов"
         className={isPhone
-          ? 'w-full !gap-1 !px-0 !text-[13px] max-[360px]:[&_svg]:!size-3.5'
+          ? 'col-span-2 w-full !gap-1 !px-0 !text-[13px] max-[360px]:[&_svg]:!size-3.5'
           : 'ml-auto !gap-1.5 !px-3 text-[13.5px]'}
       >
         <HugeiconsIcon icon={Menu01Icon} />
