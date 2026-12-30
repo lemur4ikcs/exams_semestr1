@@ -272,53 +272,111 @@ button,
   gap: 6px;
 }
 
-/* Three equal tracks on each side keep the subject on the screen midline.
-   The ticket button spans two tracks, or Home takes all three without it. */
+/* Keep the tablet's individual controls opaque without WebGL. */
+[data-glass-scope="mobile-header"] > :not(.phone-toolbar) [data-glass-host]:not([data-glass-ready]) {
+  background-color: var(--surface-subtle);
+}
+
+/* Equal side tracks keep the subject centered with or without a ticket list. */
 .phone-toolbar {
   --side: repeat(3, minmax(0, 1fr));
   display: grid;
+  grid-template-columns: var(--side) clamp(76px, 23vw, 144px) var(--side);
   align-items: center;
-  gap: clamp(4px, 5vw - 15px, 12px);
-  grid-template-columns: var(--side) clamp(64px, 20vw, 144px) var(--side);
+  gap: clamp(1px, 1vw - 3px, 6px);
+  padding: 4px clamp(3px, 3vw - 7px, 8px);
+  border-radius: 999px;
+  background-color: var(--glass-tint);
+  background-image: linear-gradient(color-mix(in srgb, var(--surface-sheet) 28%, transparent), transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 62%), 0 1px 3px rgb(22 35 66 / 6%), 0 6px 16px rgb(26 46 74 / 5%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+}
+
+.dark .phone-toolbar {
+  box-shadow: inset 0 0 0 1px var(--border-hairline), 0 4px 16px rgb(0 0 0 / 24%);
 }
 
 .phone-toolbar:not([data-has-tickets]) > .phone-action {
   grid-column: span 3;
 }
 
-.phone-toolbar > [data-glass-host],
-.phone-toolbar [data-compact-centered],
-.phone-toolbar .phone-action {
-  height: clamp(44px, 12vw, 48px);
-}
-
-.phone-toolbar .phone-action {
+.phone-toolbar :is(.phone-action, .phone-tickets, [data-compact-centered]) {
   width: 100%;
+  height: 44px;
   padding: 0;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.phone-action > span > svg {
-  width: 18px;
+/* Share the resting surface. Keep the original lenses for taps and popup morphs. */
+.phone-toolbar :is(.phone-action, .phone-tickets, [data-compact-centered]) > canvas {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.phone-toolbar [data-glass-host]:is(:active, [aria-expanded="true"], [data-glass-morphing]) > canvas {
+  opacity: 1;
+  transition-duration: 0s;
+}
+
+.phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
+  background-color: var(--accent-soft);
+}
+
+.phone-toolbar :is(.phone-action, .phone-tickets) svg {
+  width: 21px;
+  height: 21px;
+}
+
+.phone-toolbar :is(.phone-action, .phone-tickets) svg path {
+  stroke-width: 1.8;
+}
+
+.phone-tickets {
+  grid-column: span 2;
+}
+
+.phone-tickets::before {
+  content: '';
+  position: absolute;
+  left: 0;
   height: 18px;
+  width: 1px;
+  background: var(--border-hairline);
 }
 
-.mobile-subject-select [data-glass-host][data-compact-centered] {
-  width: 100%;
-  padding-inline: 2px;
-  column-gap: clamp(2px, 4vw - 11px, 6px);
-  font-size: clamp(12px, 3.75vw, 14px);
+.phone-toolbar .mobile-subject-select [data-compact-centered] {
+  gap: 4px;
   justify-content: center;
-  text-align: center;
   white-space: nowrap;
-}
-.mobile-subject-select [data-compact-centered] > svg {
-  width: 10px;
-  pointer-events: none;
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 650;
+  color: var(--accent-ink);
 }
 
-/* The fallback has no glass renderer to separate overlapping button labels. */
-[data-glass-scope="mobile-header"] [data-glass-host]:not([data-glass-ready]) {
-  background-color: var(--surface-subtle);
+/* The tint is inset within the full-height touch target. */
+.phone-toolbar [data-compact-centered]::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+}
+
+.phone-toolbar [data-compact-centered] > svg {
+  width: 9px;
+  stroke-width: 3;
+  opacity: 1;
+  pointer-events: none;
 }
 
 .mobile-toc-popover[data-glass-popup][data-glass-off] {

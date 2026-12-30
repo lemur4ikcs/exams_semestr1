@@ -5,6 +5,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
   Home01Icon,
+  LeftToRightListBulletIcon,
   Menu01Icon,
   Search01Icon,
 } from '@hugeicons/core-free-icons';
@@ -86,6 +87,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
   if (!subject || !meta) return null;
 
   const hideHeader = chromeHidden && !searchOpen && !tocOpen && !supportOpen;
+  const homeLabel = isPhone && !showTicketBtn ? 'Домой' : null;
   const subjectControl = (
     <GlassSelect
       key="subject"
@@ -118,11 +120,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
       <GlassPopoverTrigger
         aria-label="Открыть оглавление билетов"
         className={isPhone
-          ? 'col-span-2 w-full !gap-1 !px-0 !text-[13px] max-[360px]:[&_svg]:!size-3.5'
+          ? 'phone-tickets'
           : 'ml-auto !gap-1.5 !px-3 text-[13.5px]'}
       >
-        <HugeiconsIcon icon={Menu01Icon} />
-        <span className="tabular"><span className="max-[359px]:hidden">№</span>{route.ticketId}</span>
+        <HugeiconsIcon icon={isPhone ? LeftToRightListBulletIcon : Menu01Icon} />
+        <span className="tabular">№{route.ticketId}</span>
       </GlassPopoverTrigger>
       <GlassPopoverContent
         keepMounted={keepTickets}
@@ -173,15 +175,20 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
           paddingInline: isPhone ? 'max(0.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))' : undefined,
         }}
       >
-        <div className={isPhone ? 'phone-toolbar' : 'flex items-center gap-2'}
-          data-has-tickets={showTicketBtn || undefined}>
+        <div
+          className={isPhone ? 'phone-toolbar' : 'flex items-center gap-2'}
+          data-has-tickets={showTicketBtn || undefined}
+        >
           <GlassButton
             size="lg"
-            aria-label="На главный экран"
+            aria-label={homeLabel ?? 'На главный экран'}
             icon={<HugeiconsIcon icon={Home01Icon} />}
+            iconPosition="start"
             className={isPhone ? 'phone-action' : 'w-11 shrink-0 !px-0'}
             onClick={navigateHub}
-          />
+          >
+            {homeLabel}
+          </GlassButton>
           {/* Keep keyboard order visual and existing popovers mounted across orientation changes. */}
           {isPhone ? [ticketControl, subjectControl] : [subjectControl, ticketControl]}
           <div className={isPhone ? 'contents' : `flex shrink-0 items-center gap-2 ${showTicketBtn ? '' : 'ml-auto'}`}>

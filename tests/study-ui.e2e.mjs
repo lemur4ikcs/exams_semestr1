@@ -69,16 +69,16 @@ async function scenario(width) {
   await byName('Отмена').click();
   await byName('Физика: открыть теорию').click();
   await reading(1);
-  const checkPhoneBar = async () => {
+  const checkPhoneBar = async (withTickets = true) => {
     const viewportWidth = page.viewportSize().width;
     const controls = await page.locator('.phone-toolbar [data-glass-host]:visible').evaluateAll(nodes =>
       nodes.map(el => ({ label: el.getAttribute('aria-label'), ...el.getBoundingClientRect().toJSON() })),
     );
-    assert.equal(controls.length, 6);
+    assert.equal(controls.length, withTickets ? 6 : 5);
     assert.deepEqual(controls.slice(-3).map(item => item.label), [
       'Поиск по всем билетам', 'Техническая поддержка', 'Настройки: аккаунт, чтение и тема',
     ]);
-    const subject = controls[2];
+    const subject = controls.at(-4);
     assert.ok(Math.abs((subject.left + subject.right - viewportWidth) / 2) < 0.1);
     const minWidth = viewportWidth < 390 ? 36 : 44;
     assert.ok(controls.every(item => item.width >= minWidth && item.height >= 44 && item.top === controls[0].top));
@@ -88,6 +88,12 @@ async function scenario(width) {
   };
   if (mobile) {
     await checkPhoneBar();
+    await page.getByRole('tab', { name: 'Тренажёр' }).tap();
+    await byName('Домой').waitFor();
+    await checkPhoneBar(false);
+    await byName('Домой').tap();
+    await byName('Физика: открыть теорию').tap();
+    await reading(1);
     await main.evaluate(el => { el.scrollTop = 320; });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '0');
     await main.evaluate(async el => {
