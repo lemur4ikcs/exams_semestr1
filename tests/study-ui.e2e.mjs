@@ -45,6 +45,18 @@ async function scenario(width) {
   };
   await page.goto(origin);
   await byName('Продолжить как гость').click();
+  if (mobile) {
+    const search = byName('Поиск билетов');
+    const support = byName('Техническая поддержка');
+    const left = await search.boundingBox();
+    const right = await support.boundingBox();
+    assert.ok(left && right && left.y === right.y && left.width === right.width);
+    await search.tap();
+    const dialog = page.getByRole('dialog', { name: 'Поиск по всем билетам' });
+    await dialog.locator('input').waitFor();
+    await byName('Закрыть поиск').tap();
+    await dialog.waitFor({ state: 'hidden' });
+  }
   await byName('Настроить расписание').click();
   await page.locator('#exam-date-physics').fill('2031-06-15');
   await byName('Увеличить цель: Физика').click();
@@ -57,7 +69,31 @@ async function scenario(width) {
   await byName('Отмена').click();
   await byName('Физика: открыть теорию').click();
   await reading(1);
+  const checkPhoneBar = async (withTickets = true) => {
+    const viewportWidth = page.viewportSize().width;
+    const controls = await page.locator('.phone-toolbar [data-glass-host]:visible').evaluateAll(nodes =>
+      nodes.map(el => ({ label: el.getAttribute('aria-label'), ...el.getBoundingClientRect().toJSON() })),
+    );
+    assert.equal(controls.length, withTickets ? 6 : 5);
+    assert.deepEqual(controls.slice(-3).map(item => item.label), [
+      'Поиск по всем билетам', 'Техническая поддержка', 'Настройки: аккаунт, чтение и тема',
+    ]);
+    const subject = controls.at(-4);
+    assert.ok(Math.abs((subject.left + subject.right - viewportWidth) / 2) < 0.1);
+    const minWidth = viewportWidth < 390 ? 36 : 44;
+    assert.ok(controls.every(item => item.width >= minWidth && item.height >= 44 && item.top === controls[0].top));
+    const gaps = controls.slice(1).map((item, i) => item.left - controls[i].right);
+    assert.ok(Math.min(...gaps) > 0 && Math.max(...gaps) - Math.min(...gaps) < 1);
+    assert.ok(Math.abs(controls[0].left - (viewportWidth - controls.at(-1).right)) < 1);
+  };
   if (mobile) {
+    await checkPhoneBar();
+    await page.getByRole('tab', { name: 'Тренажёр' }).tap();
+    await byName('Домой').waitFor();
+    await checkPhoneBar(false);
+    await byName('Домой').tap();
+    await byName('Физика: открыть теорию').tap();
+    await reading(1);
     await main.evaluate(el => { el.scrollTop = 320; });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '0');
     await main.evaluate(async el => {
@@ -68,6 +104,7 @@ async function scenario(width) {
     });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header')).opacity === '1');
     await page.setViewportSize({ width: 844, height: 320 });
+    await checkPhoneBar();
     await byName('Открыть оглавление билетов').tap();
     const list = page.locator('.mobile-toc-popover .apple-scroll');
     await list.waitFor();
@@ -85,6 +122,20 @@ async function scenario(width) {
     await byName('Закрыть оглавление').waitFor({ state: 'hidden' });
     await page.setViewportSize({ width, height: 844 });
   } else {
+    const [homeBox, sidebarBox, searchBox, subjectsBox, supportBox, settingsBox] = await Promise.all([
+      byName('На главный экран').boundingBox(),
+      byName('Скрыть оглавление').boundingBox(),
+      byName('Поиск по всем билетам').boundingBox(),
+      page.getByRole('tablist', { name: 'Предметы' }).boundingBox(),
+      byName('Техническая поддержка').boundingBox(),
+      byName('Настройки: аккаунт, чтение и тема').boundingBox(),
+    ]);
+    assert.ok(homeBox && sidebarBox && searchBox && subjectsBox && supportBox && settingsBox);
+    assert.ok(homeBox.x + homeBox.width < sidebarBox.x && sidebarBox.x + sidebarBox.width < searchBox.x && searchBox.x + searchBox.width < subjectsBox.x);
+    assert.ok(subjectsBox.x + subjectsBox.width < supportBox.x && supportBox.x + supportBox.width < settingsBox.x);
+    assert.ok(supportBox.width > settingsBox.width + 40);
+    assert.equal(Math.round(supportBox.height), Math.round(settingsBox.height));
+    assert.equal(Math.round(supportBox.y), Math.round(settingsBox.y));
     await byName('Скрыть оглавление').click();
     await page.keyboard.press('ArrowRight');
     await reading(3);
@@ -115,6 +166,8 @@ async function scenario(width) {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('main .study-prose')).fontSize === '22px');
   await byName('Поиск по всем билетам').click();
   const search = page.getByRole('dialog', { name: 'Поиск по всем билетам' }).locator('input');
+  await search.waitFor();
+  assert.equal(await search.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
   await search.fill('Асимптоты');
   await page.getByText(/^№95\. Асимптоты/).first().click();
   await page.waitForURL(origin + '#/calculus/exam/95');

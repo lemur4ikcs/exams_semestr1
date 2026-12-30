@@ -1,14 +1,17 @@
-import { memo, startTransition, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPopoverController } from '@ui-sdk/react/popover';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
   Home01Icon,
+  LeftToRightListBulletIcon,
   Menu01Icon,
   Search01Icon,
 } from '@hugeicons/core-free-icons';
 import { GlassButton } from '@/components/liquid-glass';
+import { GlassLayer } from '@/components/liquid-glass/glass-layer';
+import { DEFAULT_SURFACE } from '@/components/liquid-glass/glass-surface';
 import {
   GlassPopover,
   GlassPopoverClose,
@@ -19,7 +22,9 @@ import {
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { StudyTabBar, modeTab } from './StudyTabBar';
 import { AppearancePopover } from '@/components/AppearancePopover';
-import { GlobalSearch } from '@/components/GlobalSearch';
+import { MobileSearchDialog } from '@/components/MobileSearchDialog';
+import { useSupport } from '@/components/SupportPopover';
+import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import { TicketListPanel } from '@/components/TicketListPanel';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyNavigation } from '@/store/useStudyStore';
@@ -29,24 +34,17 @@ interface MobileChromeProps {
   chromeHidden: boolean;
 }
 
-// Same phone-only breakpoint as the tab bar sizing in index.css.
-const PHONE_VIEWPORT =
-  '(width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse)';
-const viewportIsPhone = () => window.matchMedia(PHONE_VIEWPORT).matches;
-function subscribeToPhoneViewport(listener: () => void) {
-  const query = window.matchMedia(PHONE_VIEWPORT);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
-
 const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   value: s.id,
   label: s.shortTitle,
 }));
 
+const PHONE_TOOLBAR_OPTICS = { pointerLight: false };
+
 export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
   const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudyNavigation();
-  const isPhone = useSyncExternalStore(subscribeToPhoneViewport, viewportIsPhone, () => false);
+  const isPhone = usePhoneViewport();
+  const { setAnchor, supportOpen } = useSupport();
   const [searchOpen, setSearchOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const tocController = useMemo(() => createPopoverController(), []);
@@ -92,6 +90,8 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
 
   if (!subject || !meta) return null;
 
+  const hideHeader = chromeHidden && !searchOpen && !tocOpen && !supportOpen;
+  const homeLabel = isPhone && !showTicketBtn ? 'Домой' : null;
   const subjectControl = (
     <GlassSelect
       key="subject"
@@ -104,7 +104,7 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
       openDurationScale={isPhone ? 0.6 : undefined}
       compactCentered={isPhone}
       className={isPhone
-        ? 'mobile-subject-select phone-subject-select absolute left-1/2 -translate-x-1/2'
+        ? 'mobile-subject-select !w-full min-w-0'
         : 'mobile-subject-select !w-[126px] !gap-0'}
     />
   );
@@ -124,11 +124,11 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
       <GlassPopoverTrigger
         aria-label="Открыть оглавление билетов"
         className={isPhone
-          ? 'min-w-11 !gap-1 !px-2 text-[13px] max-[375px]:[&_svg]:!size-3.5 min-[375px]:!px-2.5 min-[375px]:text-[13.5px]'
+          ? 'phone-tickets'
           : 'ml-auto !gap-1.5 !px-3 text-[13.5px]'}
       >
-        <HugeiconsIcon icon={Menu01Icon} />
-        <span className="tabular"><span className="max-[359px]:hidden">№</span>{route.ticketId}</span>
+        <HugeiconsIcon icon={isPhone ? LeftToRightListBulletIcon : Menu01Icon} />
+        <span className="tabular">№{route.ticketId}</span>
       </GlassPopoverTrigger>
       <GlassPopoverContent
         keepMounted={keepTickets}
@@ -168,83 +168,62 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         data-glass-scope="mobile-header"
         initial={false}
         animate={{
-          y: chromeHidden && !searchOpen && !tocOpen ? -88 : 0,
-          opacity: chromeHidden && !searchOpen && !tocOpen ? 0 : 1,
+          y: hideHeader ? -88 : 0,
+          opacity: hideHeader ? 0 : 1,
         }}
         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         className="fixed inset-x-0 top-0 z-30 px-2 pt-safe pb-2 lg:hidden"
         style={{
-          pointerEvents: chromeHidden && !searchOpen && !tocOpen ? 'none' : 'auto',
-          // Equal insets keep the subject on the screen's midline, even beside a landscape notch.
+          pointerEvents: hideHeader ? 'none' : 'auto',
+          // Keep the whole row clear of a landscape notch.
           paddingInline: isPhone ? 'max(0.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))' : undefined,
         }}
       >
-        <div className={isPhone
-          ? 'relative flex items-center gap-1 min-[375px]:gap-2'
-          : 'flex items-center gap-2'}>
+        <div
+          data-glass-host={isPhone ? '' : undefined}
+          className={isPhone ? 'phone-toolbar' : 'flex items-center gap-2'}
+          data-has-tickets={showTicketBtn || undefined}
+        >
+          {isPhone && (
+            <GlassLayer
+              surface={DEFAULT_SURFACE}
+              floating
+              swell={false}
+              flash={0}
+              optics={PHONE_TOOLBAR_OPTICS}
+            />
+          )}
           <GlassButton
             size="lg"
-            aria-label="На главный экран"
+            aria-label={homeLabel ?? 'На главный экран'}
             icon={<HugeiconsIcon icon={Home01Icon} />}
-            className="w-11 shrink-0 !px-0"
+            iconPosition="start"
+            className={isPhone ? 'phone-action' : 'w-11 shrink-0 !px-0'}
             onClick={navigateHub}
-          />
+          >
+            {homeLabel}
+          </GlassButton>
           {/* Keep keyboard order visual and existing popovers mounted across orientation changes. */}
           {isPhone ? [ticketControl, subjectControl] : [subjectControl, ticketControl]}
-          <div className={`flex shrink-0 items-center ${isPhone ? 'ml-auto gap-1 min-[375px]:gap-2' : showTicketBtn ? 'gap-2' : 'ml-auto gap-2'}`}>
+          <div className={isPhone ? 'contents' : `flex shrink-0 items-center gap-2 ${showTicketBtn ? '' : 'ml-auto'}`}>
             <GlassButton
               size="lg"
               aria-label="Поиск по всем билетам"
               icon={<HugeiconsIcon icon={Search01Icon} />}
-              className="w-11 !px-0"
+              className={isPhone ? 'phone-action' : 'w-11 !px-0'}
               onClick={() => {
                 tocController.close();
                 setSearchOpen(true);
               }}
             />
 
-            <AppearancePopover className="!w-11" />
+            {isPhone && <div ref={setAnchor} data-phone-support="" className="flex" />}
+            <AppearancePopover className={isPhone ? 'phone-action' : '!w-11'} hasSupportButton={isPhone} />
           </div>
         </div>
       </motion.header>
 
-      {/* Mobile full-width GlassSearch spotlight overlay */}
-      <AnimatePresence>
-        {searchOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Поиск по всем билетам"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !e.defaultPrevented) setSearchOpen(false);
-            }}
-            onClick={() => setSearchOpen(false)}
-            className="fixed inset-0 z-50 flex items-start bg-black/45 px-2.5 pt-safe backdrop-blur-[2px] lg:hidden"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="mt-2 flex w-full items-start gap-2"
-            >
-              <GlobalSearch
-                arrive
-                placeholder="Поиск по билетам…"
-                onSelectComplete={() => setSearchOpen(false)}
-              />
-              <GlassButton
-                size="lg"
-                aria-label="Закрыть поиск"
-                icon={<HugeiconsIcon icon={Cancel01Icon} />}
-                className="w-12 shrink-0 !px-0"
-                onClick={() => setSearchOpen(false)}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <MobileSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Floating bottom iOS 26 Liquid Glass Tab Bar (native touch and lens geometry) */}
       <motion.div

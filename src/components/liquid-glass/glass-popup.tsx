@@ -883,11 +883,19 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       } else for (const name of RIDE) set(list, name, '', '')
       return
     }
-    // While the glass is still round, the list's corners would stick out of it and be cut: the
-    // list shrinks a little more, as much as its box needs to lie inside the rounded glass.
-    const fit = fitIn(m, (l.L + l.W / 2 - (s.c.left + s.c.width / 2)) * m.zoomX, (l.T + l.H / 2 - (s.c.top + s.c.height / 2)) * m.zoomY, (l.W / 2) * m.zoomX, (l.H / 2) * m.zoomY)
-    const kx = m.zoomX * fit
-    const ky = m.zoomY * fit
+    // A rounded inset fills the inner glass. Fitting its rectangular bounds
+    // would leave it slightly undersized until the final transform reset.
+    const rim = content?.hasAttribute('data-glass-inset') ? l.L - s.c.left : 0
+    let kx: number, ky: number
+    if (rim > 0) {
+      kx = Math.max(1, m.hx - rim) / (l.W / 2)
+      ky = Math.max(1, m.hy - rim) / (l.H / 2)
+    } else {
+      // Keep square list corners inside the glass while it is still round.
+      const fit = fitIn(m, (l.L + l.W / 2 - (s.c.left + s.c.width / 2)) * m.zoomX, (l.T + l.H / 2 - (s.c.top + s.c.height / 2)) * m.zoomY, (l.W / 2) * m.zoomX, (l.H / 2) * m.zoomY)
+      kx = m.zoomX * fit
+      ky = m.zoomY * fit
+    }
     const lx = l.L + l.W / 2
     const ly = l.T + l.H / 2
     // Where the list's middle is on the glass, and from there the glass's box in the list's own space (before its zoom).
@@ -898,7 +906,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const dx = `${(x - lx).toFixed(2)}px`
     const dy = `${(y - ly).toFixed(2)}px`
     const zoom = `${kx.toFixed(4)} ${ky.toFixed(4)}`
-    const clip = `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${(m.r / kx).toFixed(1)}px / ${(m.r / ky).toFixed(1)}px)`
+    const radius = Math.max(0, m.r - rim)
+    const cut = rim > 0 ? '0px' : inset.map((v) => `${v.toFixed(1)}px`).join(' ')
+    const clip = `inset(${cut} round ${(radius / kx).toFixed(1)}px / ${(radius / ky).toFixed(1)}px)`
     const blur = softBlur(soft, 2)
     if (viewportList) {
       // Keep exactly the same motion on the carrier. Inherited custom
@@ -1133,6 +1143,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     engine = getGlassEngine()
     if (!canvas || !el || !ctx || !engine) return () => {}
     const e = engine
+    ready = false
     host = el
     scope = el.closest('[data-glass-scope]')
     el.dataset.glassAnchor = ''
@@ -1565,6 +1576,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       ro.disconnect()
       removeEventListener('scroll', onScroll, { capture: true })
       for (const p of pages) clearTimeout(p.timer)
+      ready = false
       delete el.dataset.glassReady
       delete el.dataset.glassTone
       triggerView = null

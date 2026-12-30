@@ -154,9 +154,11 @@ button,
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 /* Atmospheric Apple Blue backdrop giving WebGL2 clear glass real light to refract */
@@ -176,21 +178,26 @@ button,
     var(--surface-canvas);
 }
 
-/* Luminous light-blue backdrop for Home Hub GlassCard subjects (requested design) */
+/* Apple Blue backdrop for Home Hub GlassCard subjects */
 .hub-subjects-backdrop {
   background:
-    radial-gradient(92% 110% at 12% 12%, #3a9cff 0%, #147ce8 46%, #0058bd 100%);
+    radial-gradient(42% 95% at 88% 8%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(40% 90% at 36% 100%, rgba(186, 230, 253, 0.14) 0%, rgba(186, 230, 253, 0) 70%),
+    radial-gradient(92% 110% at 12% 12%, #1e7be0 0%, #0d5fc2 48%, #073f8f 100%);
 }
 
 .dark .hub-subjects-backdrop {
   background:
+    radial-gradient(42% 95% at 88% 8%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(40% 90% at 36% 100%, rgba(186, 230, 253, 0.16) 0%, rgba(186, 230, 253, 0) 70%),
     radial-gradient(95% 115% at 12% 12%, #1e82ff 0%, #0d52bd 50%, #07285e 100%);
 }
 
-/* Match the blue glass behind white subject labels while WebGL loads
-   or is unavailable. The default 85% white fallback obscures them. */
+/* Match the deep blue glass behind white subject labels while WebGL loads
+   or is unavailable. The default white fallback washes them out. */
 :root:not(.dark) .hub-subjects-backdrop [role="button"] > [data-glass-host]:not([data-glass-ready]) {
-  background-color: rgb(255 255 255 / 36%);
+  background-color: rgb(6 39 92 / 32%);
+  border-color: rgb(255 255 255 / 22%);
 }
 
 .subject-card-backdrop {
@@ -261,24 +268,150 @@ button,
   font-size: 13.5px;
 }
 
-/* Center the visible title and arrow as one row. 2×13px padding + 6px gap
-   + 10px arrow keeps the original title + 42px intrinsic button width. */
-.mobile-subject-select [data-glass-host][data-compact-centered] {
-  width: max-content;
-  padding-inline: 13px;
-  column-gap: 6px;
-  justify-content: center;
-  text-align: center;
-  white-space: nowrap;
-}
-.mobile-subject-select [data-compact-centered] > svg {
-  width: 10px;
-  pointer-events: none;
+/* Equal home actions. The full search opens above the cards. */
+.phone-hub-actions > [data-glass-host],
+.phone-hub-actions .support-trigger {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: clamp(13px, 4vw, 15px);
+  font-weight: 500;
+  gap: 6px;
 }
 
-/* The fallback has no glass renderer to separate overlapping button labels. */
-[data-glass-scope="mobile-header"] [data-glass-host]:not([data-glass-ready]) {
+/* Keep the tablet's individual controls opaque without WebGL. */
+[data-glass-scope="mobile-header"] > :not(.phone-toolbar) [data-glass-host]:not([data-glass-ready]) {
   background-color: var(--surface-subtle);
+}
+
+/* Equal side tracks keep the subject centered with or without a ticket list. */
+.phone-toolbar {
+  --side: repeat(3, minmax(0, 1fr));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--side) clamp(76px, 23vw, 144px) var(--side);
+  align-items: center;
+  gap: clamp(1px, 1vw - 3px, 6px);
+  padding: 4px clamp(3px, 3vw - 7px, 8px);
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.7);
+  color: #171717;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.dark .phone-toolbar {
+  background-color: rgb(23 23 23 / 0.7);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+}
+
+.phone-toolbar[data-glass-tone="light"] {
+  color: #171717;
+}
+
+.phone-toolbar[data-glass-tone="dark"] {
+  color: #ffffff;
+}
+
+.phone-toolbar:not([data-has-tickets]) > .phone-action {
+  grid-column: span 3;
+}
+
+.phone-toolbar :is(.phone-action, .phone-tickets, [data-compact-centered]) {
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Share the resting surface. Keep the original lenses for taps and popup morphs. */
+.phone-toolbar :is(.phone-action, .phone-tickets, [data-compact-centered]) > canvas {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.phone-toolbar [data-glass-host]:is(:active, [aria-expanded="true"], [data-glass-morphing]) > canvas {
+  opacity: 1;
+  transition-duration: 0s;
+}
+
+.phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
+  background-color: rgb(0 0 0 / 0.075);
+}
+
+.dark .phone-toolbar [data-glass-host]:not([data-glass-ready]):active {
+  background-color: rgb(0 0 0 / 0.34);
+}
+
+.phone-toolbar :is(.phone-action, .phone-tickets) svg {
+  width: 21px;
+  height: 21px;
+}
+
+.phone-toolbar :is(.phone-action, .phone-tickets) svg path {
+  stroke-width: 1.8;
+}
+
+.phone-tickets {
+  grid-column: span 2;
+}
+
+.phone-tickets::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  height: 18px;
+  width: 1px;
+  background: rgb(0 0 0 / 0.1);
+}
+
+.dark .phone-tickets::before {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.phone-toolbar .mobile-subject-select [data-compact-centered] {
+  gap: 4px;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 650;
+  color: var(--tab-bar-accent, #0055b3);
+}
+
+.dark .phone-toolbar .mobile-subject-select [data-compact-centered] {
+  color: var(--tab-bar-accent, #7ac0ff);
+}
+
+/* The tint is inset within the full-height touch target. */
+.phone-toolbar [data-compact-centered]::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 0.075);
+}
+
+.dark .phone-toolbar [data-compact-centered]::before {
+  background: rgb(0 0 0 / 0.34);
+}
+
+.phone-toolbar [data-compact-centered] > svg {
+  width: 9px;
+  stroke-width: 3;
+  opacity: 1;
+  pointer-events: none;
 }
 
 .mobile-toc-popover[data-glass-popup][data-glass-off] {
@@ -790,4 +923,23 @@ button,
   display: none;
   width: 0;
   height: 0;
+}
+
+.support-trigger:not([data-glass-ready]) {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+}
+
+.support-frame {
+  /* Reserve the 6px glass rim on both sides within the original height. */
+  height: calc(clamp(240px, var(--chat-viewport, 100dvh) - 100px, 594px) - 12px);
+}
+
+/* GlassPopover positions the panel. Override the loader's inline viewport sizing. */
+.support-frame > iframe {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  backdrop-filter: none !important;
 }

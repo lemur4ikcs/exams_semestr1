@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowRight01Icon,
@@ -8,14 +9,18 @@ import {
   FlashIcon,
   FunctionIcon,
   RefreshIcon,
+  Search01Icon,
 } from '@hugeicons/core-free-icons';
 import { GlassButton, GlassCard } from '@/components/liquid-glass';
 import { AppearancePopover } from '@/components/AppearancePopover';
+import { usePhoneViewport } from '@/lib/usePhoneViewport';
+import { MobileSearchDialog } from '@/components/MobileSearchDialog';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { StudyScheduleCard } from '@/components/StudyScheduleCard';
 import {
   SUBJECTS,
 } from '@/lib/datasets';
+import { useSupport } from '@/components/SupportPopover';
 import { useStudy } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
@@ -69,14 +74,36 @@ function ProgressRing({
   );
 }
 
+function PhoneSearch() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <GlassButton
+        size="lg"
+        icon={<HugeiconsIcon icon={Search01Icon} />}
+        iconPosition="start"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        Поиск билетов
+      </GlassButton>
+      <MobileSearchDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 export function HomeHub() {
+  const { setAnchor } = useSupport();
+  const isPhone = usePhoneViewport();
   const {
     navigateSubject,
+    resolvedTheme,
     subjectProgress,
     reviewItems,
     totalDone,
     totalCount,
   } = useStudy();
+  const isDark = resolvedTheme === 'dark';
 
   const openSubject = (id: SubjectId, mode: string) => {
     navigateSubject(id, undefined, mode);
@@ -109,28 +136,25 @@ export function HomeHub() {
           </div>
         </header>
 
-        {/* TOP SECTION: Cross-subject Quick Search */}
-        <section aria-label="Быстрый поиск по всем билетам" className="relative z-30 mt-2">
-          <GlobalSearch
-            placeholder="Поиск по билетам…"
-            className="w-full"
-          />
+        <section
+          aria-label="Поиск по билетам и поддержка"
+          className={`relative z-30 mt-2 items-center gap-2 ${isPhone ? 'phone-hub-actions grid grid-cols-2' : 'flex'}`}
+        >
+          {isPhone ? (
+            <PhoneSearch />
+          ) : (
+            <div className="min-w-0 flex-1">
+              <GlobalSearch placeholder="Поиск по билетам…" />
+            </div>
+          )}
+          <div ref={setAnchor} className="h-12 shrink-0" />
         </section>
 
-        {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over light-blue gradient backdrop */}
+        {/* TOP SECTION: Subject Selection — Compact transparent GlassCards over Apple Blue gradient backdrop */}
         <section
           aria-labelledby="subjects-heading"
           className="hub-subjects-backdrop relative mt-4 overflow-hidden rounded-[24px] p-3 text-white shadow-xl sm:rounded-[28px] sm:p-5"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-14 -top-20 h-72 w-72 rounded-full bg-white/18 blur-2xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-sky-200/20 blur-2xl"
-          />
-
           <div className="relative z-10">
             <div className="mb-2.5 flex items-baseline justify-between gap-2 px-1 sm:mb-3.5">
               <h2
@@ -169,7 +193,12 @@ export function HomeHub() {
                     }}
                     className="apple-press group cursor-pointer rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0058bd] sm:rounded-[22px]"
                   >
-                    <GlassCard className="h-full rounded-[18px] p-3 sm:rounded-[22px] sm:p-4">
+                    <GlassCard
+                      surface={isDark ? undefined : 'clear'}
+                      tintColor={isDark ? undefined : '#06275c52'}
+                      adaptive={isDark}
+                      className="h-full rounded-[18px] p-3 sm:rounded-[22px] sm:p-4"
+                    >
                       <div className="flex h-full flex-col justify-between gap-2.5 text-white">
                         <div className="space-y-2">
                           <div className="flex items-center gap-2.5">
@@ -206,7 +235,7 @@ export function HomeHub() {
                           <GlassButton
                             size="sm"
                             material="tinted"
-                            className="bg-white/22 text-white"
+                            className="bg-[#082c66]/80 text-white dark:bg-white/22"
                             iconPosition="start"
                             icon={<HugeiconsIcon icon={FlashIcon} />}
                             onClick={(e) => {
