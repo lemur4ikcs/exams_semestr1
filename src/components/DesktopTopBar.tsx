@@ -76,7 +76,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
         {/* Centered subjects, with search on the left and support + settings on the right */}
-        <div className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 min-[1140px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 min-[1320px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           {/* Column 1: Home, Sidebar toggle, and Search pinned to the left */}
           <div className="pointer-events-auto flex min-w-0 items-center gap-2 justify-self-start">
             <GlassButton
@@ -132,7 +132,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
             />
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <div ref={setAnchor} data-desktop-support="" className="flex shrink-0" />
+              <div ref={setAnchor} className="flex h-12 shrink-0" />
               <AppearancePopover hasSupportButton />
             </div>
           </div>

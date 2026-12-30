@@ -65,9 +65,7 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   }, [widget, open]);
 
   const openSupport = () => setOpen(true);
-  const phoneIcon = anchor?.hasAttribute('data-phone-support');
-  const desktopIcon = anchor?.hasAttribute('data-desktop-support');
-  const iconOnly = phoneIcon || desktopIcon;
+  const iconOnly = anchor?.hasAttribute('data-phone-support');
   const fromSettings = anchor?.hasAttribute('data-settings-anchor');
   return (
     <SupportContext.Provider value={{ setAnchor, openSupport, supportOpen: open }}>
@@ -81,7 +79,7 @@ export function SupportProvider({ children }: { children: ReactNode }) {
           <GlassPopoverTrigger
             aria-label="Техническая поддержка"
             title="Техническая поддержка"
-            className={phoneIcon ? 'phone-action' : desktopIcon ? 'w-12 !px-0' : 'support-trigger'}
+            className={iconOnly ? 'phone-action' : 'support-trigger'}
           >
             <HugeiconsIcon icon={CustomerService01Icon} size={20} />
             {!iconOnly && <span>Поддержка</span>}

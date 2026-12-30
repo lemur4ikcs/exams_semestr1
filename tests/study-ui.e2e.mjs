@@ -133,7 +133,7 @@ async function scenario(width) {
     assert.ok(homeBox && sidebarBox && searchBox && subjectsBox && supportBox && settingsBox);
     assert.ok(homeBox.x + homeBox.width < sidebarBox.x && sidebarBox.x + sidebarBox.width < searchBox.x && searchBox.x + searchBox.width < subjectsBox.x);
     assert.ok(subjectsBox.x + subjectsBox.width < supportBox.x && supportBox.x + supportBox.width < settingsBox.x);
-    assert.equal(Math.round(supportBox.width), Math.round(settingsBox.width));
+    assert.ok(supportBox.width > settingsBox.width + 40);
     assert.equal(Math.round(supportBox.height), Math.round(settingsBox.height));
     assert.equal(Math.round(supportBox.y), Math.round(settingsBox.y));
     await byName('Скрыть оглавление').click();
@@ -166,6 +166,8 @@ async function scenario(width) {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('main .study-prose')).fontSize === '22px');
   await byName('Поиск по всем билетам').click();
   const search = page.getByRole('dialog', { name: 'Поиск по всем билетам' }).locator('input');
+  await search.waitFor();
+  assert.equal(await search.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
   await search.fill('Асимптоты');
   await page.getByText(/^№95\. Асимптоты/).first().click();
   await page.waitForURL(origin + '#/calculus/exam/95');
