@@ -1143,6 +1143,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     engine = getGlassEngine()
     if (!canvas || !el || !ctx || !engine) return () => {}
     const e = engine
+    ready = false
     host = el
     scope = el.closest('[data-glass-scope]')
     el.dataset.glassAnchor = ''
@@ -1575,6 +1576,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       ro.disconnect()
       removeEventListener('scroll', onScroll, { capture: true })
       for (const p of pages) clearTimeout(p.timer)
+      ready = false
       delete el.dataset.glassReady
       delete el.dataset.glassTone
       triggerView = null
