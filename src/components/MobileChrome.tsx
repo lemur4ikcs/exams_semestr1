@@ -10,6 +10,8 @@ import {
   Search01Icon,
 } from '@hugeicons/core-free-icons';
 import { GlassButton } from '@/components/liquid-glass';
+import { GlassLayer } from '@/components/liquid-glass/glass-layer';
+import { DEFAULT_SURFACE } from '@/components/liquid-glass/glass-surface';
 import {
   GlassPopover,
   GlassPopoverClose,
@@ -36,6 +38,8 @@ const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   value: s.id,
   label: s.shortTitle,
 }));
+
+const PHONE_TOOLBAR_OPTICS = { pointerLight: false };
 
 export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
   const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudyNavigation();
@@ -176,9 +180,19 @@ export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileC
         }}
       >
         <div
+          data-glass-host={isPhone ? '' : undefined}
           className={isPhone ? 'phone-toolbar' : 'flex items-center gap-2'}
           data-has-tickets={showTicketBtn || undefined}
         >
+          {isPhone && (
+            <GlassLayer
+              surface={DEFAULT_SURFACE}
+              floating
+              swell={false}
+              flash={0}
+              optics={PHONE_TOOLBAR_OPTICS}
+            />
+          )}
           <GlassButton
             size="lg"
             aria-label={homeLabel ?? 'На главный экран'}
