@@ -1,5 +1,6 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPopoverController } from '@ui-sdk/react/popover';
+import { motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Cancel01Icon,
@@ -29,6 +30,10 @@ import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
 
+interface MobileChromeProps {
+  chromeHidden: boolean;
+}
+
 const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
   value: s.id,
   label: s.shortTitle,
@@ -36,7 +41,7 @@ const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
 
 const PHONE_TOOLBAR_OPTICS = { pointerLight: false };
 
-export const MobileChrome = memo(function MobileChrome() {
+export const MobileChrome = memo(function MobileChrome({ chromeHidden }: MobileChromeProps) {
   const { route, navigateHub, navigateSubject, setMode, selectTicket } = useStudyNavigation();
   const isPhone = usePhoneViewport();
   const { setAnchor, supportOpen } = useSupport();
@@ -85,6 +90,7 @@ export const MobileChrome = memo(function MobileChrome() {
 
   if (!subject || !meta) return null;
 
+  const hideHeader = chromeHidden && !searchOpen && !tocOpen && !supportOpen;
   const homeLabel = isPhone && !showTicketBtn ? 'Домой' : null;
   const subjectControl = (
     <GlassSelect
@@ -158,11 +164,17 @@ export const MobileChrome = memo(function MobileChrome() {
   return (
     <>
       {/* Safari-style auto-hiding compact mobile top bar (compositor-only translateY + opacity) */}
-      <header
+      <motion.header
         data-glass-scope="mobile-header"
-        data-keep-visible={searchOpen || tocOpen || supportOpen || undefined}
-        className="mobile-top-bar fixed inset-x-0 top-0 z-30 px-2 pt-safe pb-2 lg:hidden"
+        initial={false}
+        animate={{
+          y: hideHeader ? -88 : 0,
+          opacity: hideHeader ? 0 : 1,
+        }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed inset-x-0 top-0 z-30 px-2 pt-safe pb-2 lg:hidden"
         style={{
+          pointerEvents: hideHeader ? 'none' : 'auto',
           // Keep the whole row clear of a landscape notch.
           paddingInline: isPhone ? 'max(0.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))' : undefined,
         }}
@@ -209,12 +221,20 @@ export const MobileChrome = memo(function MobileChrome() {
             <AppearancePopover className={isPhone ? 'phone-action' : '!w-11'} hasSupportButton={isPhone} />
           </div>
         </div>
-      </header>
+      </motion.header>
 
       <MobileSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Floating bottom iOS 26 Liquid Glass Tab Bar (native touch and lens geometry) */}
-      <div className="mobile-bottom-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-safe lg:hidden">
+      <motion.div
+        initial={false}
+        animate={{
+          y: chromeHidden ? 'max(96px, 100%)' : 'max(0px, 0%)',
+          opacity: chromeHidden ? 0 : 1,
+        }}
+        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-safe lg:hidden"
+      >
         <div className="pointer-events-auto">
           <StudyTabBar
             aria-label={`Разделы: ${meta.title}`}
@@ -223,7 +243,7 @@ export const MobileChrome = memo(function MobileChrome() {
             onValueChange={setMode}
           />
         </div>
-      </div>
+      </motion.div>
     </>
   );
 });

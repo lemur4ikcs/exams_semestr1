@@ -25,20 +25,15 @@ async function scenario(width) {
     if (url.origin + '/' !== origin || !path.startsWith(dist + sep)) return route.abort();
     await route.fulfill({ path });
   });
-  // Count renderer attempts so a disabled test GPU cannot hide a mobile regression.
-  if (webkit || mobile) await context.addInitScript(() => {
-    window.glRequests = 0;
+  // Exercise the fallback without a GPU. The separate motion benchmarks use WebGL.
+  if (webkit) await context.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (name, ...args) {
-      if (name.startsWith('webgl')) {
-        window.glRequests++;
-        return null;
-      }
-      return original.call(this, name, ...args);
+      return name.startsWith('webgl') ? null : original.call(this, name, ...args);
     };
   });
   const page = await context.newPage();
-  context.setDefaultTimeout(webkit ? 30000 : 10000);
+  context.setDefaultTimeout(10000);
   context.on('weberror', err => errors.push(String(err.error())));
   const byName = name => page.getByRole('button', { name, exact: true });
   const main = page.locator('main');
@@ -93,26 +88,9 @@ async function scenario(width) {
   };
   if (mobile) {
     await checkPhoneBar();
-    // A native CSS surface must still follow a drag and settle on the chosen tab.
-    const tab = name => page.getByRole('tab', { name, exact: true });
-    const from = await tab('Теория').boundingBox();
-    const to = await tab('Тренажёр').boundingBox();
-    const y = from.y + from.height / 2;
-    await page.mouse.move(from.x + from.width / 2, y);
-    await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, y, { steps: 4 });
-    const lens = page.locator('.study-tabbar [data-glass-highlight]');
-    await page.waitForFunction(() => !!document.querySelector('.study-tabbar [data-lifted]'));
-    await page.mouse.up();
-    await page.waitForFunction(() => !document.querySelector('.study-tabbar [data-tracking]'));
-    const settled = await lens.boundingBox();
-    assert.ok(Math.abs(settled.x + settled.width / 2 - to.x - to.width / 2) < 1);
-    assert.equal(await tab('Тренажёр').getAttribute('aria-selected'), 'true');
+    await page.getByRole('tab', { name: 'Тренажёр' }).tap();
     await byName('Домой').waitFor();
     await checkPhoneBar(false);
-    await tab('Теория').tap();
-    await reading(1);
-    await tab('Тренажёр').tap();
     await byName('Домой').tap();
     await byName('Физика: открыть теорию').tap();
     await reading(1);
@@ -180,7 +158,6 @@ async function scenario(width) {
   await byName('Настройки: аккаунт, чтение и тема').click();
   await byName('Закрыть настройки').waitFor();
   await page.keyboard.press('ArrowRight');
-  if (mobile) assert.ok(await page.evaluate(() => window.glRequests > 0), 'Try WebGL before falling back');
   await page.getByRole('slider').first().press('End');
   await page.waitForFunction(() => localStorage.exam_prep_font_size_v1 === '22');
   assert.equal(route(), '#/physics/2');

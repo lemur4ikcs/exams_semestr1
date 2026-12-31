@@ -44,7 +44,6 @@
 
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
-import { usePhoneViewport } from '@/lib/usePhoneViewport'
 import { drawAround, drawDom } from './dom-snapshot'
 import {
   BUD,
@@ -55,9 +54,8 @@ import {
   clamp,
   cohesionSoftness,
   getGlassEngine,
-  isPhoneScrolling,
+  isForegroundScroll,
   obscuredControl,
-  onGlassScroll,
   lerp,
   mixRgb,
   rgbCss,
@@ -573,7 +571,6 @@ export function GlassLayer({
   look,
   floating = false,
 }: GlassLayerProps) {
-  const phone = usePhoneViewport()
   const given = useGlassSurface(ownSurface === 'clear' ? undefined : ownSurface)
   const around = ownSurface === 'clear' ? ownSurface : given
   const surfaced = material === 'clear' && around !== 'liquid' ? around : null
@@ -623,11 +620,8 @@ export function GlassLayer({
   useEffect(() => {
     const canvas = canvasRef.current
     const host = canvas?.parentElement
-    // The toolbar refracts the page once. Its plain buttons have transparent,
-    // normally hidden canvases and use the toolbar's own CSS press feedback.
-    if (disabled || (phone && host?.parentElement?.closest('.phone-toolbar'))) return
     const ctx = canvas?.getContext('2d')
-    const engine = getGlassEngine()
+    const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
     const scope = host.closest('[data-glass-scope]')
@@ -824,9 +818,7 @@ export function GlassLayer({
         const veiling = cover !== to
         if (veiling) {
           cover += (to - cover) * Math.min(1, dt * (to ? OVER_TEXT.in : OVER_TEXT.out))
-          // The phone changes its backdrop once per scroll or tab switch.
-          // Match its contrast in that update, without animating a second blur.
-          if ((phone && floating) || still || Math.abs(to - cover) < 0.004) {
+          if (still || Math.abs(to - cover) < 0.004) {
             cover = to
             view.dirty = true
           }
@@ -1366,7 +1358,6 @@ export function GlassLayer({
       drawn: () => {
         if (ready) return
         ready = true
-        view.cacheOnScroll = phone && floating
         host.dataset.glassReady = ''
       },
       lost: () => {
@@ -1447,9 +1438,6 @@ export function GlassLayer({
     target.addEventListener('pointerleave', onLeave)
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting
-      // Keep cached surfaces as they slide back into view. The scroll listener
-      // refreshes fixed glass once, after its CSS transition.
-      if (ready && phone && isPhoneScrolling()) return
       dirty()
     })
     io.observe(host)
@@ -1473,32 +1461,19 @@ export function GlassLayer({
     // elsewhere on the page is nothing to the glass: it draws nothing. (What the rim mirrors of a
     // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
     const onScroll = (e: Event) => {
+      if (isForegroundScroll(e)) return
       const box = e.target instanceof Element ? e.target : null
-      if (!box) {
-        page.scrolled = true
-        // Home cards move with their backdrop, including the subject gradients.
-        if (phone && !floating) return
-      } else if (box.contains(host)) {
-        page.stale = true
-        // The control and its backdrop travelled together. Refresh on its next interaction.
-        if (phone && box.tagName === 'MAIN') return
-      } else {
-        if (!view.visible) {
-          page.stale = true
-          return
-        }
+      if (!box) page.scrolled = true
+      else if (box.contains(host)) page.stale = true
+      else {
         const a = box.getBoundingClientRect()
         const b = canvas.getBoundingClientRect()
         if (!(a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)) return
-        if (phone && box.tagName === 'MAIN' && floating) {
-          page.stale = true
-          view.dirty = true
-        }
       }
       view.repaint = true
       engine.wake()
     }
-    const unsubscribeScroll = clear ? onGlassScroll(onScroll) : undefined
+    if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
     engine.add(view)
 
     return () => {
@@ -1511,7 +1486,7 @@ export function GlassLayer({
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
       mo.disconnect()
-      unsubscribeScroll?.()
+      removeEventListener('scroll', onScroll, { capture: true })
       target.removeEventListener('pointerdown', onDown)
       target.removeEventListener('pointerup', onUp)
       target.removeEventListener('pointercancel', onUp)
@@ -1527,7 +1502,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, flash, pull, phone, floating])
+  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, flash, pull])
 
   return (
     <>

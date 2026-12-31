@@ -1,4 +1,3 @@
-import { viewportIsPhone } from '@/lib/usePhoneViewport'
 import { withSnapshotFrame } from './dom-snapshot'
 
 export type Rgb = [number, number, number]
@@ -13,42 +12,8 @@ export function obscuredControl(scope: Element | null, el: Element) {
 // The mobile TOC scrolls native rows in front of the glass. Its entire
 // subtree is excluded from drawDom and drawAround, and contains no lenses.
 // A page scroll or a scroll of the anchor's ancestors still moves the backdrop.
-function isForegroundScroll(event: Event) {
+export function isForegroundScroll(event: Event) {
   return event.target instanceof Element && !!event.target.closest('[data-glass-viewport-list][data-glass-skip]')
-}
-
-// A phone scroll moves the bars with CSS for 240 ms. Keep their last WebGL frame
-// while they travel, then refresh visible backdrops together at their final position.
-const scrollListeners = new Set<(event: Event) => void>()
-let scrollTimer = 0
-export const isPhoneScrolling = () => scrollTimer !== 0
-function dispatchScroll(event: Event) {
-  if (isForegroundScroll(event)) return
-  const notify = () => {
-    for (const listener of scrollListeners) listener(event)
-  }
-  // The home screen scrolls the document. The study screen scrolls its reader.
-  const target = event.target
-  if (viewportIsPhone() && (target === document || (target instanceof Element && target.tagName === 'MAIN'))) {
-    clearTimeout(scrollTimer)
-    scrollTimer = window.setTimeout(() => {
-      scrollTimer = 0
-      if (target instanceof Node && target.isConnected) notify()
-    }, 260)
-  } else notify()
-}
-
-export function onGlassScroll(listener: (event: Event) => void) {
-  if (!scrollListeners.size) addEventListener('scroll', dispatchScroll, { passive: true, capture: true })
-  scrollListeners.add(listener)
-  return () => {
-    scrollListeners.delete(listener)
-    if (!scrollListeners.size) {
-      removeEventListener('scroll', dispatchScroll, { capture: true })
-      clearTimeout(scrollTimer)
-      scrollTimer = 0
-    }
-  }
 }
 
 /** One frame of one glass shape. Lengths in CSS px; origin = the canvas's top-left. */
@@ -340,8 +305,6 @@ export type GlassView = {
    */
   around?: 'moving' | 'changed'
   visible: boolean
-  /** A fixed bar can keep its last frame until the phone's scroller comes to rest. */
-  cacheOnScroll?: boolean
   /** Advance springs; return true while anything still moves. */
   step: (dt: number, reducedMotion: boolean) => boolean
   /** The shape to draw, or null to clear. `refresh`: re-read sizes and colours. */
@@ -1083,7 +1046,6 @@ void main() {
 // even a branch it never takes would have the compiler round the rest differently.
 const FRAGMENT = `#version 300 es
 precision highp float;
-const int FROST_SAMPLES = ${viewportIsPhone() ? 12 : 32};
 uniform vec2 uSize, uCenter, uHalf, uLightDir, uRoom;
 uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
 // The body's four corners, where they differ (GlassLens.corners): top left, top right, bottom
@@ -1341,15 +1303,15 @@ vec4 tabFace(vec2 p) {
 }
 #endif
 // Frosted glass: the backdrop under a gaussian blur of deviation sigma (design units),
-// gathered from evenly spaced taps on a golden-angle spiral out to 2.5 deviations. Each tap reads a
+// gathered from 32 taps on a golden-angle spiral out to 2.5 deviations. Each tap reads a
 // mip about as wide as the gap between taps, so the frost stays smooth while the backdrop moves.
 vec3 frosted(vec2 p, float sigma) {
   float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
   vec3 sum = vec3(0.0);
   float total = 0.0;
-  for (int i = 0; i < FROST_SAMPLES; i++) {
+  for (int i = 0; i < 32; i++) {
     float f = float(i) + 0.5;
-    float r = sqrt(f / float(FROST_SAMPLES)) * 2.5 * sigma;
+    float r = sqrt(f / 32.0) * 2.5 * sigma;
     float a = f * 2.39996323;
     float w = exp(-0.5 * r * r / (sigma * sigma));
     sum += backdrop(toUv(p + r * vec2(cos(a), sin(a))), lod) * w;
@@ -1513,9 +1475,9 @@ vec3 frostedRadial(vec2 q, float dq, float sigma) {
   float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
   vec3 sum = vec3(0.0);
   float total = 0.0;
-  for (int i = 0; i < FROST_SAMPLES; i++) {
+  for (int i = 0; i < 32; i++) {
     float f = float(i) + 0.5;
-    float r = sqrt(f / float(FROST_SAMPLES)) * 2.5 * sigma;
+    float r = sqrt(f / 32.0) * 2.5 * sigma;
     float a = f * 2.39996323;
     vec2 t = q + r * vec2(cos(a), sin(a));
     // One shape per tap: it masks the tap and bends it.
@@ -1544,9 +1506,9 @@ vec3 faceFrost(vec2 p, float sigma) {
   float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
   vec3 sum = vec3(0.0);
   float total = 0.0;
-  for (int i = 0; i < FROST_SAMPLES; i++) {
+  for (int i = 0; i < 32; i++) {
     float f = float(i) + 0.5;
-    float r = sqrt(f / float(FROST_SAMPLES)) * 2.5 * sigma;
+    float r = sqrt(f / 32.0) * 2.5 * sigma;
     float a = f * 2.39996323;
     float w = exp(-0.5 * r * r / (sigma * sigma));
     sum += pow(max(backdrop(toUv(p + r * vec2(cos(a), sin(a))), lod), vec3(0.0)), vec3(uFaceBend.w)) * w;
@@ -3244,7 +3206,7 @@ function createEngine(): GlassEngine | null {
    */
   const SHOWN = { pad: 3, most: 0.85 }
   type Shown = { x: number; y: number; w: number; h: number }
-  // Moving phone panels and the tablet TOC can present the existing WebGL buffer
+  // The moving, viewport-sized TOC can present the existing WebGL buffer
   // directly. Its siblings still take their small 2D copies before it is drawn.
   // Keep the 2D surface for the final still and as the fallback.
   const touch = matchMedia('(any-pointer: coarse)')
@@ -3377,9 +3339,9 @@ function createEngine(): GlassEngine | null {
       st.width = `${m.width}px`
       st.height = `${m.height}px`
     }
-    // On phones keep the same pixel grid through the handoff from the live
-    // buffer to the still. Text and icons are separate, native-resolution DOM.
-    const dpr = Math.min(window.devicePixelRatio || 1, useDirect || viewportIsPhone() ? 1 : 2)
+    // Only the moving viewport popover uses direct presentation. Its text
+    // stays in the DOM at native resolution. The final still uses full DPR.
+    const dpr = Math.min(window.devicePixelRatio || 1, useDirect ? 1 : 2)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
     const size = useDirect ? `${devW}:${devH}` : ''
@@ -3493,7 +3455,7 @@ function createEngine(): GlassEngine | null {
       if (!a) {
         // What mixes two pictures is made with the first picture, as the glass comes in, and
         // not on the frame a neighbour first changes colour.
-        if (MIRROR.fade > 0 && !viewportIsPhone()) mixerOf()
+        if (MIRROR.fade > 0) mixerOf()
         mirrored.set(
           v,
           (a = {
@@ -3559,9 +3521,7 @@ function createEngine(): GlassEngine | null {
         // goes on from what it shows on this frame. `live` glass takes one picture after another,
         // and goes from each to the next at an even pace, in the time between two.
         if (a.since && now - a.since >= a.over) settle(a)
-        // A phone can use the new reflection directly, avoiding a synchronous
-        // pixel readback and extra blend passes after the scroll has settled.
-        const over = viewportIsPhone() ? 0 : Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade)
+        const over = Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade)
         const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach
         const glanced = over > 0 ? glanceOf(around.canvas) : null
         if (same && glanced && a.glance && unlike(glanced, a.glance) && mixerOf()) {
@@ -3928,7 +3888,6 @@ function createEngine(): GlassEngine | null {
     // A fullscreen panel draws last, after all users of the shared scratch
     // buffer, including the cohesive buttons handled in the second pass.
     let panel: { v: GlassView; refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean; moving: boolean } | undefined
-    const directPanel = viewportIsPhone() ? 'data-glass-popup' : 'data-glass-viewport-list'
     /** A picture of the surroundings was asked for on this frame (`around`), and other glass waits for the next frame to ask for its own. */
     let walked = false
     let waiting = false
@@ -3954,9 +3913,6 @@ function createEngine(): GlassEngine | null {
         retire(v)
         continue
       }
-      // Late font/image loads and mobile browser viewport changes can also
-      // invalidate a bar during a swipe. Leave the dirty flag for the settled frame.
-      if (v.cacheOnScroll && isPhoneScrolling() && !moving && !glowing) continue
       const again = v.repaint === true
       // What surrounds it has changed (`around`): its picture of that is due, and the glass is
       // drawn for it as for a fade, with the layers it has. Glass that mirrors nothing has none.
@@ -3981,7 +3937,7 @@ function createEngine(): GlassEngine | null {
         const lightOnly = !(moving || glowing || refresh || again)
         const repaint = moving || refresh || again
         if (melts) due.push({ v, refresh, repaint, kept, lightOnly })
-        else if (presented === v || (!panel && moving && touch.matches && v.canvas.parentElement?.hasAttribute(directPanel))) {
+        else if (presented === v || (!panel && touch.matches && moving && v.canvas.parentElement?.hasAttribute('data-glass-viewport-list'))) {
           if (panel) draw(panel.v, panel.refresh, panel.repaint, undefined, panel.kept, panel.lightOnly)
           panel = { v, refresh, repaint, kept, lightOnly, moving }
         } else draw(v, refresh, repaint, undefined, kept, lightOnly)
@@ -4063,27 +4019,29 @@ function createEngine(): GlassEngine | null {
     scrolling.beside.clear()
     if (any) wake()
   }
-  onGlassScroll((e) => {
-    const box = e.target instanceof Element ? e.target : null
-    if (!box || !mirrored.size) return
-    // Fixed bars refresh both textures in a single draw at rest.
-    if (viewportIsPhone() && box.tagName === 'MAIN') return
-    if (!scrolling.boxes.has(box)) {
-      scrolling.boxes.add(box)
-      let b: DOMRect | undefined
-      for (const [v, a] of mirrored) {
-        if (!v.visible || !a.w || scrolling.beside.has(v) || box.contains(v.canvas)) continue
-        b ??= box.getBoundingClientRect()
-        const c = v.canvas.getBoundingClientRect()
-        if (!(b.right > c.left - a.reach && b.left < c.right + a.reach && b.bottom > c.top - a.reach && b.top < c.bottom + a.reach)) continue
-        scrolling.beside.add(v)
-        v.around = 'moving'
+  window.addEventListener(
+    'scroll',
+    (e) => {
+      const box = e.target instanceof Element ? e.target : null
+      if (!box || !mirrored.size || isForegroundScroll(e)) return
+      if (!scrolling.boxes.has(box)) {
+        scrolling.boxes.add(box)
+        let b: DOMRect | undefined
+        for (const [v, a] of mirrored) {
+          if (!v.visible || !a.w || scrolling.beside.has(v) || box.contains(v.canvas)) continue
+          b ??= box.getBoundingClientRect()
+          const c = v.canvas.getBoundingClientRect()
+          if (!(b.right > c.left - a.reach && b.left < c.right + a.reach && b.bottom > c.top - a.reach && b.top < c.bottom + a.reach)) continue
+          scrolling.beside.add(v)
+          v.around = 'moving'
+        }
       }
-    }
-    // (The event's own time; the wait runs for the boxes too, so that each is measured again on its next run.)
-    scrolling.at = e.timeStamp
-    if (!scrolling.timer) scrolling.timer = window.setTimeout(rested, AROUND_REST)
-  })
+      // (The event's own time; the wait runs for the boxes too, so that each is measured again on its next run.)
+      scrolling.at = e.timeStamp
+      if (!scrolling.timer) scrolling.timer = window.setTimeout(rested, AROUND_REST)
+    },
+    { passive: true, capture: true },
+  )
 
   window.addEventListener(
     'pointermove',
@@ -4177,9 +4135,6 @@ function createEngine(): GlassEngine | null {
     'pointerdown',
     (e) => {
       if (!LIGHT.on || e.button !== 0 || HANDED_ON.has(e)) return
-      // Starting a touch scroll on plain text cannot light a control.
-      if (e.pointerType === 'touch' && viewportIsPhone() && e.target instanceof Element &&
-          !e.target.closest('[data-glass-host], [data-glass-popup]')) return
       beam.x = e.clientX
       beam.y = e.clientY
       beam.over = e.target
@@ -4391,7 +4346,7 @@ function createEngine(): GlassEngine | null {
 
 let engine: GlassEngine | null | undefined
 
-/** One shared WebGL2 renderer. Use the CSS fallback only if unavailable. */
+/** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
 export function getGlassEngine(): GlassEngine | null {
   if (typeof window === 'undefined') return null
   if (engine === undefined) engine = createEngine()
