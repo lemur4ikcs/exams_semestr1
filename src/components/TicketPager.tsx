@@ -32,7 +32,7 @@ export function TicketPager({
           iconPosition="start"
           icon={<HugeiconsIcon icon={ArrowLeft01Icon} />}
           onClick={() => hasPrev && onSelect(currentId - 1)}
-          className="w-full justify-start !px-3.5 sm:w-auto sm:!px-5"
+          className="w-full !px-3.5 sm:w-auto sm:!px-5"
         >
           <span className="sm:hidden">Назад</span>
           <span className="hidden sm:inline">Предыдущий</span>
@@ -51,7 +51,7 @@ export function TicketPager({
           iconPosition="end"
           icon={<HugeiconsIcon icon={ArrowRight01Icon} />}
           onClick={() => hasNext && onSelect(currentId + 1)}
-          className="w-full justify-end !px-3.5 sm:w-auto sm:!px-5"
+          className="w-full !px-3.5 sm:w-auto sm:!px-5"
         >
           <span className="sm:hidden">Далее</span>
           <span className="hidden sm:inline">Следующий</span>
