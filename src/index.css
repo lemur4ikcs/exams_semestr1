@@ -852,7 +852,7 @@ button,
     border-radius: 0;
     border-inline: none;
     box-shadow: none;
-    padding-inline: clamp(14px, 4.8vw, 19px);
+    padding-inline: clamp(12px, 3.4vw, 15px);
   }
 
   main > div > article h1 {
@@ -878,7 +878,6 @@ button,
 
   main > div > article .study-prose p {
     margin: 1.05em 0;
-    text-wrap: pretty;
     hyphens: auto;
     -webkit-hyphens: auto;
   }
@@ -891,14 +890,16 @@ button,
     margin-bottom: 0;
   }
 
-  main > div > article .study-prose ul,
+  main > div > article .study-prose ul {
+    padding-left: 1.2em;
+  }
+
   main > div > article .study-prose ol {
-    padding-left: 1.45em;
+    padding-left: 1.3em;
   }
 
   main > div > article .study-prose li {
     margin: 0.58em 0;
-    text-wrap: pretty;
   }
 
   main > div > article .study-prose .katex {
@@ -913,15 +914,17 @@ button,
 
   main > div > article .study-prose .added-block {
     margin-block: 1.35em;
+    margin-inline: -4px;
   }
 
   main > div > article .study-prose .proof-block {
     margin-block: 1.25em;
+    margin-inline: -4px;
   }
 
   main > div > article .study-prose :is(.added-block, .proof-body, .proof-head),
   main > div > article details {
-    padding-inline: clamp(12px, 3.8vw, 15px);
+    padding-inline: clamp(10px, 2.8vw, 12px);
   }
 
   main > div > article .study-prose .proof-body {
