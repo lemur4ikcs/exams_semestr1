@@ -1,6 +1,4 @@
 import { useMemo, useState } from 'react';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { File02Icon } from '@hugeicons/core-free-icons';
 import editorialData from '@/data/calculus-editorial-additions.json';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import {
@@ -26,30 +24,47 @@ export function EditorialAddition({ id, hideProofs = false }: { id: number; hide
     const template = document.createElement('template');
     template.innerHTML = html;
     for (const proof of template.content.querySelectorAll('[data-editorial-proof]')) {
-      const details = document.createElement('details');
-      details.open = !hideProofs;
-      const title = document.createElement('summary');
+      let titleHtml = 'Доказательство';
       const firstLabel = proof.querySelector(':scope > p:first-child > strong:first-child');
       if (firstLabel?.textContent?.startsWith('Доказательство')) {
-        title.textContent = firstLabel.textContent.replace(/\.$/, '');
+        titleHtml = firstLabel.innerHTML.replace(/\.$/, '');
+        const parent = firstLabel.parentElement;
+        const next = firstLabel.nextSibling;
         firstLabel.remove();
-      } else {
-        title.textContent = 'Доказательство';
+        if (next && next.nodeType === Node.TEXT_NODE && next.textContent) {
+          next.textContent = next.textContent.replace(/^\s+/, '');
+        }
+        if (parent && !parent.textContent?.trim() && parent.children.length === 0) {
+          parent.remove();
+        }
       }
-      title.className = 'cursor-pointer py-2 font-semibold';
-      details.append(title);
-      proof.replaceWith(details);
-      details.append(proof);
+      const block = document.createElement('div');
+      block.className = 'proof-block';
+      const head = document.createElement('div');
+      head.className = 'proof-head';
+      const titleEl = document.createElement('span');
+      titleEl.innerHTML = titleHtml;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'proof-reveal-btn pressable';
+      btn.dataset.showLabel = 'Показать доказательство';
+      btn.dataset.hideLabel = 'Скрыть доказательство';
+      btn.textContent = 'Скрыть доказательство';
+      head.append(titleEl, btn);
+      const body = document.createElement('div');
+      body.className = 'proof-body';
+      while (proof.firstChild) body.append(proof.firstChild);
+      block.append(head, body);
+      proof.replaceWith(block);
     }
     return template.innerHTML;
-  }, [html, hideProofs]);
+  }, [html]);
   if (!markup) return null;
-  return <section aria-label="Дописано вне лекций" className="supplemented-block min-w-0">
-    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border-strong)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
-      <HugeiconsIcon icon={File02Icon} size={13} /><span>Дописано вне лекций</span>
-    </span>
-    <MathHtml html={markup} />
-  </section>;
+  return (
+    <section aria-label="Дописано вне лекций" className="added-block min-w-0">
+      <MathHtml html={markup} collapseProofs={hideProofs} />
+    </section>
+  );
 }
 
 const editorial = questions.filter(question => editorialById.has(question.id));
@@ -104,7 +119,11 @@ export default function CalculusOfficialNotes() {
                         {question.missing}
                       </p>
                     </>
-                  ) : category === 'editorial' ? <EditorialAddition id={question.id} /> : question.supplements.map((excerpt, index) => (
+                  ) : category === 'editorial' ? (
+                    <div className="study-prose">
+                      <EditorialAddition id={question.id} />
+                    </div>
+                  ) : question.supplements.map((excerpt, index) => (
                     <section key={index} className="space-y-1">
                       <h2 className="text-xs font-semibold text-[var(--ink-secondary)]">
                         Лекции Горячева, стр. {excerpt.pages.join(', ')}

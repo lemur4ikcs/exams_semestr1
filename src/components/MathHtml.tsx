@@ -36,16 +36,18 @@ export const MathHtml = memo(function MathHtml({
     const proofBlocks = el.querySelectorAll<HTMLElement>('.proof-block');
     proofBlocks.forEach((block) => {
       const btn = block.querySelector<HTMLButtonElement>('.proof-reveal-btn');
+      const showLabel = btn?.dataset.showLabel || 'Показать вывод';
+      const hideLabel = btn?.dataset.hideLabel || 'Скрыть вывод';
       if (collapseProofs) {
         block.classList.add('is-collapsed');
         if (btn) {
-          btn.textContent = 'Показать вывод';
+          btn.textContent = showLabel;
           btn.setAttribute('aria-expanded', 'false');
         }
       } else {
         block.classList.remove('is-collapsed');
         if (btn) {
-          btn.textContent = 'Скрыть вывод';
+          btn.textContent = hideLabel;
           btn.setAttribute('aria-expanded', 'true');
         }
       }
@@ -66,7 +68,9 @@ export const MathHtml = memo(function MathHtml({
         const block = proofBtn.closest<HTMLElement>('.proof-block');
         if (block) {
           const collapsed = block.classList.toggle('is-collapsed');
-          proofBtn.textContent = collapsed ? 'Показать вывод' : 'Скрыть вывод';
+          const showLabel = proofBtn.dataset.showLabel || 'Показать вывод';
+          const hideLabel = proofBtn.dataset.hideLabel || 'Скрыть вывод';
+          proofBtn.textContent = collapsed ? showLabel : hideLabel;
           proofBtn.setAttribute('aria-expanded', String(!collapsed));
         }
         return;
