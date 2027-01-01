@@ -39,7 +39,7 @@ export function GlobalSearch({
             'физика',
             t.section,
             physicsSections.get(t.section) ?? '',
-            t.search.slice(0, 260),
+            t.search,
           ],
         })),
       },

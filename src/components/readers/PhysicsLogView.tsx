@@ -49,7 +49,7 @@ export function PhysicsLogView() {
           Дописано по физике
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-          Полный реестр выводов, формул и пояснений, дописанных сверх лекционного конспекта по {PHYSICS_DATA.tickets.length} билетам курса Е. В. Хангуляна.
+          Здесь собраны дополнения к курсу Е. В. Хангуляна, которые остались после сверки со сборником ответов. В билетах они отмечены пунктирной рамкой.
         </p>
 
         <div className="apple-scroll mt-4 overflow-x-auto pb-1">
