@@ -1,15 +1,13 @@
 import { calculusAnswerOrder } from '@/lib/calculusAnswerOrder';
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { CheckmarkCircle02Icon, File02Icon, RefreshIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { CheckmarkCircle02Icon, RefreshIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { GlassButton } from '@/components/liquid-glass';
-import {
-  GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger,
-} from '@/components/liquid-glass/glass-accordion';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
 import { editorialById, EditorialAddition } from './CalculusOfficialNotes';
+import { StudyProofBlock, TicketAddedBanner } from './StudyTicketParts';
 import { TicketPager } from '@/components/TicketPager';
 import questions from '@/data/calculus-exam-questions.json';
 import { CALCULUS_DATA } from '@/lib/calculusData';
@@ -25,10 +23,8 @@ const byId = new Map(questions.map(q => [q.id, q]));
 const directionBlocks: Partial<Record<number, readonly number[]>> = {
   17: [0, 1], 18: [2, 3], 20: [0, 1], 21: [2, 3],
 };
-const theoremTypes = new Set(['theorem', 'lemma', 'corollary', 'stmt']);
 const sheet = 'mx-auto w-full max-w-[1240px] overflow-x-clip rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sheet)] px-3.5 py-4 shadow-[var(--sheet-shadow)] sm:rounded-[24px] sm:p-8 lg:p-10';
 const heading = 'type-title mt-3 text-[21px] font-semibold text-[var(--ink-primary)] sm:text-[27px]';
-const note = 'mt-4 rounded-xl border border-dashed border-[var(--border-strong)] px-3.5 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]';
 
 // These historical sources contain a reversed verbal gloss next to the correct
 // big-O inequality. Keep the archived JSON intact and flag the edited wording.
@@ -42,57 +38,72 @@ function correctTriangleBound(html: string, sourceId: number) {
   return html.replace(left, () => left.replace(' < ', String.raw` \le `));
 }
 
-function EditedLabel({reason}: {reason: string}) {
-  return <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border-strong)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
-    <HugeiconsIcon icon={File02Icon} size={13} />Дописано вне лекций · {reason}
-  </span>;
-}
-
 function SourceBlocks({ blocks, hideProofs, sourceId }: { blocks: CalculusBlock[]; hideProofs: boolean; sourceId: number }) {
   // The archival infinity/infinity argument is replaced by the proof in the
   // marked answer. Do not present an invalid reciprocal-derivative shortcut.
   const visible = sourceId === 63 || sourceId === 65 ? blocks.filter(b => b.type !== 'proof') : blocks;
-  return <div className="divide-y divide-[var(--border-hairline)]">
-    {visible.map((b, i) => <section key={i} className={cn('min-w-0 py-5 first:pt-0 last:pb-0',
-      theoremTypes.has(b.type) && 'border-l-2 border-l-[var(--accent)] pl-3.5 sm:pl-4')}>
-      {b.type === 'proof' ? (
-        <div className="calc-proof-frame subject-card-backdrop rounded-2xl p-1.5 sm:p-2">
-          <GlassAccordion key={String(hideProofs)} variant="tiles" collapsible defaultValue={hideProofs ? [] : ['proof']}>
-            <GlassAccordionItem value="proof">
-              <GlassAccordionTrigger><span className="text-sm font-semibold">{b.label || 'Доказательство'}</span></GlassAccordionTrigger>
-              <GlassAccordionContent>
-                {b.steps?.length ? <ol className="list-none space-y-2.5 pl-0 pt-1">
-                  {b.steps.map((html, s) => <li key={s} className="calc-proof-step flex items-start gap-2.5 rounded-xl bg-[var(--surface-sheet)]/85 p-3 ring-1 ring-[var(--border-hairline)]">
-                    <span className="tabular mt-0.5 flex h-5 min-w-[22px] shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] px-1 text-xs font-bold text-[var(--accent-ink)]">{s + 1}</span>
-                    <div className="min-w-0 flex-1">
-                      {correctTriangleBound(html, sourceId) !== html && <EditedLabel reason="уточнён знак неравенства" />}
-                      <MathHtml html={correctTriangleBound(html, sourceId)} />
-                    </div>
-                  </li>)}
-                </ol> : b.html && <MathHtml html={b.html} className="pt-1" />}
-              </GlassAccordionContent>
-            </GlassAccordionItem>
-          </GlassAccordion>
-        </div>
-      ) : <>
-        {b.label && <h3 className={cn('mb-2 text-xs font-semibold', theoremTypes.has(b.type) ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]')}>{b.label}</h3>}
-        {b.html && <>
-          {correctOrderGloss(b.html) !== b.html && <EditedLabel reason="уточнена словесная формулировка" />}
-          <MathHtml html={correctOrderGloss(b.html)} />
-        </>}
-      </>}
-    </section>)}
-  </div>;
+  return (
+    <>
+      {visible.map((b, i) => {
+        if (b.type === 'proof') {
+          const stepsHtml = b.steps?.length
+            ? `<ol>${b.steps
+                .map((stepHtml) => {
+                  const corrected = correctTriangleBound(stepHtml, sourceId);
+                  if (corrected !== stepHtml) {
+                    return `<li><div class="added-block" data-added-label="Дописано вне лекций · уточнён знак неравенства"><p>${corrected}</p></div></li>`;
+                  }
+                  return `<li>${corrected}</li>`;
+                })
+                .join('')}</ol>`
+            : '';
+          return (
+            <StudyProofBlock
+              key={`${sourceId}-proof-${i}`}
+              title={b.label || 'Доказательство'}
+              defaultCollapsed={hideProofs}
+            >
+              {b.steps?.length ? <MathHtml html={stepsHtml} /> : b.html && <MathHtml html={b.html} />}
+            </StudyProofBlock>
+          );
+        }
+        const corrected = b.html ? correctOrderGloss(b.html) : '';
+        return (
+          <Fragment key={i}>
+            {b.label && <h2>{b.label}</h2>}
+            {b.html &&
+              (corrected !== b.html ? (
+                <div
+                  className="added-block"
+                  data-added-label="Дописано вне лекций · уточнена словесная формулировка"
+                >
+                  <MathHtml html={corrected} />
+                </div>
+              ) : (
+                <MathHtml html={b.html} />
+              ))}
+          </Fragment>
+        );
+      })}
+    </>
+  );
 }
 
 function RelatedMaterial({ id, hideProofs }: { id: number; hideProofs: boolean }) {
-  const [open, setOpen] = useState(false);
   const t = sourceTickets.get(id);
   if (!t) return null;
-  return <details onToggle={event => setOpen(event.currentTarget.open)} className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-3.5">
-    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Связанный материал: {t.title.replace(/^\s*\d+[.)]\s*/, '')}</summary>
-    {open && <div className="pb-4"><SourceBlocks blocks={t.blocks} sourceId={t.id} hideProofs={hideProofs}/></div>}
-  </details>;
+  return (
+    <StudyProofBlock
+      title={`Связанный материал: ${t.title.replace(/^\s*\d+[.)]\s*/, '')}`}
+      defaultCollapsed={true}
+      syncDefault={false}
+      lazy={true}
+      showLabel="Показать"
+      hideLabel="Скрыть"
+    >
+      <SourceBlocks blocks={t.blocks} sourceId={t.id} hideProofs={hideProofs} />
+    </StudyProofBlock>
+  );
 }
 
 // Intentionally renders no shell or title. Both theory and the trainer use this
@@ -107,50 +118,68 @@ export function OfficialAnswer({ questionId, hideProofs = false, includeGap = tr
   const blocks = primary?.blocks.filter((_, i) => !indices || indices.includes(i)) ?? [];
   const hasEditorial = editorialById.has(q.id);
   const { parts, inlineDefinition } = calculusAnswerOrder(q.id, blocks, q.supplements.length);
-  const archive = <>
-    {parts.map((part, i) => {
-      if (part.kind === 'definition') return <EditorialAddition key={i} id={q.id} hideProofs={hideProofs} />;
-      if (part.kind === 'source') return primary && <SourceBlocks key={i} blocks={part.blocks} sourceId={primary.id} hideProofs={hideProofs} />;
-      const excerpt = q.supplements[part.index];
-      return <section key={i} className="min-w-0 border-t border-[var(--border-hairline)] pt-5">
-        <h3 className="mb-2 text-xs font-semibold text-[var(--accent-ink)]">Дополнение из лекций Горячева · стр. {excerpt.pages.join(', ')}</h3>
-        <MathHtml html={excerpt.html} />
-      </section>;
-    })}
-    {q.oldTickets.slice(1).map(id => <RelatedMaterial key={id} id={id} hideProofs={hideProofs} />)}
-  </>;
-  return <div key={q.id} className="mt-5 min-w-0 space-y-5">
-    {includeGap && q.missing && <Gap text={q.missing} />}
-    {hasEditorial && !inlineDefinition && <EditorialAddition id={q.id} hideProofs={hideProofs} />}
-    {hasEditorial && !inlineDefinition
-      ? <ArchiveMaterial key={q.id}>{archive}</ArchiveMaterial>
-      : archive}
-    {(q.notes || q.lecturePages.length > 0) && <details className="rounded-xl border border-[var(--border-hairline)] px-3.5">
-      <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Примечание об источниках</summary>
-      <div className="space-y-2 pb-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
-        {q.lecturePages.length > 0 && <p>Лекции Горячева, страницы PDF: {q.lecturePages.join(', ')}</p>}
-        {q.notes && <p className="whitespace-pre-line">{q.notes}</p>}
-      </div>
-    </details>}
-  </div>;
-}
-
-function ArchiveMaterial({children}: {children: React.ReactNode}) {
-  const [open, setOpen] = useState(false);
-  return <details className="min-w-0 rounded-xl border border-[var(--border-hairline)] px-3.5"
-    onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--ink-secondary)]">Материал конспекта</summary>
-    {open && <div className="min-w-0 space-y-5 pb-4">{children}</div>}
-  </details>;
-}
-
-function Gap({text}: {text: string}) {
-  return <aside role="note" aria-label="Пробел в материалах" className={note}>
-    <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
-      <HugeiconsIcon icon={File02Icon} size={14} /><span>Есть пробелы в материалах</span>
+  const archive = (
+    <>
+      {parts.map((part, i) => {
+        if (part.kind === 'definition') return <EditorialAddition key={i} id={q.id} hideProofs={hideProofs} />;
+        if (part.kind === 'source') return primary && <SourceBlocks key={i} blocks={part.blocks} sourceId={primary.id} hideProofs={hideProofs} />;
+        const excerpt = q.supplements[part.index];
+        return (
+          <Fragment key={i}>
+            <h2>Дополнение из лекций Горячева · стр. {excerpt.pages.join(', ')}</h2>
+            <MathHtml html={excerpt.html} />
+          </Fragment>
+        );
+      })}
+      {q.oldTickets.slice(1).map(id => <RelatedMaterial key={id} id={id} hideProofs={hideProofs} />)}
+    </>
+  );
+  return (
+    <div key={q.id} className="study-prose mt-5 min-w-0">
+      {includeGap && q.missing && <Gap text={q.missing} />}
+      {hasEditorial && !inlineDefinition && <EditorialAddition id={q.id} hideProofs={hideProofs} />}
+      {hasEditorial && !inlineDefinition
+        ? <ArchiveMaterial key={q.id}>{archive}</ArchiveMaterial>
+        : archive}
+      {(q.notes || q.lecturePages.length > 0) && (
+        <footer className="source-footnote">
+          {q.lecturePages.length > 0 && (
+            <div>
+              <strong>Лекции Горячева, страницы PDF:</strong> {q.lecturePages.join(', ')}
+            </div>
+          )}
+          {q.notes && (
+            <div className="whitespace-pre-line">
+              <strong>Примечание об источниках:</strong> {q.notes}
+            </div>
+          )}
+        </footer>
+      )}
     </div>
-    <p className="m-0 whitespace-pre-line">{text}</p>
-  </aside>;
+  );
+}
+
+function ArchiveMaterial({ children }: { children: ReactNode }) {
+  return (
+    <StudyProofBlock
+      title="Материал конспекта"
+      defaultCollapsed={true}
+      syncDefault={false}
+      lazy={true}
+      showLabel="Показать"
+      hideLabel="Скрыть"
+    >
+      {children}
+    </StudyProofBlock>
+  );
+}
+
+function Gap({ text }: { text: string }) {
+  return (
+    <TicketAddedBanner title="Есть пробелы в материалах" ariaLabel="Пробел в материалах">
+      <span className="whitespace-pre-line">{text}</span>
+    </TicketAddedBanner>
+  );
 }
 
 type ReaderProps = { questionId?: number; legacySource?: number; recall?: boolean };
@@ -196,12 +225,11 @@ export default function CalculusExamReader({ questionId, legacySource, recall = 
       </div>
       <h1 className={heading}>{q.title}</h1>
       {q.missing && <Gap text={q.missing} />}
-      {editorialById.has(q.id) && <aside role="note" className={note}>
-        <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
-          <HugeiconsIcon icon={File02Icon} size={14} /><span>Дописано вне лекций</span>
-        </div>
-        <p className="m-0">Пунктиром отмечена самостоятельно написанная часть ответа. Это не цитата из лекций А. П. Горячева.</p>
-      </aside>}
+      {editorialById.has(q.id) && (
+        <TicketAddedBanner title="Дописано вне лекций">
+          Пунктиром отмечена самостоятельно написанная часть ответа. Это не цитата из лекций А. П. Горячева.
+        </TicketAddedBanner>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <GlassButton size="md" material="tinted" className={status === 'known' ? 'bg-[#1f7a36] text-white' : 'bg-[#0071e3] text-white'}

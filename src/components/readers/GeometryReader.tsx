@@ -1,18 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   CheckmarkCircle02Icon,
-  File02Icon,
   RefreshIcon,
   Tick02Icon,
 } from '@hugeicons/core-free-icons';
 import { GlassButton } from '@/components/liquid-glass';
-import {
-  GlassAccordion,
-  GlassAccordionContent,
-  GlassAccordionItem,
-  GlassAccordionTrigger,
-} from '@/components/liquid-glass/glass-accordion';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { MathHtml } from '@/components/MathHtml';
@@ -21,6 +14,7 @@ import { geometryProperties } from '@/lib/geometryProperties';
 import { GEOMETRY_DATA } from '@/lib/datasets';
 import { useStudy } from '@/store/useStudyStore';
 import { cn } from '@/lib/utils';
+import { StudyProofBlock, TicketAddedBanner } from './StudyTicketParts';
 
 export function GeometryReader() {
   const { route, selectTicket, geometryStatuses, setGeometryStatus } = useStudy();
@@ -70,19 +64,10 @@ export function GeometryReader() {
         </h1>
 
         {question.aiAdded && (
-          <div
-            role="note"
-            className="mt-4 rounded-xl border border-dashed border-[var(--border-strong)] px-3.5 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]"
-          >
-            <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
-              <HugeiconsIcon icon={File02Icon} size={14} />
-              <span>Дописано вне лекций</span>
-            </div>
-            <p className="m-0">
-              {question.aiSummary ||
-                'Часть выводов или упражнений в этом вопросе восстановлена и дописана сверх досок лекции.'}
-            </p>
-          </div>
+          <TicketAddedBanner title="Дописано вне лекций">
+            {question.aiSummary ||
+              'Часть выводов или упражнений в этом вопросе восстановлена и дописана сверх досок лекции.'}
+          </TicketAddedBanner>
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -126,66 +111,39 @@ export function GeometryReader() {
       </header>
 
       {/* Theory blocks */}
-      <div className="mt-5 divide-y divide-[var(--border-hairline)]">
+      <div className="study-prose mt-5">
         {question.blocks.map((block, idx) => {
-          const isThm = block.type === 'thm';
           const isSupplementedBlock =
             /дописано|упр|сам|восстановлено/i.test(block.label);
+          const content = (
+            <>
+              <h2>{block.label}</h2>
+              <MathHtml html={geometryProperties(block.html)} />
+              {block.proof && (
+                <StudyProofBlock
+                  key={`${question.id}-proof-${idx}`}
+                  title="Доказательство"
+                  defaultCollapsed={hideProofs}
+                >
+                  <MathHtml html={geometryProperties(block.proof)} />
+                </StudyProofBlock>
+              )}
+            </>
+          );
 
           return (
-            <section
-              key={`${question.id}-b-${idx}`}
-              className={cn(
-                'py-5 first:pt-0 last:pb-0',
-                isSupplementedBlock
-                  ? 'supplemented-block !my-4'
-                  : isThm && 'border-l-2 border-l-[var(--accent)] pl-3.5 sm:pl-4',
+            <Fragment key={`${question.id}-b-${idx}`}>
+              {isSupplementedBlock ? (
+                <div className="added-block">{content}</div>
+              ) : (
+                content
               )}
-            >
-              {isSupplementedBlock && (
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border-strong)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
-                  <HugeiconsIcon icon={File02Icon} size={13} />
-                  <span>Дописано вне лекций</span>
-                </div>
-              )}
-
-              <div className="mb-2 flex items-center gap-2">
-                <span
-                  className={cn(
-                    'text-xs font-semibold',
-                    isThm ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]',
-                  )}
-                >
-                  {block.label}
-                </span>
-              </div>
-
-              <MathHtml html={geometryProperties(block.html)} />
-
-              {block.proof && (
-                <div className="geometry-proof-frame subject-card-backdrop mt-4 rounded-2xl p-1.5 sm:p-2">
-                  <GlassAccordion
-                    key={`${question.id}-proof-${idx}-${hideProofs ? 'closed' : 'open'}`}
-                    variant="tiles"
-                    collapsible
-                    defaultValue={hideProofs ? [] : [`proof-${idx}`]}
-                  >
-                    <GlassAccordionItem value={`proof-${idx}`}>
-                      <GlassAccordionTrigger>
-                        <span className="text-sm font-semibold">Доказательство</span>
-                      </GlassAccordionTrigger>
-                      <GlassAccordionContent>
-                        <MathHtml html={geometryProperties(block.proof)} className="pt-1" />
-                      </GlassAccordionContent>
-                    </GlassAccordionItem>
-                  </GlassAccordion>
-                </div>
-              )}
-              {idx === diagramBlock && diagramKeys.map(key => {
-                const html = GEOMETRY_DATA.diagrams[key];
-                return html ? <MathHtml key={key} html={html} className="mt-5" /> : null;
-              })}
-            </section>
+              {idx === diagramBlock &&
+                diagramKeys.map((key) => {
+                  const html = GEOMETRY_DATA.diagrams[key];
+                  return html ? <MathHtml key={key} html={html} /> : null;
+                })}
+            </Fragment>
           );
         })}
       </div>

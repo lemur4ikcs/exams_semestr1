@@ -210,15 +210,6 @@ button,
     radial-gradient(120% 120% at 0% 0%, rgba(45, 109, 178, 0.22) 0%, rgba(14, 29, 57, 0.36) 55%, rgba(14, 16, 22, 0.9) 100%);
 }
 
-/* Only proofs use the subdued backing. Notes retain their own styling. */
-.subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
-  background: linear-gradient(135deg, #e1e5eb, #eff1f5);
-}
-
-.dark .subject-card-backdrop:is(.geometry-proof-frame, .calc-proof-frame) {
-  background: linear-gradient(135deg, #121419, #0b0d11);
-}
-
 /* Instant tactile press response */
 .apple-press {
   transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
@@ -631,8 +622,7 @@ button,
 }
 
 /* Explicit "Дописано вне лекций" styling WITHOUT colored background fill */
-.study-prose .added-block,
-.supplemented-block {
+.study-prose .added-block {
   position: relative;
   margin: 1.2em 0;
   padding: 0.95rem 1.05rem;
@@ -656,12 +646,24 @@ button,
   color: var(--ink-secondary);
 }
 
+.study-prose .added-block[data-added-label]::before {
+  content: attr(data-added-label);
+}
+
+.study-prose .added-block > h2:first-child {
+  margin-top: 0;
+}
+
 .study-prose .proof-block {
   margin: 1.05em 0;
   border-radius: 14px;
   border: 1px solid var(--border-hairline);
   background: var(--surface-subtle);
   overflow: hidden;
+}
+
+.study-prose .proof-body .proof-block {
+  background: var(--surface-sheet);
 }
 
 .study-prose .proof-head {
@@ -674,6 +676,10 @@ button,
   font-weight: 600;
   font-size: 0.93em;
   border-bottom: 1px solid var(--border-hairline);
+}
+
+.study-prose .proof-head > span {
+  min-width: 0;
 }
 
 .study-prose .proof-reveal-btn {
@@ -712,9 +718,10 @@ button,
   color: var(--ink-secondary);
 }
 
-/* Diagrams (Physics & Analytic Geometry) */
+/* Diagrams (Physics, Analytic Geometry & Calculus) */
 .study-prose .diagram-box,
-.study-prose .diagram-card {
+.study-prose .diagram-card,
+.study-prose figure.svg-figure {
   margin: 1.05em 0;
   padding: 0.85rem;
   border-radius: 14px;
@@ -730,7 +737,8 @@ button,
 
 @media (hover: hover) and (pointer: fine) {
   .study-prose .diagram-box:hover,
-  .study-prose .diagram-card:hover {
+  .study-prose .diagram-card:hover,
+  .study-prose figure.svg-figure:hover {
     border-color: var(--accent-border);
   }
 }
@@ -756,6 +764,14 @@ button,
   max-width: 100%;
   height: auto;
   display: block;
+}
+
+.study-prose figure.svg-figure svg:not(.katex svg) {
+  width: min(100%, 340px);
+}
+
+.study-prose .diagram-card svg:not(.katex svg) {
+  width: min(100%, 400px);
 }
 
 .study-prose .diagram-caption,
@@ -831,35 +847,16 @@ button,
   main:has(> div > article) { padding-inline: 0.1875rem; }
   main article { padding-inline: 0.5rem; }
   main article .study-prose :is(.added-block, .proof-body, .proof-head),
-  main article .supplemented-block,
   main article details {
     padding-inline: 0.5rem;
   }
 
   main article .study-prose .proof-body { padding-inline: 0.25rem; }
 
-  :is(.calc-proof-frame, .geometry-proof-frame) {
-    margin-inline: -0.375rem;
-    padding-inline: 0.125rem;
-  }
-
-  section.border-l-2 > .geometry-proof-frame { margin-left: -0.75rem; }
-
-  :is(.calc-proof-frame, .geometry-proof-frame) [data-glass-accordion-item] {
-    padding-inline: 0.25rem;
-  }
-
-  :is(.calc-proof-frame, .geometry-proof-frame) [data-glass-accordion-item] > h3 {
-    padding-inline: 0.25rem;
-  }
-
-  .calc-proof-step,
   [data-calc-proof-exam] ol > li {
     display: block;
     min-inline-size: 0;
   }
-
-  .calc-proof-step { padding-inline: 0.25rem; }
 
   .calc-proof-trainer-step,
   [data-calc-proof-exam] {
@@ -868,7 +865,6 @@ button,
 
   [data-calc-proof-exam] { padding-inline: 0.375rem; }
 
-  .calc-proof-step > .tabular,
   [data-calc-proof-exam] ol > li > .tabular {
     display: inline-flex;
     margin-block: 0 0.25rem;
@@ -876,7 +872,6 @@ button,
 
   /* Display equations retain their own scroller. A rare oversized inline
      expression remains reachable inside its step, without scrolling the page. */
-  .calc-proof-step .math-content,
   [data-calc-proof-exam] ol .math-content {
     overflow-x: auto;
     overscroll-behavior-x: contain;
