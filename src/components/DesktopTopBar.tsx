@@ -79,7 +79,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
   return (
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-4 pt-3 pb-2 lg:block">
-        <div className="mx-auto w-full max-w-[2160px]">
+        <div className="mx-auto w-full max-w-[1720px]">
           <div
             data-glass-host=""
             className="desktop-toolbar pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 min-[1360px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
@@ -112,7 +112,7 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
                 onClick={() => setSidebarOpen(!sidebarOpen)}
               />
 
-              <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[224px]">
+              <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[216px]">
                 <GlobalSearch className="desktop-bar-search" placeholder="Поиск…" />
               </div>
 
@@ -132,11 +132,12 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
               <GlassTabs
                 aria-label="Предметы"
                 size="lg"
-                surface={DEFAULT_SURFACE}
+                surface="liquid"
+                highlightClassName="bg-[#dcecff] dark:bg-[#1a3350]"
                 value={subject}
                 onValueChange={(next) => navigateSubject(next as SubjectId)}
                 options={SUBJECT_OPTIONS}
-                className="desktop-bar-tabs desktop-subject-tabs"
+                className="desktop-bar-tabs desktop-subject-tabs !bg-transparent"
               />
 
               <span aria-hidden="true" className="desktop-bar-divider" />
@@ -144,11 +145,12 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
               <GlassTabs
                 aria-label={modeLabel}
                 size="lg"
-                surface={DEFAULT_SURFACE}
+                surface="liquid"
+                highlightClassName="bg-white dark:bg-[#2a3140]"
                 value={activeSlot}
                 onValueChange={(next) => setMode(MODE_BY_SUBJECT[subject][next as ModeSlot])}
                 options={MODE_SLOTS}
-                className="desktop-bar-tabs desktop-mode-tabs"
+                className="desktop-bar-tabs desktop-mode-tabs !bg-transparent"
               />
             </div>
 

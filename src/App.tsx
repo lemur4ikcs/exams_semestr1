@@ -248,16 +248,13 @@ function StudyShell() {
       {isDesktop ? <DesktopTopBar /> : <MobileChrome chromeHidden={chromeHidden} />}
 
       {/* Main Split Workspace: relative + overflow containers trap absolute children & prevent html scroll bleed */}
-      <div
-        data-has-sidebar={showSidebar ? '' : undefined}
-        className="relative mx-auto flex min-h-0 w-full max-w-[2160px] flex-1 overflow-hidden lg:px-4 lg:[--study-bar:calc(60px+1.5rem)]"
-      >
+      <div className="relative mx-auto flex min-h-0 w-full max-w-[1752px] flex-1 overflow-hidden lg:px-4 lg:[--study-bar:calc(60px+1.5rem)]">
         {showSidebar && (
           <motion.aside
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative hidden min-h-0 w-[312px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mt-[var(--study-bar)] lg:mr-4 lg:mb-4 lg:flex lg:flex-col min-[1660px]:w-[336px]"
+            className="relative hidden min-h-0 w-[312px] shrink-0 overflow-hidden rounded-[24px] border border-[var(--border-hairline)] bg-[var(--surface-sidebar)] shadow-[var(--sheet-shadow)] lg:mt-[var(--study-bar)] lg:mr-4 lg:mb-4 lg:flex lg:flex-col min-[1660px]:w-[328px]"
           >
             <TicketListPanel
               subject={subject}

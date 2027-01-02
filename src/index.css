@@ -489,7 +489,7 @@ button,
   font-weight: 600;
 }
 
-/* Seat GlassTabs seamlessly on the shared bar while keeping its WebGL2 GlassLens active. */
+/* Seat GlassTabs seamlessly on the shared bar in liquid mode (only canvas is GlassLens). */
 .desktop-toolbar .desktop-bar-tabs {
   background: transparent;
   box-shadow: none;
@@ -497,38 +497,16 @@ button,
   backdrop-filter: none;
 }
 
-.desktop-toolbar .desktop-bar-tabs > canvas:first-child {
-  opacity: 0;
-  pointer-events: none;
-}
-
 .desktop-toolbar .desktop-bar-tabs [role="radio"] {
   height: 40px;
-  color: rgb(23 23 23 / 0.68);
 }
 
-.dark .desktop-toolbar .desktop-bar-tabs [role="radio"] {
-  color: rgb(255 255 255 / 0.72);
-}
-
-.desktop-toolbar .desktop-bar-tabs [role="radio"]:is(:hover, [aria-checked="true"]) {
-  color: inherit;
-}
-
-.desktop-toolbar .desktop-subject-tabs [role="radio"][aria-checked="true"] {
+.desktop-toolbar .desktop-subject-tabs:not([data-glass-traveling]) [role="radio"][aria-checked="true"] {
   color: var(--tab-bar-accent, #0055b3);
 }
 
-.dark .desktop-toolbar .desktop-subject-tabs [role="radio"][aria-checked="true"] {
+.dark .desktop-toolbar .desktop-subject-tabs:not([data-glass-traveling]) [role="radio"][aria-checked="true"] {
   color: var(--tab-bar-accent, #7ac0ff);
-}
-
-.desktop-toolbar .desktop-subject-tabs [data-glass-highlight] {
-  background: rgb(0 113 227 / 0.12);
-}
-
-.dark .desktop-toolbar .desktop-subject-tabs [data-glass-highlight] {
-  background: rgb(122 192 255 / 0.18);
 }
 
 .desktop-bar-divider {
@@ -582,15 +560,27 @@ button,
   }
 }
 
+/* Keep ticket sheet width invariant whether the left sidebar is open or collapsed. */
 @media (width >= 1024px) {
-  [data-has-sidebar] main > div > article {
-    max-width: none;
+  :root {
+    --desktop-shell-max: 1752px;
+    --desktop-sidebar-w: 312px;
+    --desktop-sidebar-gap: 16px;
+    --desktop-sheet-w: calc(min(100vw, var(--desktop-shell-max)) - 32px - var(--desktop-sidebar-w) - var(--desktop-sidebar-gap));
+  }
+
+  main > div > article {
+    max-width: var(--desktop-sheet-w);
   }
 }
 
 @media (width >= 1660px) {
-  [data-has-sidebar] main > div > article {
-    padding-inline: 3.5rem;
+  :root {
+    --desktop-sidebar-w: 328px;
+  }
+
+  main > div > article {
+    padding-inline: 3rem;
   }
 }
 
