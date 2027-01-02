@@ -126,7 +126,7 @@ async function scenario(width) {
       byName('На главный экран').boundingBox(),
       byName('Скрыть оглавление').boundingBox(),
       byName('Поиск по всем билетам').boundingBox(),
-      page.getByRole('tablist', { name: 'Предметы' }).boundingBox(),
+      page.getByRole('radiogroup', { name: 'Предметы' }).boundingBox(),
       byName('Техническая поддержка').boundingBox(),
       byName('Настройки: аккаунт, чтение и тема').boundingBox(),
     ]);

@@ -10,14 +10,18 @@ import {
   Search01Icon,
   SidebarLeft01Icon,
 } from '@hugeicons/core-free-icons';
-import { GlassButton } from '@/components/liquid-glass';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassLayer } from '@/components/liquid-glass/glass-layer';
+import { DEFAULT_SURFACE } from '@/components/liquid-glass/glass-surface';
 import { AppearancePopover } from '@/components/AppearancePopover';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { useSupport } from '@/components/SupportPopover';
 import { SUBJECTS, SUBJECT_MAP } from '@/lib/datasets';
 import { useStudyNavigation } from '@/store/useStudyStore';
 import type { SubjectId } from '@/types/study';
-import { StudyTabBar, modeTab } from './StudyTabBar';
+import { modeTab } from './StudyTabBar';
+
+const DESKTOP_TOOLBAR_OPTICS = { pointerLight: false };
 
 const subjectIcons = { physics: Atom01Icon, 'analytic-geometry': Compass01Icon, calculus: FunctionIcon };
 const SUBJECT_OPTIONS = SUBJECTS.map((s) => ({
@@ -74,66 +78,84 @@ export const DesktopTopBar = memo(function DesktopTopBar() {
 
   return (
     <>
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-3 pt-3 pb-2 lg:block">
-        {/* Centered subjects, with search on the left and support + settings on the right */}
-        <div className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 min-[1320px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          {/* Column 1: Home, Sidebar toggle, and Search pinned to the left */}
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 justify-self-start">
-            <GlassButton
-              size="lg"
-              aria-label="На главный экран"
-              icon={<HugeiconsIcon icon={Home01Icon} />}
-              className="w-12 !px-0"
-              onClick={navigateHub}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden px-4 pt-3 pb-2 lg:block">
+        <div className="mx-auto w-full max-w-[2160px]">
+          <div
+            data-glass-host=""
+            className="desktop-toolbar pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 min-[1360px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+          >
+            <GlassLayer
+              surface={DEFAULT_SURFACE}
+              floating
+              swell={false}
+              flash={0}
+              optics={DESKTOP_TOOLBAR_OPTICS}
             />
 
-            <GlassButton
-              size="lg"
-              disabled={!isTheoryMode}
-              aria-label={sidebarOpen ? 'Скрыть оглавление' : 'Показать оглавление'}
-              aria-pressed={isTheoryMode && sidebarOpen}
-              icon={<HugeiconsIcon icon={SidebarLeft01Icon} />}
-              className="w-12 !px-0"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-            />
-
-            <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[270px]">
-              <GlobalSearch placeholder="Поиск…" />
-            </div>
-
-            <div className="min-[1520px]:hidden">
+            {/* Column 1: Home, Sidebar toggle, and Search pinned to the left (uniform 48px) */}
+            <div className="relative z-10 flex min-w-0 items-center gap-2 justify-self-start">
               <GlassButton
                 size="lg"
-                aria-label="Поиск по всем билетам"
-                icon={<HugeiconsIcon icon={Search01Icon} />}
-                className="w-12 !px-0"
-                onClick={() => setSearchModalOpen(true)}
+                aria-label="На главный экран"
+                icon={<HugeiconsIcon icon={Home01Icon} />}
+                className="desktop-bar-action w-12 !px-0"
+                onClick={navigateHub}
+              />
+
+              <GlassButton
+                size="lg"
+                disabled={!isTheoryMode}
+                aria-label={sidebarOpen ? 'Скрыть оглавление' : 'Показать оглавление'}
+                aria-pressed={isTheoryMode && sidebarOpen}
+                icon={<HugeiconsIcon icon={SidebarLeft01Icon} />}
+                className="desktop-bar-action desktop-sidebar-toggle w-12 !px-0"
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+              />
+
+              <div className="hidden w-[200px] min-[1520px]:block min-[1660px]:w-[224px]">
+                <GlobalSearch className="desktop-bar-search" placeholder="Поиск…" />
+              </div>
+
+              <div className="min-[1520px]:hidden">
+                <GlassButton
+                  size="lg"
+                  aria-label="Поиск по всем билетам"
+                  icon={<HugeiconsIcon icon={Search01Icon} />}
+                  className="desktop-bar-action w-12 !px-0"
+                  onClick={() => setSearchModalOpen(true)}
+                />
+              </div>
+            </div>
+
+            {/* Column 2: Centered Subjects + Modes with sliding WebGL2 GlassLens */}
+            <div className="relative z-10 flex items-center gap-2 justify-self-center">
+              <GlassTabs
+                aria-label="Предметы"
+                size="lg"
+                surface={DEFAULT_SURFACE}
+                value={subject}
+                onValueChange={(next) => navigateSubject(next as SubjectId)}
+                options={SUBJECT_OPTIONS}
+                className="desktop-bar-tabs desktop-subject-tabs"
+              />
+
+              <span aria-hidden="true" className="desktop-bar-divider" />
+
+              <GlassTabs
+                aria-label={modeLabel}
+                size="lg"
+                surface={DEFAULT_SURFACE}
+                value={activeSlot}
+                onValueChange={(next) => setMode(MODE_BY_SUBJECT[subject][next as ModeSlot])}
+                options={MODE_SLOTS}
+                className="desktop-bar-tabs desktop-mode-tabs"
               />
             </div>
-          </div>
 
-          {/* Column 2: Subject switcher strictly centered and anchored */}
-          <div className="pointer-events-auto justify-self-center">
-            <StudyTabBar
-              aria-label="Предметы"
-              value={subject}
-              onValueChange={(next) => navigateSubject(next as SubjectId)}
-              items={SUBJECT_OPTIONS}
-            />
-          </div>
-
-          {/* Column 3: Modes immediately right of subjects + Support & Settings at far right */}
-          <div className="flex w-full min-w-0 items-center justify-between gap-2 [&>*]:pointer-events-auto">
-            <StudyTabBar
-              aria-label={modeLabel}
-              value={activeSlot}
-              onValueChange={(next) => setMode(MODE_BY_SUBJECT[subject][next as ModeSlot])}
-              items={MODE_SLOTS}
-            />
-
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <div ref={setAnchor} className="flex h-12 shrink-0" />
-              <AppearancePopover hasSupportButton />
+            {/* Column 3: Support & Settings pinned to the right (uniform 48px) */}
+            <div className="relative z-10 flex shrink-0 items-center gap-2 justify-self-end">
+              <div ref={setAnchor} className="desktop-bar-support flex h-12 shrink-0" />
+              <AppearancePopover className="desktop-bar-action" hasSupportButton />
             </div>
           </div>
         </div>
