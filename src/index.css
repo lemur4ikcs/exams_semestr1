@@ -841,8 +841,75 @@ button,
   overflow: visible;
 }
 
-/* Phone reading typography: edge-to-edge sheet, airy spacing/tracking,
-   1.2x KaTeX scale, and preserved added/proof frames and color tokens. */
+/* Shared ticket reading typography across desktop, tablet, and phone:
+   airy spacing/tracking, 1.2x KaTeX scale, and preserved added/proof frames
+   and color tokens without widening the desktop ticket card. */
+main > div > article h1 {
+  letter-spacing: -0.01em;
+  line-height: 1.26;
+}
+
+main > div > article .study-prose {
+  line-height: 1.8;
+  letter-spacing: 0.015em;
+  word-spacing: 0.015em;
+}
+
+main > div > article .study-prose h2 {
+  margin: 1.75em 0 0.65em;
+  letter-spacing: -0.005em;
+  line-height: 1.34;
+}
+
+main > div > article .study-prose h2:first-child {
+  margin-top: 0;
+}
+
+main > div > article .study-prose p {
+  margin: 1.05em 0;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+main > div > article .study-prose p:first-child {
+  margin-top: 0;
+}
+
+main > div > article .study-prose p:last-child {
+  margin-bottom: 0;
+}
+
+main > div > article .study-prose ul {
+  padding-left: 1.2em;
+}
+
+main > div > article .study-prose ol {
+  padding-left: 1.3em;
+}
+
+main > div > article .study-prose li {
+  margin: 0.58em 0;
+}
+
+main > div > article .study-prose .katex {
+  font-size: 1.2em;
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+
+main > div > article .study-prose .katex .study-punctuation {
+  font-size: calc(1em / 1.2);
+}
+
+main > div > article .study-prose .added-block {
+  margin-block: 1.35em;
+}
+
+main > div > article .study-prose .proof-block {
+  margin-block: 1.25em;
+}
+
+/* Phone-only ticket sheet layout: edge-to-edge sheet and balanced side margins. */
 @media (width < 768px), (768px <= width < 1024px) and (height <= 480px) and (orientation: landscape) and (pointer: coarse) {
   main:has(> div > article) {
     padding-inline: 0;
@@ -855,70 +922,8 @@ button,
     padding-inline: clamp(12px, 3.4vw, 15px);
   }
 
-  main > div > article h1 {
-    letter-spacing: -0.01em;
-    line-height: 1.26;
-  }
-
-  main > div > article .study-prose {
-    line-height: 1.8;
-    letter-spacing: 0.015em;
-    word-spacing: 0.015em;
-  }
-
-  main > div > article .study-prose h2 {
-    margin: 1.75em 0 0.65em;
-    letter-spacing: -0.005em;
-    line-height: 1.34;
-  }
-
-  main > div > article .study-prose h2:first-child {
-    margin-top: 0;
-  }
-
-  main > div > article .study-prose p {
-    margin: 1.05em 0;
-    hyphens: auto;
-    -webkit-hyphens: auto;
-  }
-
-  main > div > article .study-prose p:first-child {
-    margin-top: 0;
-  }
-
-  main > div > article .study-prose p:last-child {
-    margin-bottom: 0;
-  }
-
-  main > div > article .study-prose ul {
-    padding-left: 1.2em;
-  }
-
-  main > div > article .study-prose ol {
-    padding-left: 1.3em;
-  }
-
-  main > div > article .study-prose li {
-    margin: 0.58em 0;
-  }
-
-  main > div > article .study-prose .katex {
-    font-size: 1.2em;
-    letter-spacing: normal;
-    word-spacing: normal;
-  }
-
-  main > div > article .study-prose .katex .study-punctuation {
-    font-size: calc(1em / 1.2);
-  }
-
-  main > div > article .study-prose .added-block {
-    margin-block: 1.35em;
-    margin-inline: -4px;
-  }
-
+  main > div > article .study-prose .added-block,
   main > div > article .study-prose .proof-block {
-    margin-block: 1.25em;
     margin-inline: -4px;
   }
 
